@@ -1,0 +1,73 @@
+import {
+  WindowMinimise,
+  WindowToggleMaximise,
+  Quit,
+} from "../../wailsjs/runtime/runtime";
+import { useState } from "react";
+import {
+  Subtract24Regular,
+  Dismiss24Regular,
+  Maximize24Regular,
+  SquareMultiple24Regular,
+} from "@fluentui/react-icons";
+import { cn } from "@/lib/utils";
+
+export default function TitleBar() {
+  const [isMaximized, setIsMaximized] = useState(false);
+
+  const MaximizeIcon = isMaximized ? SquareMultiple24Regular : Maximize24Regular;
+
+  const toggleMaximize = () => {
+    WindowToggleMaximise();
+    setIsMaximized((v) => !v);
+  };
+
+  return (
+    <div
+      className="w-full h-12 flex items-center justify-between select-none z-50"
+      data-wails-drag
+      onDoubleClick={toggleMaximize}
+    >
+      <div className="flex items-center gap-2 pl-3 flex-1 min-w-0 h-full">
+        <div className="flex aspect-square size-8 items-center justify-center rounded-lg">
+          <div className="w-5 h-5 rounded bg-primary/90 flex items-center justify-center">
+            <span className="text-primary-foreground text-xs font-bold">F</span>
+          </div>
+        </div>
+        <span className="truncate font-normal text-[13px] text-foreground">
+          FluentInstall
+        </span>
+      </div>
+
+      <div className="flex items-center justify-end flex-1 min-w-0 h-full">
+        <button
+          data-wails-no-drag
+          className="cursor-pointer size-12 flex items-center justify-center text-foreground/70 hover:bg-black/5 transition-colors"
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={WindowMinimise}
+        >
+          <Subtract24Regular className="size-4" />
+        </button>
+        <button
+          data-wails-no-drag
+          className="cursor-pointer size-12 flex items-center justify-center text-foreground/70 hover:bg-black/5 transition-colors"
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={toggleMaximize}
+        >
+          <MaximizeIcon className="size-4" />
+        </button>
+        <button
+          data-wails-no-drag
+          className={cn(
+            "cursor-pointer size-12 flex items-center justify-center text-foreground/70 hover:bg-red-500 hover:text-white transition-colors",
+            "rounded-tr-lg rounded-none"
+          )}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={() => Quit()}
+        >
+          <Dismiss24Regular className="size-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
