@@ -1,4 +1,4 @@
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import AppSidebar from "@/components/AppSidebar";
 import TitleBar from "@/components/TitleBar";
 import { useConfig } from "@/hooks/useConfig";
@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 export default function RootLayout() {
   const { config, loaded } = useConfig();
+  const location = useLocation();
   const [customBg, setCustomBg] = useState<string>("");
 
   const showCustomBg = loaded && config.window_effect === "custom";
@@ -61,7 +62,10 @@ export default function RootLayout() {
           )}
         >
           <main className="flex-1 w-full h-full overflow-y-auto custom-scrollbar">
-            <div className="w-full min-h-full flex flex-col">
+            <div
+              key={location.pathname}
+              className="page-enter w-full min-h-full flex flex-col"
+            >
               <Outlet />
             </div>
           </main>

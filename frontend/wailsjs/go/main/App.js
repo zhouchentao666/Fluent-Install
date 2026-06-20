@@ -10,6 +10,10 @@ export function FetchGameName(arg1, arg2) {
   return window['go']['main']['App']['FetchGameName'](arg1, arg2);
 }
 
+export function GetAppIconBase64() {
+  return window['go']['main']['App']['GetAppIconBase64']();
+}
+
 export function GetAppVersion() {
   return window['go']['main']['App']['GetAppVersion']();
 }
@@ -38,6 +42,10 @@ export function GetInstalledGames(arg1) {
   return window['go']['main']['App']['GetInstalledGames'](arg1);
 }
 
+export function GetUnlockerStatus() {
+  return window['go']['main']['App']['GetUnlockerStatus']();
+}
+
 export function GetVersion() {
   return window['go']['main']['App']['GetVersion']();
 }
@@ -62,10 +70,18 @@ export function RemoveGame(arg1, arg2) {
   return window['go']['main']['App']['RemoveGame'](arg1, arg2);
 }
 
+export function SearchGames(arg1) {
+  return window['go']['main']['App']['SearchGames'](arg1);
+}
+
 export function SelectCustomBackground() {
   return window['go']['main']['App']['SelectCustomBackground']();
 }
 
 export function SetConfig(arg1) {
   return window['go']['main']['App']['SetConfig'](arg1);
+}
+
+export function UnlockGame(arg1) {
+  return window['go']['main']['App']['UnlockGame'](arg1);
 }

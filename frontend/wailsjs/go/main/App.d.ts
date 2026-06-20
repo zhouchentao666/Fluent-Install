@@ -6,6 +6,8 @@ export function ApplyWindowEffect():Promise<void>;
 
 export function FetchGameName(arg1:string,arg2:string):Promise<string>;
 
+export function GetAppIconBase64():Promise<string>;
+
 export function GetAppVersion():Promise<string>;
 
 export function GetBuildInfo():Promise<Record<string, string>>;
@@ -20,6 +22,8 @@ export function GetGameCoverPath(arg1:string):Promise<string>;
 
 export function GetInstalledGames(arg1:string):Promise<main.InstalledGamesResult>;
 
+export function GetUnlockerStatus():Promise<main.UnlockerStatus>;
+
 export function GetVersion():Promise<string>;
 
 export function Greet(arg1:string):Promise<string>;
@@ -32,6 +36,10 @@ export function RefreshInstalledGames(arg1:string):Promise<main.InstalledGamesRe
 
 export function RemoveGame(arg1:string,arg2:string):Promise<void>;
 
+export function SearchGames(arg1:string):Promise<Array<main.SearchResult>>;
+
 export function SelectCustomBackground():Promise<string>;
 
 export function SetConfig(arg1:main.AppConfig):Promise<void>;
+
+export function UnlockGame(arg1:main.UnlockRequest):Promise<main.UnlockResult>;

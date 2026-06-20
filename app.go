@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"embed"
 	"encoding/base64"
 	"fmt"
 	"os"
@@ -14,6 +15,9 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"golang.org/x/sys/windows/registry"
 )
+
+//go:embed build/appicon.png
+var appIconFS embed.FS
 
 // App struct
 type App struct {
@@ -74,6 +78,29 @@ func (a *App) GetVersion() string {
 // GetAppVersion 返回应用版本号（前端调用）
 func (a *App) GetAppVersion() string {
 	return AppVersion
+}
+
+// GetAppIconBase64 返回应用图标 build/appicon.png 的 base64 data URL。
+func (a *App) GetAppIconBase64() string {
+	if data, err := appIconFS.ReadFile("build/appicon.png"); err == nil {
+		return "data:image/png;base64," + base64.StdEncoding.EncodeToString(data)
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+	paths := []string{
+		filepath.Join(cwd, "build", "appicon.png"),
+		filepath.Join(cwd, "..", "build", "appicon.png"),
+	}
+	for _, p := range paths {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		return "data:image/png;base64," + base64.StdEncoding.EncodeToString(data)
+	}
+	return ""
 }
 
 // GetBuildInfo 返回构建信息

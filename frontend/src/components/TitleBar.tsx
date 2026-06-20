@@ -3,7 +3,7 @@ import {
   WindowToggleMaximise,
   Quit,
 } from "../../wailsjs/runtime/runtime";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Subtract24Regular,
   Dismiss24Regular,
@@ -11,9 +11,17 @@ import {
   SquareMultiple24Regular,
 } from "@fluentui/react-icons";
 import { cn } from "@/lib/utils";
+import { GetAppIconBase64, GetAppVersion } from "../../wailsjs/go/main/App";
 
 export default function TitleBar() {
   const [isMaximized, setIsMaximized] = useState(false);
+  const [iconUrl, setIconUrl] = useState("");
+  const [version, setVersion] = useState("");
+
+  useEffect(() => {
+    GetAppIconBase64().then(setIconUrl);
+    GetAppVersion().then(setVersion);
+  }, []);
 
   const MaximizeIcon = isMaximized ? SquareMultiple24Regular : Maximize24Regular;
 
@@ -29,13 +37,17 @@ export default function TitleBar() {
       onDoubleClick={toggleMaximize}
     >
       <div className="flex items-center gap-2 pl-3 flex-1 min-w-0 h-full">
-        <div className="flex aspect-square size-8 items-center justify-center rounded-lg">
-          <div className="w-5 h-5 rounded bg-primary/90 flex items-center justify-center">
-            <span className="text-primary-foreground text-xs font-bold">F</span>
-          </div>
+        <div className="flex aspect-square size-8 items-center justify-center rounded-lg overflow-hidden">
+          {iconUrl ? (
+            <img src={iconUrl} alt="" className="w-5 h-5 object-contain" />
+          ) : (
+            <div className="w-5 h-5 rounded bg-primary/90 flex items-center justify-center">
+              <span className="text-primary-foreground text-xs font-bold">F</span>
+            </div>
+          )}
         </div>
         <span className="truncate font-normal text-[13px] text-foreground">
-          FluentInstall
+          FluentInstall{version ? ` v${version}` : ""}
         </span>
       </div>
 

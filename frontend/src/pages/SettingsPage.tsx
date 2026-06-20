@@ -4,8 +4,8 @@ import SettingsExpandar, {
 import WinUISelect from "@/components/settings/WinUISelect";
 import { Palette, Type, Info, RefreshCw, Image } from "lucide-react";
 import { useConfig, type AppConfig } from "@/hooks/useConfig";
-import { SelectCustomBackground } from "../../wailsjs/go/main/App";
-import { useState } from "react";
+import { SelectCustomBackground, GetAppVersion } from "../../wailsjs/go/main/App";
+import { useEffect, useState } from "react";
 
 const THEME_OPTIONS: { value: AppConfig["theme"]; label: string }[] = [
   { value: "light", label: "浅色" },
@@ -42,6 +42,11 @@ function clamp(value: number, min: number, max: number) {
 export default function SettingsPage() {
   const { config, loaded, save } = useConfig();
   const [previewUrl, setPreviewUrl] = useState<string>("");
+  const [version, setVersion] = useState<string>("");
+
+  useEffect(() => {
+    GetAppVersion().then(setVersion);
+  }, []);
 
   if (!loaded) {
     return (
@@ -196,7 +201,7 @@ export default function SettingsPage() {
             <SettingsExpandarDetail
               desc="版本号"
               trailing={
-                <span className="text-sm text-muted-foreground">1.0.0</span>
+                <span className="text-sm text-muted-foreground">{version || "..."}</span>
               }
             />
           </SettingsExpandar>

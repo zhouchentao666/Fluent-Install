@@ -74,6 +74,74 @@ export namespace main {
 		    return a;
 		}
 	}
+	export class SearchResult {
+	    appid: string;
+	    name: string;
+	    header_image: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SearchResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.appid = source["appid"];
+	        this.name = source["name"];
+	        this.header_image = source["header_image"];
+	    }
+	}
+	export class UnlockRequest {
+	    appid: string;
+	    name: string;
+	    source: string;
+	    use_auto_update: boolean;
+	    add_all_dlc: boolean;
+	    patch_depot_key: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new UnlockRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.appid = source["appid"];
+	        this.name = source["name"];
+	        this.source = source["source"];
+	        this.use_auto_update = source["use_auto_update"];
+	        this.add_all_dlc = source["add_all_dlc"];
+	        this.patch_depot_key = source["patch_depot_key"];
+	    }
+	}
+	export class UnlockResult {
+	    success: boolean;
+	    message: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new UnlockResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.success = source["success"];
+	        this.message = source["message"];
+	    }
+	}
+	export class UnlockerStatus {
+	    steam_path: string;
+	    unlocker_type: string;
+	    force_unlocker: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new UnlockerStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.steam_path = source["steam_path"];
+	        this.unlocker_type = source["unlocker_type"];
+	        this.force_unlocker = source["force_unlocker"];
+	    }
+	}
 
 }
 

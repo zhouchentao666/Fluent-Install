@@ -2,6 +2,7 @@ import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { useEffect } from "react";
 import RootLayout from "./layouts/RootLayout";
 import HomePage from "./pages/HomePage";
+import SearchPage from "./pages/SearchPage";
 import SettingsPage from "./pages/SettingsPage";
 import { GetConfig } from "../wailsjs/go/main/App";
 import { applyConfig, DEFAULT_CONFIG, type AppConfig } from "./hooks/useConfig";
@@ -12,7 +13,7 @@ const router = createMemoryRouter([
     element: <RootLayout />,
     children: [
       { index: true, element: <HomePage /> },
-      { path: "search", element: <HomePage /> },
+      { path: "search", element: <SearchPage /> },
       { path: "launcher", element: <HomePage /> },
       { path: "resources", element: <HomePage /> },
       { path: "drm", element: <HomePage /> },
