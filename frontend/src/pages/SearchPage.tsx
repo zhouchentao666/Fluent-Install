@@ -1,7 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { SearchGames, UnlockGame, GetUnlockerStatus } from "../../wailsjs/go/main/App";
-import { BrowserOpenURL } from "../../wailsjs/runtime/runtime";
+import {
+  SearchGames,
+  UnlockGame,
+  GetUnlockerStatus,
+  CancelUnlock,
+} from "../../wailsjs/go/main/App";
+import { BrowserOpenURL, EventsOn } from "../../wailsjs/runtime/runtime";
 import {
   Search20Regular,
   ArrowClockwise20Regular,
@@ -89,12 +94,45 @@ export default function SearchPage() {
     show: false,
     text: "",
   });
+  const [logs, setLogs] = useState<string[]>([]);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
   const [status, setStatus] = useState<{ steam_path: string; unlocker_type: string; force_unlocker: string } | null>(null);
+  const logRef = useRef<HTMLPreElement>(null);
+  const cancelledRef = useRef(false);
 
   useEffect(() => {
     GetUnlockerStatus().then(setStatus).catch(() => setStatus(null));
   }, []);
+
+  // 只在入库弹窗打开时监听实时日志
+  useEffect(() => {
+    if (!progress.show) {
+      setLogs([]);
+      return;
+    }
+    const off = EventsOn("unlock-log", (msg: string) => {
+      setLogs((prev) => [...prev, msg]);
+    });
+    return () => off();
+  }, [progress.show]);
+
+  // 日志自动滚到最底部
+  useEffect(() => {
+    if (logRef.current) {
+      logRef.current.scrollTop = logRef.current.scrollHeight;
+    }
+  }, [logs]);
+
+  // 弹窗打开时禁止底层页面滚动
+  useEffect(() => {
+    if (progress.show) {
+      const original = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      return () => {
+        document.body.style.overflow = original;
+      };
+    }
+  }, [progress.show]);
 
   useEffect(() => {
     if (!toast) return;
@@ -118,6 +156,8 @@ export default function SearchPage() {
   };
 
   const unlock = async (result: SearchResult) => {
+    cancelledRef.current = false;
+    setLogs([]);
     setProgress({ show: true, text: `正在入库 ${result.name}...` });
     try {
       const res = await UnlockGame({
@@ -128,15 +168,30 @@ export default function SearchPage() {
         add_all_dlc: addDLC,
         patch_depot_key: patchKey,
       });
+      if (cancelledRef.current) {
+        setProgress({ show: false, text: "" });
+        return;
+      }
       setProgress({ show: false, text: "" });
       setToast({
         message: res.success ? res.message : `入库失败: ${res.message}`,
         type: res.success ? "success" : "error",
       });
     } catch (err) {
+      if (cancelledRef.current) {
+        setProgress({ show: false, text: "" });
+        return;
+      }
       setProgress({ show: false, text: "" });
       setToast({ message: "入库请求异常", type: "error" });
     }
+  };
+
+  const cancelUnlock = () => {
+    cancelledRef.current = true;
+    CancelUnlock();
+    setProgress({ show: false, text: "" });
+    setToast({ message: "已取消入库", type: "error" });
   };
 
   return (
@@ -271,10 +326,28 @@ export default function SearchPage() {
 
       {/* Progress overlay */}
       {progress.show && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/20 backdrop-blur-sm">
-          <div className="flex flex-col items-center gap-3 px-6 py-5 rounded-xl bg-white/80 dark:bg-black/80 backdrop-blur-xl border border-white/30 dark:border-white/10 shadow-xl">
-            <ArrowClockwise20Regular className="size-6 animate-spin text-primary" />
-            <span className="text-sm">{progress.text}</span>
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/20 backdrop-blur-sm p-6">
+          <div className="flex flex-col w-full max-w-lg max-h-[70vh] rounded-xl bg-white/80 dark:bg-black/80 backdrop-blur-xl border border-white/30 dark:border-white/10 shadow-xl overflow-hidden">
+            <div className="flex items-center gap-3 px-5 py-4 border-b border-white/20 dark:border-white/10">
+              <ArrowClockwise20Regular className="size-5 animate-spin text-primary" />
+              <span className="text-sm font-medium">{progress.text}</span>
+            </div>
+            <div className="flex-1 min-h-0 p-4 overflow-y-auto custom-scrollbar bg-black/5 dark:bg-white/5">
+              <pre
+                ref={logRef}
+                className="text-xs font-mono whitespace-pre-wrap break-words text-foreground/80"
+              >
+                {logs.join("\n")}
+              </pre>
+            </div>
+            <div className="flex items-center justify-end gap-3 px-5 py-3 border-t border-white/20 dark:border-white/10">
+              <button
+                onClick={cancelUnlock}
+                className="px-4 h-8 rounded-md text-sm bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 hover:bg-white/60 dark:hover:bg-black/60 transition-colors"
+              >
+                取消
+              </button>
+            </div>
           </div>
         </div>
       )}

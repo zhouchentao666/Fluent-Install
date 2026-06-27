@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -24,6 +25,9 @@ type App struct {
 	ctx      context.Context
 	games    *gameBackend
 	config   *configManager
+
+	unlockCancelMu sync.Mutex
+	unlockCancel   context.CancelFunc
 }
 
 // NewApp creates a new App application struct
@@ -78,6 +82,38 @@ func (a *App) GetVersion() string {
 // GetAppVersion 返回应用版本号（前端调用）
 func (a *App) GetAppVersion() string {
 	return AppVersion
+}
+
+// emitUnlockLog sends a real-time log line to the frontend during unlock.
+func (a *App) emitUnlockLog(format string, v ...interface{}) {
+	if a.ctx == nil {
+		return
+	}
+	runtime.EventsEmit(a.ctx, "unlock-log", fmt.Sprintf(format, v...))
+}
+
+func (a *App) setUnlockCancel(cancel context.CancelFunc) {
+	a.unlockCancelMu.Lock()
+	defer a.unlockCancelMu.Unlock()
+	a.unlockCancel = cancel
+}
+
+func (a *App) clearUnlockCancel() {
+	a.unlockCancelMu.Lock()
+	defer a.unlockCancelMu.Unlock()
+	a.unlockCancel = nil
+}
+
+// CancelUnlock cancels an ongoing unlock operation, if any.
+func (a *App) CancelUnlock() bool {
+	a.unlockCancelMu.Lock()
+	defer a.unlockCancelMu.Unlock()
+	if a.unlockCancel != nil {
+		a.unlockCancel()
+		a.unlockCancel = nil
+		return true
+	}
+	return false
 }
 
 // GetAppIconBase64 返回应用图标 build/appicon.png 的 base64 data URL。

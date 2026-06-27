@@ -6,6 +6,10 @@ export function ApplyWindowEffect() {
   return window['go']['main']['App']['ApplyWindowEffect']();
 }
 
+export function CancelUnlock() {
+  return window['go']['main']['App']['CancelUnlock']();
+}
+
 export function FetchGameName(arg1, arg2) {
   return window['go']['main']['App']['FetchGameName'](arg1, arg2);
 }
@@ -40,6 +44,10 @@ export function GetGameCoverPath(arg1) {
 
 export function GetInstalledGames(arg1) {
   return window['go']['main']['App']['GetInstalledGames'](arg1);
+}
+
+export function GetRecommendedGames() {
+  return window['go']['main']['App']['GetRecommendedGames']();
 }
 
 export function GetUnlockerStatus() {

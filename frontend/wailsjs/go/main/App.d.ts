@@ -4,6 +4,8 @@ import {main} from '../models';
 
 export function ApplyWindowEffect():Promise<void>;
 
+export function CancelUnlock():Promise<boolean>;
+
 export function FetchGameName(arg1:string,arg2:string):Promise<string>;
 
 export function GetAppIconBase64():Promise<string>;
@@ -21,6 +23,8 @@ export function GetGameCoverBase64(arg1:string):Promise<string>;
 export function GetGameCoverPath(arg1:string):Promise<string>;
 
 export function GetInstalledGames(arg1:string):Promise<main.InstalledGamesResult>;
+
+export function GetRecommendedGames():Promise<Array<main.SearchResult>>;
 
 export function GetUnlockerStatus():Promise<main.UnlockerStatus>;
 

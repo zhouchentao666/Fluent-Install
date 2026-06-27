@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -81,8 +82,9 @@ func (a *App) SearchGames(query string) []SearchResult {
 	seen := make(map[string]struct{})
 	var results []SearchResult
 
-	if steamResults := a.searchSteamStore(client, query); steamResults != nil {
-		for _, r := range steamResults {
+	// 1. 小黑盒搜索（国内快，优先）
+	if xhhResults := a.searchXiaoheihe(client, query); xhhResults != nil {
+		for _, r := range xhhResults {
 			if _, ok := seen[r.AppID]; !ok {
 				seen[r.AppID] = struct{}{}
 				results = append(results, r)
@@ -90,11 +92,26 @@ func (a *App) SearchGames(query string) []SearchResult {
 		}
 	}
 
-	if xhhResults := a.searchXiaoheihe(client, query); xhhResults != nil {
-		for _, r := range xhhResults {
-			if _, ok := seen[r.AppID]; !ok {
-				seen[r.AppID] = struct{}{}
-				results = append(results, r)
+	// 2. CaiGames 在线 API 保底
+	if len(results) == 0 {
+		if caiResults := a.searchCaiGames(client, query); caiResults != nil {
+			for _, r := range caiResults {
+				if _, ok := seen[r.AppID]; !ok {
+					seen[r.AppID] = struct{}{}
+					results = append(results, r)
+				}
+			}
+		}
+	}
+
+	// 3. 最后保底：Steam 商店 HTML 搜索
+	if len(results) == 0 {
+		if steamResults := a.searchSteamStore(client, query); steamResults != nil {
+			for _, r := range steamResults {
+				if _, ok := seen[r.AppID]; !ok {
+					seen[r.AppID] = struct{}{}
+					results = append(results, r)
+				}
 			}
 		}
 	}
@@ -211,6 +228,67 @@ func stripHTML(s string) string {
 	return strings.TrimSpace(r.ReplaceAllString(s, ""))
 }
 
+func (a *App) searchCaiGames(client *http.Client, gameName string) []SearchResult {
+	req, err := http.NewRequest("GET", "https://api.9178666.xyz/search", nil)
+	if err != nil {
+		return nil
+	}
+	q := req.URL.Query()
+	q.Set("term", gameName)
+	req.URL.RawQuery = q.Encode()
+	req.Header.Set("X-Client-Auth", "CaiGames")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		a.games.logf("CaiGames search error: %v", err)
+		return nil
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil
+	}
+
+	var data struct {
+		Status string `json:"status"`
+		Data   []struct {
+			Appid  string `json:"appid"`
+			Name   string `json:"name"`
+			Image  string `json:"image"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+		a.games.logf("CaiGames search decode error: %v", err)
+		return nil
+	}
+	if data.Status != "ok" && len(data.Data) == 0 {
+		return nil
+	}
+
+	var results []SearchResult
+	seen := make(map[string]struct{})
+	for _, item := range data.Data {
+		if item.Appid == "" || item.Name == "" {
+			continue
+		}
+		if _, ok := seen[item.Appid]; ok {
+			continue
+		}
+		seen[item.Appid] = struct{}{}
+		image := item.Image
+		if image == "" {
+			image = headerImageURL(item.Appid)
+		}
+		results = append(results, SearchResult{
+			AppID:       item.Appid,
+			Name:        strings.TrimSpace(item.Name),
+			HeaderImage: image,
+		})
+	}
+	return results
+}
+
 // UnlockGame adds the requested game to the current unlocker configuration.
 func (a *App) UnlockGame(req UnlockRequest) UnlockResult {
 	if req.AppID == "" || !isDigits(req.AppID) {
@@ -230,7 +308,14 @@ func (a *App) UnlockGame(req UnlockRequest) UnlockResult {
 		return UnlockResult{Success: false, Message: "检测到多个解锁工具冲突，请先强制指定内核"}
 	}
 
-	return a.unlockBySource(req, steamPath, unlockerType)
+	ctx, cancel := context.WithCancel(context.Background())
+	a.setUnlockCancel(cancel)
+	defer func() {
+		cancel()
+		a.clearUnlockCancel()
+	}()
+
+	return a.unlockBySource(ctx, req, steamPath, unlockerType)
 }
 
 // unlockAppIDOnly writes a minimal lua/AppList entry for the game.
@@ -255,26 +340,26 @@ func (a *App) unlockAppIDOnly(req UnlockRequest, steamPath, unlockerType string)
 }
 
 // unlockSudama uses the Sudama depot key database to build an unlock config.
-func (a *App) unlockSudama(req UnlockRequest, steamPath, unlockerType string) UnlockResult {
-	client := a.games.newHTTPClient()
-	a.games.logf("UnlockGame sudama appid=%s unlocker=%s", req.AppID, unlockerType)
+func (ctx *unlockContext) unlockSudama() UnlockResult {
+	req := ctx.req
+	ctx.logf("UnlockGame sudama appid=%s unlocker=%s", req.AppID, ctx.unlockerType)
 
-	depotManifestMap, err := a.getDepotsAndManifests(client, req.AppID)
+	depotManifestMap, err := ctx.getDepotsAndManifests(req.AppID)
 	if err != nil {
-		a.games.logf("UnlockGame getDepots error: %v", err)
+		ctx.logf("UnlockGame getDepots error: %v", err)
 		return UnlockResult{Success: false, Message: "获取 depot 信息失败: " + err.Error()}
 	}
-	a.games.logf("UnlockGame depots=%d", len(depotManifestMap))
+	ctx.logf("UnlockGame depots=%d", len(depotManifestMap))
 	if len(depotManifestMap) == 0 {
 		return UnlockResult{Success: false, Message: "未找到该 AppID 的 depot 信息"}
 	}
 
-	sudamaKeys, err := a.getCachedSudamaKeys(client)
+	sudamaKeys, err := ctx.getCachedSudamaKeys()
 	if err != nil {
-		a.games.logf("UnlockGame sudama keys error: %v", err)
+		ctx.logf("UnlockGame sudama keys error: %v", err)
 		return UnlockResult{Success: false, Message: "获取 Sudama 密钥失败: " + err.Error()}
 	}
-	a.games.logf("UnlockGame sudama keys=%d", len(sudamaKeys))
+	ctx.logf("UnlockGame sudama keys=%d", len(sudamaKeys))
 	if len(sudamaKeys) == 0 {
 		return UnlockResult{Success: false, Message: "Sudama 密钥库为空"}
 	}
@@ -285,22 +370,22 @@ func (a *App) unlockSudama(req UnlockRequest, steamPath, unlockerType string) Un
 			validDepots[depotID] = strings.TrimSpace(key)
 		}
 	}
-	a.games.logf("UnlockGame valid depots=%d", len(validDepots))
+	ctx.logf("UnlockGame valid depots=%d", len(validDepots))
 	if len(validDepots) == 0 {
 		return UnlockResult{Success: false, Message: "Sudama 中未找到该游戏有效的 depot 密钥"}
 	}
 
-	if unlockerType == "greenluma" {
-		if err := greenlumaAddAppIDs(steamPath, []string{req.AppID}); err != nil {
+	if ctx.unlockerType == "greenluma" {
+		if err := greenlumaAddAppIDs(ctx.steamPath, []string{req.AppID}); err != nil {
 			return UnlockResult{Success: false, Message: err.Error()}
 		}
-		if err := mergeDepotKeysToConfigVDF(steamPath, validDepots); err != nil {
+		if err := mergeDepotKeysToConfigVDF(ctx.steamPath, validDepots); err != nil {
 			return UnlockResult{Success: false, Message: "合并 depot key 失败: " + err.Error()}
 		}
 		return UnlockResult{Success: true, Message: "已添加到 GreenLuma 并合并密钥"}
 	}
 
-	luaDir := stLuaDir(steamPath, unlockerType)
+	luaDir := stLuaDir(ctx.steamPath, ctx.unlockerType)
 	if err := os.MkdirAll(luaDir, 0755); err != nil {
 		return UnlockResult{Success: false, Message: err.Error()}
 	}
@@ -337,22 +422,22 @@ func (a *App) unlockSudama(req UnlockRequest, steamPath, unlockerType string) Un
 	}
 
 	if req.AddAllDLC {
-		_ = a.addFreeDLCsToLua(req.AppID, luaPath)
+		_ = ctx.addFreeDLCsToLua(req.AppID, luaPath)
 	}
 
 	return UnlockResult{Success: true, Message: fmt.Sprintf("已生成 %s.lua（%d 个 depot）", req.AppID, len(validDepots))}
 }
 
 // getDepotsAndManifests queries CaiGames and SteamCMD for depot/manifest mappings.
-func (a *App) getDepotsAndManifests(client *http.Client, appid string) (map[string]string, error) {
+func (ctx *unlockContext) getDepotsAndManifests(appid string) (map[string]string, error) {
 	result := make(map[string]string)
 
 	// Try CaiGames API first.
-	depots, err := a.fetchDepotsFromCaiGames(client, appid)
+	depots, err := ctx.fetchDepotsFromCaiGames(appid)
 	if err != nil {
-		a.games.logf("getDepotsAndManifests CaiGames appid=%s error: %v", appid, err)
+		ctx.logf("getDepotsAndManifests CaiGames appid=%s error: %v", appid, err)
 	} else if len(depots) > 0 {
-		a.games.logf("getDepotsAndManifests CaiGames appid=%s depots=%d", appid, len(depots))
+		ctx.logf("getDepotsAndManifests CaiGames appid=%s depots=%d", appid, len(depots))
 		for _, d := range depots {
 			result[d.DepotID] = d.ManifestID
 		}
@@ -360,11 +445,11 @@ func (a *App) getDepotsAndManifests(client *http.Client, appid string) (map[stri
 	}
 
 	// Fallback to SteamCMD API.
-	depots, err = a.fetchDepotsFromSteamCMD(client, appid)
+	depots, err = ctx.fetchDepotsFromSteamCMD(appid)
 	if err != nil {
-		a.games.logf("getDepotsAndManifests SteamCMD appid=%s error: %v", appid, err)
+		ctx.logf("getDepotsAndManifests SteamCMD appid=%s error: %v", appid, err)
 	} else if len(depots) > 0 {
-		a.games.logf("getDepotsAndManifests SteamCMD appid=%s depots=%d", appid, len(depots))
+		ctx.logf("getDepotsAndManifests SteamCMD appid=%s depots=%d", appid, len(depots))
 		for _, d := range depots {
 			result[d.DepotID] = d.ManifestID
 		}
@@ -379,7 +464,7 @@ type depotInfo struct {
 	ManifestID string
 }
 
-func (a *App) fetchDepotsFromCaiGames(client *http.Client, appid string) ([]depotInfo, error) {
+func (ctx *unlockContext) fetchDepotsFromCaiGames(appid string) ([]depotInfo, error) {
 	req, err := http.NewRequest("GET", "https://api.9178666.xyz/cmd/"+appid, nil)
 	if err != nil {
 		return nil, err
@@ -388,7 +473,7 @@ func (a *App) fetchDepotsFromCaiGames(client *http.Client, appid string) ([]depo
 	req.Header.Set("User-Agent", "Mozilla/5.0")
 	req.Header.Set("Accept", "application/json")
 
-	resp, err := client.Do(req)
+	resp, err := ctx.client.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -427,7 +512,7 @@ func (a *App) fetchDepotsFromCaiGames(client *http.Client, appid string) ([]depo
 			} `json:"manifests"`
 		}
 		if err := json.Unmarshal(rawDepot, &depot); err != nil {
-			a.games.logf("fetchDepotsFromCaiGames skip depot %s: %v", id, err)
+			ctx.logf("fetchDepotsFromCaiGames skip depot %s: %v", id, err)
 			continue
 		}
 		for branch, manifest := range depot.Manifests {
@@ -440,8 +525,8 @@ func (a *App) fetchDepotsFromCaiGames(client *http.Client, appid string) ([]depo
 	return out, nil
 }
 
-func (a *App) fetchDepotsFromSteamCMD(client *http.Client, appid string) ([]depotInfo, error) {
-	resp, err := client.Get("https://api.steamcmd.net/v1/info/" + appid)
+func (ctx *unlockContext) fetchDepotsFromSteamCMD(appid string) ([]depotInfo, error) {
+	resp, err := ctx.client.Get("https://api.steamcmd.net/v1/info/" + appid)
 	if err != nil {
 		return nil, err
 	}
@@ -479,7 +564,7 @@ func (a *App) fetchDepotsFromSteamCMD(client *http.Client, appid string) ([]depo
 			} `json:"manifests"`
 		}
 		if err := json.Unmarshal(rawDepot, &depot); err != nil {
-			a.games.logf("fetchDepotsFromSteamCMD skip depot %s: %v", id, err)
+			ctx.logf("fetchDepotsFromSteamCMD skip depot %s: %v", id, err)
 			continue
 		}
 		for branch, manifest := range depot.Manifests {
@@ -493,7 +578,7 @@ func (a *App) fetchDepotsFromSteamCMD(client *http.Client, appid string) ([]depo
 }
 
 // getCachedSudamaKeys downloads and caches the Sudama depot key database.
-func (a *App) getCachedSudamaKeys(client *http.Client) (map[string]string, error) {
+func (ctx *unlockContext) getCachedSudamaKeys() (map[string]string, error) {
 	cwd, err := os.Getwd()
 	if err != nil {
 		return nil, err
@@ -512,7 +597,7 @@ func (a *App) getCachedSudamaKeys(client *http.Client) (map[string]string, error
 		}
 	}
 
-	resp, err := client.Get("https://api.993499094.xyz/depotkeys.json")
+	resp, err := ctx.client.Get("https://api.993499094.xyz/depotkeys.json")
 	if err != nil {
 		return fallbackSudamaCache(cachePath)
 	}
@@ -665,8 +750,8 @@ func mergeDepotKeysToConfigVDF(steamPath string, depotKeys map[string]string) er
 }
 
 // addFreeDLCsToLua appends free DLC AppIDs to the generated lua file.
-func (a *App) addFreeDLCsToLua(appid, luaPath string) error {
-	dlcIDs, err := a.fetchDLCIDs(appid)
+func (ctx *unlockContext) addFreeDLCsToLua(appid, luaPath string) error {
+	dlcIDs, err := ctx.fetchDLCIDs(appid)
 	if err != nil || len(dlcIDs) == 0 {
 		return err
 	}
@@ -694,10 +779,8 @@ func (a *App) addFreeDLCsToLua(appid, luaPath string) error {
 	return os.WriteFile(luaPath, []byte(content), 0644)
 }
 
-func (a *App) fetchDLCIDs(appid string) ([]string, error) {
-	client := a.games.newHTTPClient()
-
-	resp, err := client.Get(fmt.Sprintf("https://store.steampowered.com/dlc/%s/ajaxgetdlclist/?l=schinese&cc=us&start=0", appid))
+func (ctx *unlockContext) fetchDLCIDs(appid string) ([]string, error) {
+	resp, err := ctx.client.Get(fmt.Sprintf("https://store.steampowered.com/dlc/%s/ajaxgetdlclist/?l=schinese&cc=us&start=0", appid))
 	if err == nil && resp.StatusCode == http.StatusOK {
 		defer resp.Body.Close()
 		var data struct {
@@ -715,7 +798,7 @@ func (a *App) fetchDLCIDs(appid string) ([]string, error) {
 		}
 	}
 
-	resp2, err := client.Get("https://api.steamcmd.net/v1/info/" + appid)
+	resp2, err := ctx.client.Get("https://api.steamcmd.net/v1/info/" + appid)
 	if err != nil {
 		return nil, err
 	}

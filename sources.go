@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"compress/zlib"
+	"context"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -18,9 +19,39 @@ import (
 	"time"
 )
 
+// contextClient wraps http.Client so every request is bound to a cancellation context.
+type contextClient struct {
+	ctx context.Context
+	*http.Client
+}
+
+func (c *contextClient) Do(req *http.Request) (*http.Response, error) {
+	return c.Client.Do(req.WithContext(c.ctx))
+}
+
+func (c *contextClient) Get(url string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(c.ctx, "GET", url, nil)
+	if err != nil {
+		return nil, err
+	}
+	return c.Do(req)
+}
+
+func (c *contextClient) Post(url, contentType string, body io.Reader) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(c.ctx, "POST", url, body)
+	if err != nil {
+		return nil, err
+	}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	return c.Do(req)
+}
+
 type unlockContext struct {
 	a            *App
-	client       *http.Client
+	client       *contextClient
+	ctx          context.Context
 	steamPath    string
 	unlockerType string
 	req          UnlockRequest
@@ -28,7 +59,9 @@ type unlockContext struct {
 }
 
 func (uc *unlockContext) logf(format string, v ...interface{}) {
-	uc.a.games.logf(format, v...)
+	msg := fmt.Sprintf(format, v...)
+	uc.a.games.logf("%s", msg)
+	uc.a.emitUnlockLog("%s", msg)
 }
 
 func (uc *unlockContext) cleanup() {
@@ -38,9 +71,9 @@ func (uc *unlockContext) cleanup() {
 }
 
 // unlockBySource dispatches to the requested manifest source.
-func (a *App) unlockBySource(req UnlockRequest, steamPath, unlockerType string) UnlockResult {
-	client := a.games.newHTTPClient()
-	client.Timeout = 180 * time.Second
+func (a *App) unlockBySource(parentCtx context.Context, req UnlockRequest, steamPath, unlockerType string) UnlockResult {
+	baseClient := a.games.newHTTPClient()
+	baseClient.Timeout = 180 * time.Second
 
 	tempDir, err := os.MkdirTemp("", "fi_unlock_")
 	if err != nil {
@@ -49,7 +82,8 @@ func (a *App) unlockBySource(req UnlockRequest, steamPath, unlockerType string) 
 
 	ctx := &unlockContext{
 		a:            a,
-		client:       client,
+		client:       &contextClient{ctx: parentCtx, Client: baseClient},
+		ctx:          parentCtx,
 		steamPath:    steamPath,
 		unlockerType: unlockerType,
 		req:          req,
@@ -64,12 +98,22 @@ func (a *App) unlockBySource(req UnlockRequest, steamPath, unlockerType string) 
 	if selectSource == "" {
 		// 自动：依次尝试所有源
 		for _, src := range []string{"sudama", "cysaw", "gmrc", "github"} {
+			select {
+			case <-parentCtx.Done():
+				return UnlockResult{Success: false, Message: "已取消"}
+			default:
+			}
 			res := ctx.unlockSingle(src)
 			if res.Success {
 				return res
 			}
 		}
 		return UnlockResult{Success: false, Message: "所有自动源均未能成功入库"}
+	}
+	select {
+	case <-parentCtx.Done():
+		return UnlockResult{Success: false, Message: "已取消"}
+	default:
 	}
 	return ctx.unlockSingle(selectSource)
 }
@@ -81,7 +125,7 @@ func (ctx *unlockContext) unlockSingle(source string) UnlockResult {
 	}
 	switch source {
 	case "sudama":
-		return ctx.a.unlockSudama(ctx.req, ctx.steamPath, ctx.unlockerType)
+		return ctx.unlockSudama()
 	case "cysaw":
 		return ctx.unlockCysaw()
 	case "gmrc":
@@ -157,7 +201,7 @@ func (ctx *unlockContext) unlockGMRC() UnlockResult {
 	appid := ctx.req.AppID
 	ctx.logf("UnlockGame gmrc appid=%s", appid)
 
-	depotManifestMap, err := ctx.a.getDepotsAndManifests(ctx.client, appid)
+	depotManifestMap, err := ctx.getDepotsAndManifests(appid)
 	if err != nil {
 		ctx.logf("GMRC getDepots error: %v", err)
 		return UnlockResult{Success: false, Message: "GMRC 获取 depot 信息失败"}
@@ -166,7 +210,7 @@ func (ctx *unlockContext) unlockGMRC() UnlockResult {
 		return UnlockResult{Success: false, Message: "GMRC 未找到该 AppID 的 depot 信息"}
 	}
 
-	sudamaKeys, err := ctx.a.getCachedSudamaKeys(ctx.client)
+	sudamaKeys, err := ctx.getCachedSudamaKeys()
 	if err != nil {
 		ctx.logf("GMRC sudama keys error: %v", err)
 		return UnlockResult{Success: false, Message: "GMRC 获取密钥失败"}
@@ -360,7 +404,7 @@ func (ctx *unlockContext) writeSteamToolsResultWithManifestMap(depotKeys map[str
 	}
 
 	if ctx.req.AddAllDLC {
-		_ = ctx.a.addFreeDLCsToLua(appid, luaPath)
+		_ = ctx.addFreeDLCsToLua(appid, luaPath)
 	}
 
 	return UnlockResult{Success: true, Message: fmt.Sprintf("%s 已生成 %s.lua（%d 个 depot）", sourceName, appid, len(depotKeys))}

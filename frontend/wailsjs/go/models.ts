@@ -78,6 +78,7 @@ export namespace main {
 	    appid: string;
 	    name: string;
 	    header_image: string;
+	    cover_urls: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new SearchResult(source);
@@ -88,6 +89,7 @@ export namespace main {
 	        this.appid = source["appid"];
 	        this.name = source["name"];
 	        this.header_image = source["header_image"];
+	        this.cover_urls = source["cover_urls"];
 	    }
 	}
 	export class UnlockRequest {
