@@ -10,6 +10,7 @@ export interface AppConfig {
   custom_bg_path: string;
   custom_bg_overlay_opacity: number;
   custom_bg_blur: number;
+  force_unlocker_type: "auto" | "opensteamtools" | "steamtools" | "greenluma";
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -20,6 +21,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   custom_bg_path: "",
   custom_bg_overlay_opacity: 0.4,
   custom_bg_blur: 0,
+  force_unlocker_type: "auto",
 };
 
 const ACCENT_COLORS: Record<string, string> = {
@@ -84,6 +86,7 @@ export function useConfig() {
         custom_bg_path: cfg.custom_bg_path ?? DEFAULT_CONFIG.custom_bg_path,
         custom_bg_overlay_opacity: cfg.custom_bg_overlay_opacity ?? DEFAULT_CONFIG.custom_bg_overlay_opacity,
         custom_bg_blur: cfg.custom_bg_blur ?? DEFAULT_CONFIG.custom_bg_blur,
+        force_unlocker_type: (cfg.force_unlocker_type as AppConfig["force_unlocker_type"]) || DEFAULT_CONFIG.force_unlocker_type,
       };
       setConfigState(merged);
       applyConfig(merged);

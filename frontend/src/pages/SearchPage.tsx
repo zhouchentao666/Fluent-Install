@@ -18,6 +18,7 @@ import {
 import WinUISelect from "@/components/settings/WinUISelect";
 import CoverImage from "@/components/CoverImage";
 import UnlockProgressDialog from "@/components/UnlockProgressDialog";
+import FluentCheckbox from "@/components/FluentCheckbox";
 
 interface SearchResult {
   appid: string;
@@ -41,7 +42,6 @@ export default function SearchPage() {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [source, setSource] = useState("auto");
-  const [autoUpdate, setAutoUpdate] = useState(true);
   const [addDLC, setAddDLC] = useState(false);
   const [patchKey, setPatchKey] = useState(false);
   const [progress, setProgress] = useState<{ show: boolean; text: string }>({
@@ -122,7 +122,6 @@ export default function SearchPage() {
         appid: result.appid,
         name: result.name,
         source,
-        use_auto_update: autoUpdate,
         add_all_dlc: addDLC,
         patch_depot_key: patchKey,
       });
@@ -207,35 +206,17 @@ export default function SearchPage() {
           />
         </div>
 
-        <label className="flex items-center gap-2 text-sm cursor-pointer">
-          <input
-            type="checkbox"
-            checked={autoUpdate}
-            onChange={(e) => setAutoUpdate(e.target.checked)}
-            className="rounded border-white/30 bg-white/40 dark:bg-black/40"
-          />
-          自动更新模式
-        </label>
+        <FluentCheckbox
+          checked={addDLC}
+          onChange={setAddDLC}
+          label="添加所有DLC"
+        />
 
-        <label className="flex items-center gap-2 text-sm cursor-pointer">
-          <input
-            type="checkbox"
-            checked={addDLC}
-            onChange={(e) => setAddDLC(e.target.checked)}
-            className="rounded border-white/30 bg-white/40 dark:bg-black/40"
-          />
-          添加免费 DLC
-        </label>
-
-        <label className="flex items-center gap-2 text-sm cursor-pointer">
-          <input
-            type="checkbox"
-            checked={patchKey}
-            onChange={(e) => setPatchKey(e.target.checked)}
-            className="rounded border-white/30 bg-white/40 dark:bg-black/40"
-          />
-          修补 DepotKey
-        </label>
+        <FluentCheckbox
+          checked={patchKey}
+          onChange={setPatchKey}
+          label="修补 DepotKey"
+        />
       </div>
 
       {/* Results */}

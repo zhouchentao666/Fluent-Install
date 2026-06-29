@@ -16,6 +16,7 @@ type AppConfig struct {
 	CustomBgPath           string  `json:"custom_bg_path"`            // local path to custom background image
 	CustomBgOverlayOpacity float64 `json:"custom_bg_overlay_opacity"` // 0.0 - 1.0
 	CustomBgBlur           float64 `json:"custom_bg_blur"`            // blur radius in pixels
+	ForceUnlockerType      string  `json:"force_unlocker_type"`       // auto, opensteamtools, steamtools, greenluma
 }
 
 // DefaultConfig returns the default application configuration.
@@ -28,6 +29,7 @@ func DefaultConfig() AppConfig {
 		CustomBgPath:           "",
 		CustomBgOverlayOpacity: 0.4,
 		CustomBgBlur:           0,
+		ForceUnlockerType:      "auto",
 	}
 }
 
@@ -100,6 +102,7 @@ func (cm *configManager) save() error {
 	all["custom_bg_path"] = cm.config.CustomBgPath
 	all["custom_bg_overlay_opacity"] = cm.config.CustomBgOverlayOpacity
 	all["custom_bg_blur"] = cm.config.CustomBgBlur
+	all["force_unlocker_type"] = cm.config.ForceUnlockerType
 
 	data, err := json.MarshalIndent(all, "", "  ")
 	if err != nil {
@@ -140,6 +143,9 @@ func mergeWithDefaults(cfg AppConfig) AppConfig {
 	}
 	if cfg.CustomBgOverlayOpacity == 0 && cfg.CustomBgPath == "" && cfg.CustomBgBlur == 0 {
 		cfg.CustomBgOverlayOpacity = def.CustomBgOverlayOpacity
+	}
+	if cfg.ForceUnlockerType == "" {
+		cfg.ForceUnlockerType = def.ForceUnlockerType
 	}
 	return cfg
 }

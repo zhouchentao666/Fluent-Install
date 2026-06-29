@@ -89,6 +89,7 @@ export default function CopySubmenu({
       style={{ left: position.x, top: position.y }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
+      onMouseDown={(e) => e.stopPropagation()}
       className={cn(
         "fixed z-[10001] min-w-[160px] rounded-lg overflow-hidden",
         "bg-white/80 dark:bg-black/80 backdrop-blur-xl",

@@ -2,7 +2,7 @@ import SettingsExpandar, {
   SettingsExpandarDetail,
 } from "@/components/settings/SettingsExpandar";
 import WinUISelect from "@/components/settings/WinUISelect";
-import { Palette, Type, Info, RefreshCw, Image } from "lucide-react";
+import { Palette, Type, Info, RefreshCw, Image, Cpu } from "lucide-react";
 import { useConfig, type AppConfig } from "@/hooks/useConfig";
 import { SelectCustomBackground, GetAppVersion } from "../../bindings/FluentInstallWails/app";
 import { useEffect, useState } from "react";
@@ -33,6 +33,13 @@ const FONT_SIZE_OPTIONS: { value: AppConfig["font_size"]; label: string }[] = [
   { value: "small", label: "小" },
   { value: "medium", label: "中" },
   { value: "large", label: "大" },
+];
+
+const UNLOCKER_OPTIONS: { value: AppConfig["force_unlocker_type"]; label: string }[] = [
+  { value: "auto", label: "自动检测" },
+  { value: "opensteamtools", label: "OpenSteamTools" },
+  { value: "steamtools", label: "SteamTools" },
+  { value: "greenluma", label: "GreenLuma" },
 ];
 
 function clamp(value: number, min: number, max: number) {
@@ -183,6 +190,28 @@ export default function SettingsPage() {
                   value={config.font_size}
                   options={FONT_SIZE_OPTIONS}
                   onChange={(value) => save({ font_size: value })}
+                />
+              }
+            />
+          </SettingsExpandar>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-4">
+        <h2 className="text-sm font-bold">内核设置</h2>
+        <div className="flex flex-col gap-2">
+          <SettingsExpandar
+            title="指定解锁内核"
+            subtitle="强制使用指定的解锁工具"
+            icon={<Cpu className="w-5 h-5 text-foreground/70" />}
+          >
+            <SettingsExpandarDetail
+              desc="解锁工具"
+              trailing={
+                <WinUISelect
+                  value={config.force_unlocker_type}
+                  options={UNLOCKER_OPTIONS}
+                  onChange={(value) => save({ force_unlocker_type: value })}
                 />
               }
             />

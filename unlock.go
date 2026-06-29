@@ -10,7 +10,6 @@ type UnlockRequest struct {
 	AppID         string `json:"appid"`
 	Name          string `json:"name"`
 	Source        string `json:"source"` // "sudama", "auto", "appid"
-	UseAutoUpdate bool   `json:"use_auto_update"`
 	AddAllDLC     bool   `json:"add_all_dlc"`
 	PatchDepotKey bool   `json:"patch_depot_key"`
 }

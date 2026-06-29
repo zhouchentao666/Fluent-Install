@@ -15,7 +15,6 @@ func (ctx *unlockContext) writeSteamToolsResult(depotKeys map[string]string, man
 
 func (ctx *unlockContext) writeSteamToolsResultWithManifestMap(depotKeys map[string]string, depotManifestMap map[string]string, sourceName string) UnlockResult {
 	appid := ctx.req.AppID
-	useAuto := ctx.req.UseAutoUpdate
 
 	if len(depotKeys) == 0 {
 		return UnlockResult{Success: false, Message: sourceName + " 未解析到有效 depot 密钥"}
@@ -51,11 +50,7 @@ func (ctx *unlockContext) writeSteamToolsResultWithManifestMap(depotKeys map[str
 	if depotManifestMap != nil {
 		for _, id := range depotIDs {
 			if mid, ok := depotManifestMap[id]; ok && mid != "" {
-				line := fmt.Sprintf("setManifestid(%s, \"%s\")", id, mid)
-				if useAuto {
-					line = "--" + line
-				}
-				manifestLines = append(manifestLines, line)
+				manifestLines = append(manifestLines, fmt.Sprintf("--setManifestid(%s, \"%s\")", id, mid))
 			}
 		}
 	}

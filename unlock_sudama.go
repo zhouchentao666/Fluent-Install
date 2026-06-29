@@ -78,11 +78,7 @@ func (ctx *unlockContext) unlockSudama() UnlockResult {
 	var manifestLines []string
 	for _, id := range depotIDs {
 		if manifestID, ok := depotManifestMap[id]; ok {
-			if req.UseAutoUpdate {
-				manifestLines = append(manifestLines, fmt.Sprintf("--setManifestid(%s, \"%s\")", id, manifestID))
-			} else {
-				manifestLines = append(manifestLines, fmt.Sprintf("setManifestid(%s, \"%s\")", id, manifestID))
-			}
+			manifestLines = append(manifestLines, fmt.Sprintf("--setManifestid(%s, \"%s\")", id, manifestID))
 		}
 	}
 
