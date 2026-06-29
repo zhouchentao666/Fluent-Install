@@ -6,15 +6,11 @@ import (
 	"encoding/base64"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"regexp"
-	"strings"
 	"sync"
 	"time"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
-	"golang.org/x/sys/windows/registry"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 //go:embed build/appicon.png
@@ -22,9 +18,10 @@ var appIconFS embed.FS
 
 // App struct
 type App struct {
-	ctx      context.Context
-	games    *gameBackend
-	config   *configManager
+	ctx    context.Context
+	app    *application.App
+	games  *gameBackend
+	config *configManager
 
 	unlockCancelMu sync.Mutex
 	unlockCancel   context.CancelFunc
@@ -38,9 +35,15 @@ func NewApp() *App {
 	}
 }
 
-// startup is called when the app starts. The context is saved
-// so we can call the runtime methods
-func (a *App) startup(ctx context.Context) {
+// SetApplication stores the Wails application instance so that App methods
+// can emit events and use dialogs.
+func (a *App) SetApplication(app *application.App) {
+	a.app = app
+}
+
+// ServiceStartup is called when the app starts. The context is saved
+// so we can call the runtime methods.
+func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOptions) error {
 	a.ctx = ctx
 
 	// Apply saved window effect.
@@ -48,16 +51,20 @@ func (a *App) startup(ctx context.Context) {
 
 	// Subscribe to async name/cover updates and emit them to the frontend.
 	a.games.gameNameSub = func(appid string, name string) {
-		runtime.EventsEmit(ctx, "game:name:updated", map[string]string{
-			"appid": appid,
-			"name":  name,
-		})
+		if a.app != nil {
+			a.app.Event.Emit("game:name:updated", map[string]string{
+				"appid": appid,
+				"name":  name,
+			})
+		}
 	}
 	a.games.coverSub = func(appid string, localPath string) {
-		runtime.EventsEmit(ctx, "game:cover:updated", map[string]string{
-			"appid":     appid,
-			"coverPath": localPath,
-		})
+		if a.app != nil {
+			a.app.Event.Emit("game:cover:updated", map[string]string{
+				"appid":     appid,
+				"coverPath": localPath,
+			})
+		}
 	}
 
 	// Preload missing names and covers for installed games in the background.
@@ -67,6 +74,8 @@ func (a *App) startup(ctx context.Context) {
 			a.games.preloadMissingNamesAndCovers(result.Games)
 		}
 	}()
+
+	return nil
 }
 
 // Greet returns a greeting for the given name
@@ -86,10 +95,10 @@ func (a *App) GetAppVersion() string {
 
 // emitUnlockLog sends a real-time log line to the frontend during unlock.
 func (a *App) emitUnlockLog(format string, v ...interface{}) {
-	if a.ctx == nil {
+	if a.app == nil {
 		return
 	}
-	runtime.EventsEmit(a.ctx, "unlock-log", fmt.Sprintf(format, v...))
+	a.app.Event.Emit("unlock-log", fmt.Sprintf(format, v...))
 }
 
 func (a *App) setUnlockCancel(cancel context.CancelFunc) {
@@ -144,7 +153,7 @@ func (a *App) GetBuildInfo() map[string]string {
 	return map[string]string{
 		"version":   AppVersion,
 		"buildDate": "2025-06-19",
-		"goVersion": "1.21+",
+		"goVersion": "1.26+",
 	}
 }
 
@@ -240,293 +249,8 @@ func (a *App) SetConfig(cfg AppConfig) error {
 		return err
 	}
 	a.applyWindowEffect(cfg.WindowEffect)
-	runtime.EventsEmit(a.ctx, "config:changed", cfg)
+	if a.app != nil {
+		a.app.Event.Emit("config:changed", cfg)
+	}
 	return nil
-}
-
-// applyWindowEffect changes the window backdrop type at runtime.
-// Because Wails does not expose runtime backdrop switching, we simulate the
-// effect by changing the background colour seen through transparent pixels.
-func (a *App) applyWindowEffect(effect string) {
-	cfg := a.config.Get()
-	isDark := cfg.Theme == "dark" || (cfg.Theme == "auto" && isSystemDark())
-
-	switch effect {
-	case "none":
-		// Opaque solid colour hides the acrylic blur. Match the frontend's
-		// light/dark grey main background so the window looks like a normal app.
-		if isDark {
-			runtime.WindowSetBackgroundColour(a.ctx, 26, 26, 26, 255)
-		} else {
-			runtime.WindowSetBackgroundColour(a.ctx, 242, 242, 242, 255)
-		}
-	case "custom":
-		// Fully transparent so the frontend custom background shows through.
-		runtime.WindowSetBackgroundColour(a.ctx, 0, 0, 0, 0)
-	default:
-		// Acrylic relies on the OS acrylic material; use a fully transparent
-		// background so the OS-provided light/dark acrylic shows through.
-		runtime.WindowSetBackgroundColour(a.ctx, 0, 0, 0, 0)
-	}
-}
-
-// SelectCustomBackground opens a file dialog for the user to pick a background image,
-// copies it into the application config directory, updates the config, and returns
-// a base64 data URL for immediate preview.
-func (a *App) SelectCustomBackground() string {
-	if a.ctx == nil {
-		return ""
-	}
-	selection, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
-		Title: "选择自定义背景图片",
-		Filters: []runtime.FileFilter{
-			{DisplayName: "图片文件", Pattern: "*.png;*.jpg;*.jpeg;*.webp;*.bmp"},
-		},
-	})
-	if err != nil || selection == "" {
-		return ""
-	}
-
-	data, err := os.ReadFile(selection)
-	if err != nil {
-		return ""
-	}
-
-	ext := filepath.Ext(selection)
-	if ext == "" {
-		ext = ".jpg"
-	}
-
-	destPath := a.customBackgroundPath(ext)
-	if destPath == "" {
-		return ""
-	}
-	if err := os.MkdirAll(filepath.Dir(destPath), 0755); err != nil {
-		return ""
-	}
-	if err := os.WriteFile(destPath, data, 0644); err != nil {
-		return ""
-	}
-
-	cfg := a.config.Get()
-	cfg.CustomBgPath = destPath
-	_ = a.config.Set(cfg)
-	runtime.EventsEmit(a.ctx, "config:changed", cfg)
-
-	return dataURLFromImageData(data, ext)
-}
-
-// GetCustomBackgroundBase64 returns the currently configured custom background
-// image as a base64 data URL, or an empty string if none is set.
-func (a *App) GetCustomBackgroundBase64() string {
-	cfg := a.config.Get()
-	if cfg.CustomBgPath == "" {
-		return ""
-	}
-	data, err := os.ReadFile(cfg.CustomBgPath)
-	if err != nil {
-		return ""
-	}
-	return dataURLFromImageData(data, filepath.Ext(cfg.CustomBgPath))
-}
-
-// customBackgroundPath returns the absolute path used to store the custom background.
-func (a *App) customBackgroundPath(ext string) string {
-	cwd, err := os.Getwd()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(cwd, "config", "backgrounds", "custom_bg"+ext)
-}
-
-// dataURLFromImageData builds a base64 data URL from image bytes based on extension.
-func dataURLFromImageData(data []byte, ext string) string {
-	mime := "image/jpeg"
-	switch strings.ToLower(ext) {
-	case ".png":
-		mime = "image/png"
-	case ".gif":
-		mime = "image/gif"
-	case ".webp":
-		mime = "image/webp"
-	case ".bmp":
-		mime = "image/bmp"
-	}
-	return "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data)
-}
-
-// OpenGameFolder opens the directory that contains the game's unlocker files
-// in Windows Explorer. If the specific file exists, it will be selected.
-func (a *App) OpenGameFolder(appid string, sourceType string) error {
-	steamPath := a.games.getSteamPath()
-	if steamPath == "" {
-		return fmt.Errorf("未找到 Steam 路径")
-	}
-
-	var target string
-	switch sourceType {
-	case "st":
-		// 打开具体的lua文件位置
-		target = filepath.Join(steamPath, "config", "stplug-in")
-		luaFile := filepath.Join(target, appid+".lua")
-		if fileExists(luaFile) {
-			// 如果文件存在，选中该文件
-			return exec.Command("explorer", "/select,", luaFile).Start()
-		}
-	case "ost":
-		target = filepath.Join(steamPath, "config", "lua")
-		luaFile := filepath.Join(target, appid+".lua")
-		if fileExists(luaFile) {
-			return exec.Command("explorer", "/select,", luaFile).Start()
-		}
-	case "gl":
-		target = filepath.Join(steamPath, "AppList")
-		// 尝试找到对应的txt文件
-		entries, err := os.ReadDir(target)
-		if err == nil {
-			for _, entry := range entries {
-				if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".txt") {
-					continue
-				}
-				path := filepath.Join(target, entry.Name())
-				content, err := os.ReadFile(path)
-				if err != nil {
-					continue
-				}
-				if strings.TrimSpace(string(content)) == appid || strings.TrimSuffix(entry.Name(), ".txt") == appid {
-					return exec.Command("explorer", "/select,", path).Start()
-				}
-			}
-		}
-	default:
-		return fmt.Errorf("不支持的来源类型: %s", sourceType)
-	}
-
-	// 默认打开文件夹
-	return exec.Command("explorer", target).Start()
-}
-
-// OpenLuaFile opens the game's Lua configuration file with the default editor.
-func (a *App) OpenLuaFile(appid string, sourceType string) error {
-	steamPath := a.games.getSteamPath()
-	if steamPath == "" {
-		return fmt.Errorf("未找到 Steam 路径")
-	}
-
-	var luaPath string
-	switch sourceType {
-	case "st":
-		luaPath = filepath.Join(steamPath, "config", "stplug-in", appid+".lua")
-	case "ost":
-		luaPath = filepath.Join(steamPath, "config", "lua", appid+".lua")
-	default:
-		return fmt.Errorf("GreenLuma 没有 Lua 配置文件")
-	}
-
-	if _, err := os.Stat(luaPath); err != nil {
-		return fmt.Errorf("找不到 Lua 文件: %s", luaPath)
-	}
-
-	return exec.Command("cmd", "/c", "start", "", luaPath).Start()
-}
-
-// RemoveGame deletes the game's unlocker entry from disk.
-func (a *App) RemoveGame(appid string, sourceType string) error {
-	steamPath := a.games.getSteamPath()
-	if steamPath == "" {
-		return fmt.Errorf("未找到 Steam 路径")
-	}
-
-	switch sourceType {
-	case "st", "ost":
-		luaDir := filepath.Join(steamPath, "config", "stplug-in")
-		if sourceType == "ost" {
-			luaDir = filepath.Join(steamPath, "config", "lua")
-		}
-
-		luaPath := filepath.Join(luaDir, appid+".lua")
-		if err := os.Remove(luaPath); err != nil && !os.IsNotExist(err) {
-			return err
-		}
-
-		// Also remove the addappid line from the bundled steamtools.lua if present.
-		bundlePath := filepath.Join(luaDir, "steamtools.lua")
-		if err := removeAddAppIDFromLua(bundlePath, appid); err != nil {
-			return err
-		}
-
-	case "gl":
-		appListDir := filepath.Join(steamPath, "AppList")
-		entries, err := os.ReadDir(appListDir)
-		if err != nil {
-			return err
-		}
-		for _, entry := range entries {
-			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".txt") {
-				continue
-			}
-			path := filepath.Join(appListDir, entry.Name())
-			content, err := os.ReadFile(path)
-			if err != nil {
-				continue
-			}
-			if strings.TrimSpace(string(content)) == appid || strings.TrimSuffix(entry.Name(), ".txt") == appid {
-				if err := os.Remove(path); err != nil {
-					return err
-				}
-			}
-		}
-	default:
-		return fmt.Errorf("不支持的来源类型: %s", sourceType)
-	}
-
-	return nil
-}
-
-// removeAddAppIDFromLua removes a line like addappid(appid) from a lua file.
-func removeAddAppIDFromLua(path string, appid string) error {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return err
-	}
-
-	pattern := regexp.MustCompile(`(?im)^\s*addappid\s*\(\s*` + regexp.QuoteMeta(appid) + `\s*\).*\n?`)
-	updated := pattern.ReplaceAll(data, []byte{})
-
-	if string(updated) == string(data) {
-		return nil
-	}
-	return os.WriteFile(path, updated, 0644)
-}
-
-// ApplyWindowEffect re-applies the current window effect. Called by the
-// frontend when the system theme changes while the app is in "auto" mode.
-func (a *App) ApplyWindowEffect() {
-	if a.ctx == nil {
-		return
-	}
-	a.applyWindowEffect(a.config.Get().WindowEffect)
-}
-
-// isSystemDark reads the Windows registry to determine whether apps are
-// currently using the dark theme. It defaults to light on any error.
-func isSystemDark() bool {
-	key, err := registry.OpenKey(
-		registry.CURRENT_USER,
-		`Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`,
-		registry.QUERY_VALUE,
-	)
-	if err != nil {
-		return false
-	}
-	defer key.Close()
-
-	val, _, err := key.GetIntegerValue("AppsUseLightTheme")
-	if err != nil {
-		return false
-	}
-	return val == 0
 }

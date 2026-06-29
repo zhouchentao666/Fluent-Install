@@ -1,8 +1,3 @@
-import {
-  WindowMinimise,
-  WindowToggleMaximise,
-  Quit,
-} from "../../wailsjs/runtime/runtime";
 import { useEffect, useState } from "react";
 import {
   Subtract24Regular,
@@ -11,7 +6,8 @@ import {
   SquareMultiple24Regular,
 } from "@fluentui/react-icons";
 import { cn } from "@/lib/utils";
-import { GetAppIconBase64, GetAppVersion } from "../../wailsjs/go/main/App";
+import { GetAppIconBase64, GetAppVersion } from "../../bindings/FluentInstallWails/app";
+import { Window, Application } from "@wailsio/runtime";
 
 export default function TitleBar() {
   const [isMaximized, setIsMaximized] = useState(false);
@@ -25,10 +21,13 @@ export default function TitleBar() {
 
   const MaximizeIcon = isMaximized ? SquareMultiple24Regular : Maximize24Regular;
 
-  const toggleMaximize = () => {
-    WindowToggleMaximise();
+  const toggleMaximize = async () => {
+    await Window.ToggleMaximise();
     setIsMaximized((v) => !v);
   };
+
+  const minimise = () => Window.Minimise();
+  const quit = () => Application.Quit();
 
   return (
     <div
@@ -56,7 +55,7 @@ export default function TitleBar() {
           data-wails-no-drag
           className="cursor-pointer size-12 flex items-center justify-center text-foreground/70 hover:bg-black/5 transition-colors"
           onMouseDown={(e) => e.stopPropagation()}
-          onClick={WindowMinimise}
+          onClick={minimise}
         >
           <Subtract24Regular className="size-4" />
         </button>
@@ -75,7 +74,7 @@ export default function TitleBar() {
             "rounded-tr-lg rounded-none"
           )}
           onMouseDown={(e) => e.stopPropagation()}
-          onClick={() => Quit()}
+          onClick={quit}
         >
           <Dismiss24Regular className="size-4" />
         </button>

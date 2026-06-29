@@ -93,6 +93,15 @@
   scrollbar-color: rgba(0, 0, 0, 0.15) transparent;
 }
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 /* Fluent page transition: enter from below with a smooth bezier curve */
 @keyframes page-enter {
   from {

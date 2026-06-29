@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { GetConfig, SetConfig, ApplyWindowEffect } from "../../wailsjs/go/main/App";
-import { EventsOn } from "../../wailsjs/runtime/runtime";
+import { GetConfig, SetConfig, ApplyWindowEffect } from "../../bindings/FluentInstallWails/app";
+import { Events } from "@wailsio/runtime";
 
 export interface AppConfig {
   theme: "light" | "dark" | "auto";
@@ -107,7 +107,8 @@ export function useConfig() {
 
   useEffect(() => {
     load();
-    const unsub = EventsOn("config:changed", (cfg: AppConfig) => {
+    const unsub = Events.On("config:changed", (event) => {
+      const cfg = event.data as AppConfig;
       setConfigState({ ...DEFAULT_CONFIG, ...cfg });
       applyConfig({ ...DEFAULT_CONFIG, ...cfg });
     });

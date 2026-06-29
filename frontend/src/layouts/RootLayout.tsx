@@ -2,7 +2,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import AppSidebar from "@/components/AppSidebar";
 import TitleBar from "@/components/TitleBar";
 import { useConfig } from "@/hooks/useConfig";
-import { GetCustomBackgroundBase64 } from "../../wailsjs/go/main/App";
+import { GetCustomBackgroundBase64 } from "../../bindings/FluentInstallWails/app";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 

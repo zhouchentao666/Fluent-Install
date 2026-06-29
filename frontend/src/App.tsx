@@ -4,7 +4,7 @@ import RootLayout from "./layouts/RootLayout";
 import HomePage from "./pages/HomePage";
 import SearchPage from "./pages/SearchPage";
 import SettingsPage from "./pages/SettingsPage";
-import { GetConfig } from "../wailsjs/go/main/App";
+import { GetConfig } from "../bindings/FluentInstallWails/app";
 import { applyConfig, DEFAULT_CONFIG, type AppConfig } from "./hooks/useConfig";
 
 const router = createMemoryRouter([

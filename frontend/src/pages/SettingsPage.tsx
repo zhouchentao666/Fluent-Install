@@ -4,7 +4,7 @@ import SettingsExpandar, {
 import WinUISelect from "@/components/settings/WinUISelect";
 import { Palette, Type, Info, RefreshCw, Image } from "lucide-react";
 import { useConfig, type AppConfig } from "@/hooks/useConfig";
-import { SelectCustomBackground, GetAppVersion } from "../../wailsjs/go/main/App";
+import { SelectCustomBackground, GetAppVersion } from "../../bindings/FluentInstallWails/app";
 import { useEffect, useState } from "react";
 
 const THEME_OPTIONS: { value: AppConfig["theme"]; label: string }[] = [

@@ -1,0 +1,100 @@
+import { cn } from "@/lib/utils";
+import { MoreHorizontal20Regular } from "@fluentui/react-icons";
+import GameCover from "@/components/GameCover";
+import { Game, ViewMode, SOURCE_LABEL, MODE_LABEL, MODE_COLOR } from "@/pages/homeTypes";
+
+interface GameListViewProps {
+  games: Game[];
+  viewMode: ViewMode;
+  coverMap: Record<string, string>;
+  onContextMenu: (e: React.MouseEvent, game: Game) => void;
+}
+
+export function GameListView({ games, viewMode, coverMap, onContextMenu }: GameListViewProps) {
+  if (viewMode === "table") {
+    return (
+      <div className="bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 rounded-lg overflow-hidden backdrop-blur-md">
+        <table className="w-full text-sm">
+          <thead className="bg-black/5 dark:bg-white/5 text-left">
+            <tr>
+              <th className="px-4 py-2 font-medium">游戏名称</th>
+              <th className="px-4 py-2 font-medium">AppID</th>
+              <th className="px-4 py-2 font-medium">来源</th>
+              <th className="px-4 py-2 font-medium">模式</th>
+            </tr>
+          </thead>
+          <tbody>
+            {games.map((game) => (
+              <tr
+                key={game.appid}
+                className="border-t border-black/5 hover:bg-black/5 cursor-context-menu"
+                onContextMenu={(e) => onContextMenu(e, game)}
+              >
+                <td className="px-4 py-2.5 flex items-center gap-3">
+                  <GameCover appid={game.appid} className="w-16 h-8" coverMap={coverMap} />
+                  <span className="font-medium truncate">{game.game_name}</span>
+                </td>
+                <td className="px-4 py-2.5 text-muted-foreground">{game.appid}</td>
+                <td className="px-4 py-2.5 text-muted-foreground">{SOURCE_LABEL[game.source_type]}</td>
+                <td className="px-4 py-2.5">
+                  <span className={cn("text-xs", MODE_COLOR[game.mode])}>{MODE_LABEL[game.mode]}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  if (viewMode === "list") {
+    return (
+      <div className="flex flex-col gap-2">
+        {games.map((game) => (
+          <div
+            key={game.appid}
+            className="flex items-center gap-4 p-3 rounded-lg bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 backdrop-blur-md hover:bg-white/50 dark:hover:bg-black/50 transition-colors cursor-context-menu"
+            onContextMenu={(e) => onContextMenu(e, game)}
+          >
+            <GameCover appid={game.appid} className="w-[120px] h-[56px]" coverMap={coverMap} />
+            <div className="flex flex-col gap-0.5 min-w-0 flex-1">
+              <span className="font-medium truncate">{game.game_name}</span>
+              <span className="text-xs text-muted-foreground">
+                AppID: {game.appid} | {SOURCE_LABEL[game.source_type]}
+              </span>
+              {game.source_type !== "gl" && (
+                <span className={cn("text-xs", MODE_COLOR[game.mode])}>{MODE_LABEL[game.mode]}</span>
+              )}
+            </div>
+            <button className="p-1.5 rounded hover:bg-black/5 text-foreground/60">
+              <MoreHorizontal20Regular className="size-5" />
+            </button>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4">
+      {games.map((game) => (
+        <div
+          key={game.appid}
+          className="flex flex-col items-center p-3 rounded-lg bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 backdrop-blur-md hover:bg-white/50 dark:hover:bg-black/50 transition-colors cursor-context-menu"
+          onContextMenu={(e) => onContextMenu(e, game)}
+        >
+          <GameCover appid={game.appid} className="w-full aspect-[460/215]" coverMap={coverMap} />
+          <div className="mt-3 text-center w-full">
+            <p className="text-sm font-medium line-clamp-2 min-h-[2.5rem]">{game.game_name}</p>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              AppID: {game.appid} | {SOURCE_LABEL[game.source_type]}
+            </p>
+            {game.source_type !== "gl" && (
+              <p className={cn("text-[11px] mt-0.5", MODE_COLOR[game.mode])}>{MODE_LABEL[game.mode]}</p>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

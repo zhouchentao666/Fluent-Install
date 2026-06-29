@@ -9,11 +9,11 @@ import (
 
 // AppConfig holds user-editable application settings.
 type AppConfig struct {
-	Theme                  string  `json:"theme"`                    // light, dark, auto
-	AccentColor            string  `json:"accent_color"`             // black, blue, purple, green, orange, red, pink
-	WindowEffect           string  `json:"window_effect"`            // none, acrylic, custom
-	FontSize               string  `json:"font_size"`                // small, medium, large
-	CustomBgPath           string  `json:"custom_bg_path"`           // local path to custom background image
+	Theme                  string  `json:"theme"`                     // light, dark, auto
+	AccentColor            string  `json:"accent_color"`              // black, blue, purple, green, orange, red, pink
+	WindowEffect           string  `json:"window_effect"`             // none, acrylic, custom
+	FontSize               string  `json:"font_size"`                 // small, medium, large
+	CustomBgPath           string  `json:"custom_bg_path"`            // local path to custom background image
 	CustomBgOverlayOpacity float64 `json:"custom_bg_overlay_opacity"` // 0.0 - 1.0
 	CustomBgBlur           float64 `json:"custom_bg_blur"`            // blur radius in pixels
 }

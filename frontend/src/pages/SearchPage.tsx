@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import {
   SearchGames,
   UnlockGame,
   GetUnlockerStatus,
   CancelUnlock,
-} from "../../wailsjs/go/main/App";
-import { BrowserOpenURL, EventsOn } from "../../wailsjs/runtime/runtime";
+} from "../../bindings/FluentInstallWails/app";
+import { Browser, Events } from "@wailsio/runtime";
 import {
   Search20Regular,
   ArrowClockwise20Regular,
@@ -15,6 +16,8 @@ import {
   Dismiss20Regular,
 } from "@fluentui/react-icons";
 import WinUISelect from "@/components/settings/WinUISelect";
+import CoverImage from "@/components/CoverImage";
+import UnlockProgressDialog from "@/components/UnlockProgressDialog";
 
 interface SearchResult {
   appid: string;
@@ -32,55 +35,6 @@ const SOURCE_OPTIONS = [
   { value: "github:satisl/MAU", label: "GitHub: satisl/MAU" },
   { value: "github:SteamAutoCracks/ManifestHub", label: "GitHub: SteamAutoCracks/ManifestHub" },
 ];
-
-function CoverImage({
-  appid,
-  className,
-}: {
-  appid: string;
-  className?: string;
-}) {
-  const urls = useMemo(
-    () => [
-      `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${appid}/header.jpg`,
-      `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/header.jpg`,
-      `https://steamcdn-a.akamaihd.net/steam/apps/${appid}/header.jpg`,
-    ],
-    [appid]
-  );
-  const [index, setIndex] = useState(0);
-  const [failed, setFailed] = useState(false);
-
-  if (failed) {
-    return (
-      <div
-        className={cn(
-          "flex items-center justify-center rounded bg-black/5 dark:bg-white/5 text-xs text-muted-foreground",
-          className
-        )}
-      >
-        暂无封面
-      </div>
-    );
-  }
-
-  return (
-    <img
-      src={urls[index]}
-      alt=""
-      className={cn("object-cover rounded bg-black/5", className)}
-      loading="lazy"
-      onError={() => {
-        const next = index + 1;
-        if (next < urls.length) {
-          setIndex(next);
-        } else {
-          setFailed(true);
-        }
-      }}
-    />
-  );
-}
 
 export default function SearchPage() {
   const [query, setQuery] = useState("");
@@ -110,8 +64,8 @@ export default function SearchPage() {
       setLogs([]);
       return;
     }
-    const off = EventsOn("unlock-log", (msg: string) => {
-      setLogs((prev) => [...prev, msg]);
+    const off = Events.On("unlock-log", (event) => {
+      setLogs((prev) => [...prev, event.data as string]);
     });
     return () => off();
   }, [progress.show]);
@@ -125,13 +79,17 @@ export default function SearchPage() {
 
   // 弹窗打开时禁止底层页面滚动
   useEffect(() => {
-    if (progress.show) {
-      const original = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-      return () => {
-        document.body.style.overflow = original;
-      };
+    if (!progress.show) return;
+    const main = document.querySelector("main");
+    const original = main ? main.style.overflow : "";
+    if (main) {
+      main.style.overflow = "hidden";
     }
+    return () => {
+      if (main) {
+        main.style.overflow = original;
+      }
+    };
   }, [progress.show]);
 
   useEffect(() => {
@@ -312,7 +270,7 @@ export default function SearchPage() {
                   入库
                 </button>
                 <button
-                  onClick={() => BrowserOpenURL(`https://store.steampowered.com/app/${game.appid}`)}
+                  onClick={() => Browser.OpenURL(`https://store.steampowered.com/app/${game.appid}`)}
                   className="flex items-center justify-center h-8 w-8 rounded-md bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 hover:bg-white/50 dark:hover:bg-black/50 transition-colors"
                   title="查看商店页面"
                 >
@@ -325,51 +283,34 @@ export default function SearchPage() {
       )}
 
       {/* Progress overlay */}
-      {progress.show && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/20 backdrop-blur-sm p-6">
-          <div className="flex flex-col w-full max-w-lg max-h-[70vh] rounded-xl bg-white/80 dark:bg-black/80 backdrop-blur-xl border border-white/30 dark:border-white/10 shadow-xl overflow-hidden">
-            <div className="flex items-center gap-3 px-5 py-4 border-b border-white/20 dark:border-white/10">
-              <ArrowClockwise20Regular className="size-5 animate-spin text-primary" />
-              <span className="text-sm font-medium">{progress.text}</span>
-            </div>
-            <div className="flex-1 min-h-0 p-4 overflow-y-auto custom-scrollbar bg-black/5 dark:bg-white/5">
-              <pre
-                ref={logRef}
-                className="text-xs font-mono whitespace-pre-wrap break-words text-foreground/80"
-              >
-                {logs.join("\n")}
-              </pre>
-            </div>
-            <div className="flex items-center justify-end gap-3 px-5 py-3 border-t border-white/20 dark:border-white/10">
-              <button
-                onClick={cancelUnlock}
-                className="px-4 h-8 rounded-md text-sm bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 hover:bg-white/60 dark:hover:bg-black/60 transition-colors"
-              >
-                取消
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <UnlockProgressDialog
+        visible={progress.show}
+        text={progress.text}
+        logs={logs}
+        logRef={logRef}
+        onCancel={cancelUnlock}
+      />
 
       {/* Toast */}
-      {toast && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[10000]">
-          <div
-            className={cn(
-              "flex items-center gap-3 px-4 py-3 rounded-lg shadow-xl backdrop-blur-xl border",
-              toast.type === "success"
-                ? "bg-emerald-500/90 border-emerald-400/30 text-white"
-                : "bg-red-500/90 border-red-400/30 text-white"
-            )}
-          >
-            <span className="text-sm">{toast.message}</span>
-            <button onClick={() => setToast(null)}>
-              <Dismiss20Regular className="size-4" />
-            </button>
-          </div>
-        </div>
-      )}
+      {toast &&
+        createPortal(
+          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[10000]">
+            <div
+              className={cn(
+                "flex items-center gap-3 px-4 py-3 rounded-lg shadow-xl backdrop-blur-xl border",
+                toast.type === "success"
+                  ? "bg-emerald-500/90 border-emerald-400/30 text-white"
+                  : "bg-red-500/90 border-red-400/30 text-white"
+              )}
+            >
+              <span className="text-sm">{toast.message}</span>
+              <button onClick={() => setToast(null)}>
+                <Dismiss20Regular className="size-4" />
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

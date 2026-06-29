@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Dismiss20Regular } from "@fluentui/react-icons";
-import { GetAppVersion, GetBuildInfo } from "../../wailsjs/go/main/App";
+import { GetAppVersion, GetBuildInfo } from "../../bindings/FluentInstallWails/app";
 
 interface AboutDialogProps {
   isOpen: boolean;
@@ -11,7 +11,7 @@ interface AboutDialogProps {
 
 export default function AboutDialog({ isOpen, onClose }: AboutDialogProps) {
   const [version, setVersion] = useState("2.9.9");
-  const [buildInfo, setBuildInfo] = useState<Record<string, string>>({});
+  const [buildInfo, setBuildInfo] = useState<{ [key: string]: string | undefined } | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -75,11 +75,11 @@ export default function AboutDialog({ isOpen, onClose }: AboutDialogProps) {
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between py-1.5 border-b border-black/5 dark:border-white/5">
                   <span className="text-muted-foreground">构建日期</span>
-                  <span className="text-foreground">{buildInfo["buildDate"] || "2025-06-19"}</span>
+                  <span className="text-foreground">{buildInfo?.["buildDate"] || "2025-06-19"}</span>
                 </div>
                 <div className="flex justify-between py-1.5 border-b border-black/5 dark:border-white/5">
                   <span className="text-muted-foreground">Go 版本</span>
-                  <span className="text-foreground">{buildInfo["goVersion"] || "1.21+"}</span>
+                  <span className="text-foreground">{buildInfo?.["goVersion"] || "1.21+"}</span>
                 </div>
               </div>
 

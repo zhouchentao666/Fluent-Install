@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { Image, Braces, Type } from "lucide-react";
 import {
   Info20Regular,
   Copy20Regular,
@@ -18,9 +17,9 @@ import {
   OpenGameFolder,
   OpenLuaFile,
   RemoveGame,
-  GetGameCoverBase64,
-} from "../../wailsjs/go/main/App";
-import { BrowserOpenURL } from "../../wailsjs/runtime/runtime";
+} from "../../bindings/FluentInstallWails/app";
+import { Browser } from "@wailsio/runtime";
+import CopySubmenu from "./CopySubmenu";
 
 interface Game {
   appid: string;
@@ -48,18 +47,6 @@ interface MenuItemDef {
   onClick?: () => void | Promise<void>;
 }
 
-function dataURLToBlob(dataUrl: string): Blob {
-  const arr = dataUrl.split(",");
-  const mime = arr[0].match(/:(.*?);/)?.[1] || "image/png";
-  const bstr = atob(arr[1]);
-  let n = bstr.length;
-  const u8arr = new Uint8Array(n);
-  while (n--) {
-    u8arr[n] = bstr.charCodeAt(n);
-  }
-  return new Blob([u8arr], { type: mime });
-}
-
 export default function GameContextMenu({
   game,
   coverUrl,
@@ -74,6 +61,7 @@ export default function GameContextMenu({
   const [submenuOpen, setSubmenuOpen] = useState(false);
   const [submenuPos, setSubmenuPos] = useState({ x: 0, y: 0 });
   const [copyItemRef, setCopyItemRef] = useState<HTMLButtonElement | null>(null);
+  const submenuHover = useRef(0);
 
   useLayoutEffect(() => {
     if (!menuRef.current) return;
@@ -110,53 +98,13 @@ export default function GameContextMenu({
     };
   }, [onClose]);
 
-  const copyToClipboard = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      // Fallback for older webviews.
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-    }
-    onClose();
-  };
-
-  const copyCover = async () => {
-    try {
-      let blob: Blob | null = null;
-      if (coverUrl.startsWith("data:")) {
-        blob = dataURLToBlob(coverUrl);
-      } else {
-        const dataUrl = await GetGameCoverBase64(game.appid);
-        if (dataUrl) {
-          blob = dataURLToBlob(dataUrl);
-        } else {
-          const resp = await fetch(coverUrl);
-          blob = await resp.blob();
-        }
-      }
-      if (blob) {
-        await navigator.clipboard.write([
-          new ClipboardItem({ [blob.type]: blob }),
-        ]);
-      }
-    } catch (err) {
-      console.error("复制封面失败:", err);
-    }
-    onClose();
-  };
-
   const openStorePage = () => {
-    BrowserOpenURL(`https://store.steampowered.com/app/${game.appid}`);
+    Browser.OpenURL(`https://store.steampowered.com/app/${game.appid}`);
     onClose();
   };
 
   const openSteamDB = () => {
-    BrowserOpenURL(`https://steamdb.info/app/${game.appid}`);
+    Browser.OpenURL(`https://steamdb.info/app/${game.appid}`);
     onClose();
   };
 
@@ -245,7 +193,8 @@ export default function GameContextMenu({
     },
   ];
 
-  const handleCopyEnter = () => {
+  const openSubmenu = () => {
+    submenuHover.current += 1;
     if (copyItemRef) {
       const rect = copyItemRef.getBoundingClientRect();
       setSubmenuPos({ x: rect.right + 4, y: rect.top });
@@ -253,99 +202,71 @@ export default function GameContextMenu({
     setSubmenuOpen(true);
   };
 
-  const handleCopyLeave = () => {
-    setSubmenuOpen(false);
+  const closeSubmenu = () => {
+    submenuHover.current = Math.max(0, submenuHover.current - 1);
+    if (submenuHover.current === 0) {
+      setSubmenuOpen(false);
+    }
   };
 
   return createPortal(
     <AnimatePresence>
-      <motion.div
-        ref={menuRef}
-        initial={{ opacity: 0, scale: 0.96, y: -4 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: -4 }}
-        transition={{ duration: 0.12, ease: "easeOut" }}
-        style={{ left: position.x, top: position.y }}
-        className={cn(
-          "fixed z-[10000] min-w-[200px] rounded-lg overflow-hidden",
-          "bg-white/80 dark:bg-black/80 backdrop-blur-xl",
-          "border border-white/30 dark:border-white/10 shadow-2xl"
-        )}
-      >
-        <div className="flex flex-col py-1">
-          {menuItems.map((item) => {
-            const isCopy = item.id === "copy";
-            return (
-              <button
-                key={item.id}
-                ref={isCopy ? setCopyItemRef : undefined}
-                type="button"
-                disabled={item.disabled}
-                onClick={() => {
-                  if (!item.disabled && !isCopy) item.onClick?.();
-                }}
-                onMouseEnter={isCopy ? handleCopyEnter : undefined}
-                onMouseLeave={isCopy ? handleCopyLeave : undefined}
-                className={cn(
-                  "flex items-center justify-between gap-3 px-3 py-2 text-sm text-left",
-                  "hover:bg-black/5 dark:hover:bg-white/10 transition-colors",
-                  item.disabled && "opacity-40 cursor-not-allowed hover:bg-transparent"
-                )}
-              >
-                <div className="flex items-center gap-3">
-                  <span className="opacity-80">{item.icon}</span>
-                  <span>{item.label}</span>
-                </div>
-                {item.hasSubmenu && <ChevronRight20Regular className="size-4 opacity-60" />}
-              </button>
-            );
-          })}
-        </div>
+      <>
+        <motion.div
+          ref={menuRef}
+          initial={{ opacity: 0, scale: 0.96, y: -4 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.96, y: -4 }}
+          transition={{ duration: 0.12, ease: "easeOut" }}
+          style={{ left: position.x, top: position.y }}
+          className={cn(
+            "fixed z-[10000] min-w-[200px] rounded-lg overflow-hidden",
+            "bg-white/80 dark:bg-black/80 backdrop-blur-xl",
+            "border border-white/30 dark:border-white/10 shadow-2xl"
+          )}
+        >
+          <div className="flex flex-col py-1">
+            {menuItems.map((item) => {
+              const isCopy = item.id === "copy";
+              return (
+                <button
+                  key={item.id}
+                  ref={isCopy ? setCopyItemRef : undefined}
+                  type="button"
+                  disabled={item.disabled}
+                  onClick={() => {
+                    if (!item.disabled && !isCopy) item.onClick?.();
+                  }}
+                  onMouseEnter={isCopy ? openSubmenu : undefined}
+                  onMouseLeave={isCopy ? closeSubmenu : undefined}
+                  className={cn(
+                    "flex items-center justify-between gap-3 px-3 py-2 text-sm text-left",
+                    "hover:bg-black/5 dark:hover:bg-white/10 transition-colors",
+                    item.disabled && "opacity-40 cursor-not-allowed hover:bg-transparent"
+                  )}
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="opacity-80">{item.icon}</span>
+                    <span>{item.label}</span>
+                  </div>
+                  {item.hasSubmenu && <ChevronRight20Regular className="size-4 opacity-60" />}
+                </button>
+              );
+            })}
+          </div>
+        </motion.div>
 
         {submenuOpen && copyItemRef && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, x: -4 }}
-            animate={{ opacity: 1, scale: 1, x: 0 }}
-            exit={{ opacity: 0, scale: 0.96, x: -4 }}
-            transition={{ duration: 0.1 }}
-            style={{ left: submenuPos.x, top: submenuPos.y }}
-            onMouseEnter={() => setSubmenuOpen(true)}
-            onMouseLeave={() => setSubmenuOpen(false)}
-            className={cn(
-              "fixed z-[10001] min-w-[160px] rounded-lg overflow-hidden",
-              "bg-white/80 dark:bg-black/80 backdrop-blur-xl",
-              "border border-white/30 dark:border-white/10 shadow-2xl"
-            )}
-          >
-            <div className="flex flex-col py-1">
-              <button
-                type="button"
-                onClick={copyCover}
-                className="flex items-center gap-3 px-3 py-2 text-sm text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-              >
-                <Image className="size-4 opacity-80" />
-                复制封面
-              </button>
-              <button
-                type="button"
-                onClick={() => copyToClipboard(game.appid)}
-                className="flex items-center gap-3 px-3 py-2 text-sm text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-              >
-                <Braces className="size-4 opacity-80" />
-                复制 AppID
-              </button>
-              <button
-                type="button"
-                onClick={() => copyToClipboard(game.game_name)}
-                className="flex items-center gap-3 px-3 py-2 text-sm text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-              >
-                <Type className="size-4 opacity-80" />
-                复制游戏名称
-              </button>
-            </div>
-          </motion.div>
+          <CopySubmenu
+            game={game}
+            coverUrl={coverUrl}
+            position={submenuPos}
+            onClose={onClose}
+            onMouseEnter={openSubmenu}
+            onMouseLeave={closeSubmenu}
+          />
         )}
-      </motion.div>
+      </>
     </AnimatePresence>,
     document.body
   );
