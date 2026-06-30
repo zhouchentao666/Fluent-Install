@@ -18,10 +18,11 @@ var appIconFS embed.FS
 
 // App struct
 type App struct {
-	ctx    context.Context
-	app    *application.App
-	games  *gameBackend
-	config *configManager
+	ctx      context.Context
+	app      *application.App
+	games    *gameBackend
+	config   *configManager
+	accounts *steamAccountManager
 
 	unlockCancelMu sync.Mutex
 	unlockCancel   context.CancelFunc
@@ -30,8 +31,9 @@ type App struct {
 // NewApp creates a new App application struct
 func NewApp() *App {
 	return &App{
-		games:  newGameBackend(),
-		config: newConfigManager(),
+		games:    newGameBackend(),
+		config:   newConfigManager(),
+		accounts: newSteamAccountManager(),
 	}
 }
 

@@ -18,11 +18,14 @@ import {
   Heart20Filled,
   Info20Regular,
   Info20Filled,
+  ArrowClockwise20Regular,
+  ArrowClockwise20Filled,
   type FluentIcon,
 } from "@fluentui/react-icons";
 import { useState } from "react";
 import SponsorDialog from "@/components/SponsorDialog";
 import AboutDialog from "@/components/AboutDialog";
+import SteamAccountDialog from "@/components/SteamAccountDialog";
 
 interface MenuItem {
   title: string;
@@ -45,6 +48,7 @@ const featureItems: MenuItem[] = [
 export default function AppSidebar() {
   const location = useLocation();
   const pathName = location.pathname;
+  const [steamDialogOpen, setSteamDialogOpen] = useState(false);
 
   const isItemActive = (item: MenuItem) => {
     if (item.url === "/") return pathName === "/";
@@ -75,7 +79,19 @@ export default function AppSidebar() {
         </nav>
       </div>
 
-      <div className="p-1">
+      <div className="p-1 flex flex-col gap-1">
+        <button
+          type="button"
+          onClick={() => setSteamDialogOpen(true)}
+          className="w-full"
+        >
+          <SidebarButton
+            icon={<ArrowClockwise20Regular className="size-5" />}
+            activeIcon={<ArrowClockwise20Filled className="size-5 text-primary" />}
+            label="重启 Steam"
+            active={false}
+          />
+        </button>
         <Link to="/settings" draggable={false}>
           <SidebarButton
             icon={<Settings20Regular className="size-5" />}
@@ -85,6 +101,8 @@ export default function AppSidebar() {
           />
         </Link>
       </div>
+
+      <SteamAccountDialog isOpen={steamDialogOpen} onClose={() => setSteamDialogOpen(false)} />
     </aside>
   );
 }
