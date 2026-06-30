@@ -23,6 +23,7 @@ type App struct {
 	games    *gameBackend
 	config   *configManager
 	accounts *steamAccountManager
+	launcher *launcherService
 
 	unlockCancelMu sync.Mutex
 	unlockCancel   context.CancelFunc
@@ -34,6 +35,7 @@ func NewApp() *App {
 		games:    newGameBackend(),
 		config:   newConfigManager(),
 		accounts: newSteamAccountManager(),
+		launcher: newLauncherService(),
 	}
 }
 

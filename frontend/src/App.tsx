@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import RootLayout from "./layouts/RootLayout";
 import HomePage from "./pages/HomePage";
 import SearchPage from "./pages/SearchPage";
+import LauncherPage from "./pages/LauncherPage";
 import SettingsPage from "./pages/SettingsPage";
 import { GetConfig } from "../bindings/FluentInstallWails/app";
 import { applyConfig, DEFAULT_CONFIG, type AppConfig } from "./hooks/useConfig";
@@ -14,7 +15,7 @@ const router = createMemoryRouter([
     children: [
       { index: true, element: <HomePage /> },
       { path: "search", element: <SearchPage /> },
-      { path: "launcher", element: <HomePage /> },
+      { path: "launcher", element: <LauncherPage /> },
       { path: "resources", element: <HomePage /> },
       { path: "drm", element: <HomePage /> },
       { path: "settings", element: <SettingsPage /> },
