@@ -14,15 +14,13 @@ import {
   Certificate20Filled,
   Settings20Regular,
   Settings20Filled,
-  Heart20Regular,
-  Heart20Filled,
-  Info20Regular,
-  Info20Filled,
   ArrowClockwise20Regular,
   ArrowClockwise20Filled,
   type FluentIcon,
 } from "@fluentui/react-icons";
 import { useState } from "react";
+import { useConfig } from "@/hooks/useConfig";
+import { t } from "@/i18n";
 import SponsorDialog from "@/components/SponsorDialog";
 import AboutDialog from "@/components/AboutDialog";
 import SteamAccountDialog from "@/components/SteamAccountDialog";
@@ -34,21 +32,22 @@ interface MenuItem {
   activeIcon: FluentIcon;
 }
 
-const mainItems: MenuItem[] = [
-  { title: "主页", url: "/", icon: Home20Regular, activeIcon: Home20Filled },
-  { title: "搜索入库", url: "/search", icon: Search20Regular, activeIcon: Search20Filled },
-];
-
-const featureItems: MenuItem[] = [
-  { title: "联机游戏", url: "/launcher", icon: Games20Regular, activeIcon: Games20Filled },
-  { title: "资源", url: "/resources", icon: Library20Regular, activeIcon: Library20Filled },
-  { title: "D加密", url: "/drm", icon: Certificate20Regular, activeIcon: Certificate20Filled },
-];
-
 export default function AppSidebar() {
+  const { language: lang } = useConfig();
   const location = useLocation();
   const pathName = location.pathname;
   const [steamDialogOpen, setSteamDialogOpen] = useState(false);
+
+  const mainItems: MenuItem[] = [
+    { title: t("home", lang), url: "/", icon: Home20Regular, activeIcon: Home20Filled },
+    { title: t("search", lang), url: "/search", icon: Search20Regular, activeIcon: Search20Filled },
+  ];
+
+  const featureItems: MenuItem[] = [
+    { title: t("launcher", lang), url: "/launcher", icon: Games20Regular, activeIcon: Games20Filled },
+    { title: t("resources", lang), url: "/resources", icon: Library20Regular, activeIcon: Library20Filled },
+    { title: t("drm", lang), url: "/drm", icon: Certificate20Regular, activeIcon: Certificate20Filled },
+  ];
 
   const isItemActive = (item: MenuItem) => {
     if (item.url === "/") return pathName === "/";
@@ -88,7 +87,7 @@ export default function AppSidebar() {
           <SidebarButton
             icon={<ArrowClockwise20Regular className="size-5" />}
             activeIcon={<ArrowClockwise20Filled className="size-5 text-primary" />}
-            label="重启 Steam"
+            label={t("restart_steam", lang)}
             active={false}
           />
         </button>
@@ -96,7 +95,7 @@ export default function AppSidebar() {
           <SidebarButton
             icon={<Settings20Regular className="size-5" />}
             activeIcon={<Settings20Filled className="size-5" />}
-            label="设置"
+            label={t("settings", lang)}
             active={pathName === "/settings"}
           />
         </Link>

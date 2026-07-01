@@ -24,6 +24,7 @@ type App struct {
 	config   *configManager
 	accounts *steamAccountManager
 	launcher *launcherService
+	resources *resourceBackend
 
 	unlockCancelMu sync.Mutex
 	unlockCancel   context.CancelFunc
@@ -31,12 +32,15 @@ type App struct {
 
 // NewApp creates a new App application struct
 func NewApp() *App {
-	return &App{
-		games:    newGameBackend(),
-		config:   newConfigManager(),
-		accounts: newSteamAccountManager(),
-		launcher: newLauncherService(),
+	app := &App{
+		games:     newGameBackend(),
+		config:    newConfigManager(),
+		accounts:  newSteamAccountManager(),
+		launcher:  newLauncherService(),
+		resources: newResourceBackend(),
 	}
+	appInstance = app
+	return app
 }
 
 // SetApplication stores the Wails application instance so that App methods
@@ -245,6 +249,11 @@ func (a *App) GetGameCoverBase64(appid string) string {
 // GetConfig returns the current user configuration.
 func (a *App) GetConfig() AppConfig {
 	return a.config.Get()
+}
+
+// GetLanguage returns the effective UI language (resolved from config or system).
+func (a *App) GetLanguage() string {
+	return resolveLanguage(a.config.Get().Language)
 }
 
 // SetConfig updates the user configuration and applies window effect changes.

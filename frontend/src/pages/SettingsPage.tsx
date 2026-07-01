@@ -1,45 +1,53 @@
 import SettingsExpandar, {
   SettingsExpandarDetail,
 } from "@/components/settings/SettingsExpandar";
-import { Palette, Type, Info, RefreshCw, Image, Cpu, Sun, Moon, Monitor, Aperture } from "lucide-react";
+import { Palette, Type, Info, RefreshCw, Image, Cpu, Sun, Moon, Monitor, Aperture, Globe } from "lucide-react";
 import { useConfig, type AppConfig } from "@/hooks/useConfig";
 import { SelectCustomBackground, GetAppVersion } from "../../bindings/FluentInstallWails/app";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { t, LANGUAGE_LABELS } from "@/i18n";
 
-const THEME_OPTIONS: { value: AppConfig["theme"]; label: string; icon: React.ReactNode }[] = [
-  { value: "light", label: "浅色", icon: <Sun className="w-3.5 h-3.5" /> },
-  { value: "dark", label: "深色", icon: <Moon className="w-3.5 h-3.5" /> },
-  { value: "auto", label: "跟随系统", icon: <Monitor className="w-3.5 h-3.5" /> },
+const THEME_OPTIONS: { value: AppConfig["theme"]; labelKey: Parameters<typeof t>[0]; icon: React.ReactNode }[] = [
+  { value: "light", labelKey: "theme_light", icon: <Sun className="w-3.5 h-3.5" /> },
+  { value: "dark", labelKey: "theme_dark", icon: <Moon className="w-3.5 h-3.5" /> },
+  { value: "auto", labelKey: "theme_auto", icon: <Monitor className="w-3.5 h-3.5" /> },
 ];
 
-const ACCENT_OPTIONS: { value: AppConfig["accent_color"]; label: string; color: string }[] = [
-  { value: "black", label: "黑色", color: "hsl(0 0% 10%)" },
-  { value: "blue", label: "蓝色", color: "hsl(217 91% 60%)" },
-  { value: "purple", label: "紫色", color: "hsl(270 60% 55%)" },
-  { value: "green", label: "绿色", color: "hsl(145 70% 40%)" },
-  { value: "orange", label: "橙色", color: "hsl(25 95% 53%)" },
-  { value: "red", label: "红色", color: "hsl(0 84% 60%)" },
-  { value: "pink", label: "粉色", color: "hsl(330 80% 60%)" },
+const ACCENT_OPTIONS: { value: AppConfig["accent_color"]; labelKey: Parameters<typeof t>[0]; color: string }[] = [
+  { value: "black", labelKey: "accent_black", color: "hsl(0 0% 10%)" },
+  { value: "blue", labelKey: "accent_blue", color: "hsl(217 91% 60%)" },
+  { value: "purple", labelKey: "accent_purple", color: "hsl(270 60% 55%)" },
+  { value: "green", labelKey: "accent_green", color: "hsl(145 70% 40%)" },
+  { value: "orange", labelKey: "accent_orange", color: "hsl(25 95% 53%)" },
+  { value: "red", labelKey: "accent_red", color: "hsl(0 84% 60%)" },
+  { value: "pink", labelKey: "accent_pink", color: "hsl(330 80% 60%)" },
 ];
 
-const WINDOW_EFFECT_OPTIONS: { value: AppConfig["window_effect"]; label: string }[] = [
-  { value: "none", label: "无" },
-  { value: "acrylic", label: "亚克力" },
-  { value: "custom", label: "自定义背景" },
+const WINDOW_EFFECT_OPTIONS: { value: AppConfig["window_effect"]; labelKey: Parameters<typeof t>[0] }[] = [
+  { value: "none", labelKey: "effect_none" },
+  { value: "acrylic", labelKey: "effect_acrylic" },
+  { value: "custom", labelKey: "effect_custom_bg" },
 ];
 
-const FONT_SIZE_OPTIONS: { value: AppConfig["font_size"]; label: string }[] = [
-  { value: "small", label: "小" },
-  { value: "medium", label: "中" },
-  { value: "large", label: "大" },
+const FONT_SIZE_OPTIONS: { value: AppConfig["font_size"]; labelKey: Parameters<typeof t>[0] }[] = [
+  { value: "small", labelKey: "font_small" },
+  { value: "medium", labelKey: "font_medium" },
+  { value: "large", labelKey: "font_large" },
 ];
 
-const UNLOCKER_OPTIONS: { value: AppConfig["force_unlocker_type"]; label: string }[] = [
-  { value: "auto", label: "自动检测" },
-  { value: "opensteamtools", label: "OpenSteamTools" },
-  { value: "steamtools", label: "SteamTools" },
-  { value: "greenluma", label: "GreenLuma" },
+const UNLOCKER_OPTIONS: { value: AppConfig["force_unlocker_type"]; labelKey: Parameters<typeof t>[0] }[] = [
+  { value: "auto", labelKey: "auto_detect" },
+  { value: "opensteamtools", labelKey: "force_opensteamtools" },
+  { value: "steamtools", labelKey: "force_steamtools" },
+  { value: "greenluma", labelKey: "force_greenluma" },
+];
+
+const LANGUAGE_OPTIONS: { value: AppConfig["language"]; label: string }[] = [
+  { value: "system", label: LANGUAGE_LABELS.system },
+  { value: "zh_CN", label: LANGUAGE_LABELS.zh_CN },
+  { value: "en_US", label: LANGUAGE_LABELS.en_US },
+  { value: "zh_TW", label: LANGUAGE_LABELS.zh_TW },
 ];
 
 function clamp(value: number, min: number, max: number) {
@@ -76,7 +84,7 @@ function SegmentedControl<T extends string>({ value, options, onChange }: Segmen
 }
 
 export default function SettingsPage() {
-  const { config, loaded, save } = useConfig();
+  const { config, loaded, save, language: lang } = useConfig();
   const [previewUrl, setPreviewUrl] = useState<string>("");
   const [version, setVersion] = useState<string>("");
 
@@ -87,7 +95,7 @@ export default function SettingsPage() {
   if (!loaded) {
     return (
       <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-        加载中...
+        {t("loading", lang)}
       </div>
     );
   }
@@ -101,31 +109,55 @@ export default function SettingsPage() {
 
   const showCustomBgSettings = config.window_effect === "custom";
 
+  const themeOptions = THEME_OPTIONS.map((o) => ({ ...o, label: t(o.labelKey, lang) }));
+  const windowEffectOptions = WINDOW_EFFECT_OPTIONS.map((o) => ({ ...o, label: t(o.labelKey, lang) }));
+  const fontSizeOptions = FONT_SIZE_OPTIONS.map((o) => ({ ...o, label: t(o.labelKey, lang) }));
+  const unlockerOptions = UNLOCKER_OPTIONS.map((o) => ({ ...o, label: t(o.labelKey, lang) }));
+  const accentOptions = ACCENT_OPTIONS.map((o) => ({ ...o, label: t(o.labelKey, lang) }));
+
   return (
     <div className="w-full h-full px-8 py-6 flex flex-col gap-6 overflow-y-auto custom-scrollbar">
       <div className="flex flex-col gap-4">
-        <h2 className="text-sm font-bold">个性化</h2>
+        <h2 className="text-sm font-bold">{t("settings_general", lang)}</h2>
         <div className="flex flex-col gap-2">
           <SettingsExpandar
-            title="主题"
-            subtitle="选择界面主题模式"
+            title={t("language", lang)}
+            subtitle={t("language_hint", lang)}
+            icon={<Globe className="w-5 h-5 text-foreground/70" />}
+            trailing={
+              <SegmentedControl
+                value={config.language}
+                options={LANGUAGE_OPTIONS}
+                onChange={(value) => save({ language: value })}
+              />
+            }
+          />
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-4">
+        <h2 className="text-sm font-bold">{t("settings_personalization", lang)}</h2>
+        <div className="flex flex-col gap-2">
+          <SettingsExpandar
+            title={t("theme_mode", lang)}
+            subtitle={t("theme_mode_hint", lang)}
             icon={<Palette className="w-5 h-5 text-foreground/70" />}
             trailing={
               <SegmentedControl
                 value={config.theme}
-                options={THEME_OPTIONS}
+                options={themeOptions}
                 onChange={(value) => save({ theme: value })}
               />
             }
           />
 
           <SettingsExpandar
-            title="强调色"
-            subtitle="选择主题强调色"
+            title={t("theme_color", lang)}
+            subtitle={t("theme_color_hint", lang)}
             icon={<Aperture className="w-5 h-5 text-foreground/70" />}
             trailing={
               <div className="flex items-center gap-1.5">
-                {ACCENT_OPTIONS.map((option) => (
+                {accentOptions.map((option) => (
                   <button
                     key={option.value}
                     type="button"
@@ -145,13 +177,13 @@ export default function SettingsPage() {
           />
 
           <SettingsExpandar
-            title="窗口特效"
-            subtitle="背景模糊效果"
+            title={t("window_effect", lang)}
+            subtitle={t("window_effect_hint", lang)}
             icon={<Palette className="w-5 h-5 text-foreground/70" />}
             trailing={
               <SegmentedControl
                 value={config.window_effect}
-                options={WINDOW_EFFECT_OPTIONS}
+                options={windowEffectOptions}
                 onChange={(value) => save({ window_effect: value })}
               />
             }
@@ -159,8 +191,8 @@ export default function SettingsPage() {
 
           {showCustomBgSettings && (
             <SettingsExpandar
-              title="自定义背景"
-              subtitle="背景图片与遮罩设置"
+              title={t("custom_bg_settings", lang)}
+              subtitle={t("custom_bg_settings", lang)}
               icon={<Image className="w-5 h-5 text-foreground/70" />}
               trailing={
                 <button
@@ -169,7 +201,7 @@ export default function SettingsPage() {
                   className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 text-sm hover:bg-white/50 dark:hover:bg-black/50 transition-colors"
                 >
                   <Image className="w-4 h-4" />
-                  {config.custom_bg_path ? "更换图片" : "选择图片"}
+                  {config.custom_bg_path ? t("change_image", lang) : t("choose_image", lang)}
                 </button>
               }
             >
@@ -183,7 +215,7 @@ export default function SettingsPage() {
                 </div>
               )}
               <SettingsExpandarDetail
-                desc={`遮罩透明度 ${Math.round(config.custom_bg_overlay_opacity * 100)}%`}
+                desc={`${t("custom_bg_opacity", lang)} ${Math.round(config.custom_bg_overlay_opacity * 100)}%`}
                 trailing={
                   <input
                     type="range"
@@ -201,7 +233,7 @@ export default function SettingsPage() {
                 }
               />
               <SettingsExpandarDetail
-                desc={`模糊遮罩 ${config.custom_bg_blur}px`}
+                desc={`${t("custom_bg_blur", lang)} ${config.custom_bg_blur}px`}
                 trailing={
                   <input
                     type="range"
@@ -222,13 +254,13 @@ export default function SettingsPage() {
           )}
 
           <SettingsExpandar
-            title="字体"
-            subtitle="界面字体大小"
+            title={t("font_size", lang)}
+            subtitle={t("font_size_hint", lang)}
             icon={<Type className="w-5 h-5 text-foreground/70" />}
             trailing={
               <SegmentedControl
                 value={config.font_size}
-                options={FONT_SIZE_OPTIONS}
+                options={fontSizeOptions}
                 onChange={(value) => save({ font_size: value })}
               />
             }
@@ -237,16 +269,16 @@ export default function SettingsPage() {
       </div>
 
       <div className="flex flex-col gap-4">
-        <h2 className="text-sm font-bold">内核设置</h2>
+        <h2 className="text-sm font-bold">{t("settings_kernel", lang)}</h2>
         <div className="flex flex-col gap-2">
           <SettingsExpandar
-            title="指定解锁内核"
-            subtitle="强制使用指定的解锁工具"
+            title={t("unlocker_mode", lang)}
+            subtitle={t("force_unlocker_hint", lang)}
             icon={<Cpu className="w-5 h-5 text-foreground/70" />}
             trailing={
               <SegmentedControl
                 value={config.force_unlocker_type}
-                options={UNLOCKER_OPTIONS}
+                options={unlockerOptions}
                 onChange={(value) => save({ force_unlocker_type: value })}
               />
             }
@@ -255,11 +287,11 @@ export default function SettingsPage() {
       </div>
 
       <div className="flex flex-col gap-4">
-        <h2 className="text-sm font-bold">关于</h2>
+        <h2 className="text-sm font-bold">{t("about", lang)}</h2>
         <div className="flex flex-col gap-2">
           <SettingsExpandar
-            title="关于 FluentInstall"
-            subtitle="版本和开发者信息"
+            title={t("about_title", lang)}
+            subtitle={t("about_subtitle", lang)}
             icon={<Info className="w-5 h-5 text-foreground/70" />}
             trailing={
               <span className="text-sm text-muted-foreground">{version || "..."}</span>
@@ -267,12 +299,12 @@ export default function SettingsPage() {
           />
 
           <SettingsExpandar
-            title="检查更新"
-            subtitle="获取最新版本"
+            title={t("check_update", lang)}
+            subtitle={t("check_update_subtitle", lang)}
             icon={<RefreshCw className="w-5 h-5 text-foreground/70" />}
             trailing={
               <button className="bg-primary text-primary-foreground text-sm px-3 py-1.5 rounded-md hover:opacity-90 transition-opacity">
-                检查更新
+                {t("check_update", lang)}
               </button>
             }
           />

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
-import { GetConfig, SetConfig, ApplyWindowEffect } from "../../bindings/FluentInstallWails/app";
+import { GetConfig, SetConfig, ApplyWindowEffect, GetLanguage } from "../../bindings/FluentInstallWails/app";
 import { Events } from "@wailsio/runtime";
+import { type Language, DEFAULT_LANGUAGE } from "@/i18n";
 
 export interface AppConfig {
   theme: "light" | "dark" | "auto";
@@ -11,6 +12,7 @@ export interface AppConfig {
   custom_bg_overlay_opacity: number;
   custom_bg_blur: number;
   force_unlocker_type: "auto" | "opensteamtools" | "steamtools" | "greenluma";
+  language: "system" | Language;
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -22,6 +24,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   custom_bg_overlay_opacity: 0.4,
   custom_bg_blur: 0,
   force_unlocker_type: "auto",
+  language: "system",
 };
 
 const ACCENT_COLORS: Record<string, string> = {
@@ -73,11 +76,12 @@ function applyTheme(theme: AppConfig["theme"]) {
 
 export function useConfig() {
   const [config, setConfigState] = useState<AppConfig>(DEFAULT_CONFIG);
+  const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE);
   const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const cfg = await GetConfig();
+      const [cfg, resolvedLang] = await Promise.all([GetConfig(), GetLanguage()]);
       const merged: AppConfig = {
         theme: (cfg.theme as AppConfig["theme"]) || DEFAULT_CONFIG.theme,
         accent_color: (cfg.accent_color as AppConfig["accent_color"]) || DEFAULT_CONFIG.accent_color,
@@ -87,8 +91,10 @@ export function useConfig() {
         custom_bg_overlay_opacity: cfg.custom_bg_overlay_opacity ?? DEFAULT_CONFIG.custom_bg_overlay_opacity,
         custom_bg_blur: cfg.custom_bg_blur ?? DEFAULT_CONFIG.custom_bg_blur,
         force_unlocker_type: (cfg.force_unlocker_type as AppConfig["force_unlocker_type"]) || DEFAULT_CONFIG.force_unlocker_type,
+        language: (cfg.language as AppConfig["language"]) || DEFAULT_CONFIG.language,
       };
       setConfigState(merged);
+      setLanguage((resolvedLang as Language) || DEFAULT_LANGUAGE);
       applyConfig(merged);
     } catch (err) {
       console.error("Failed to load config:", err);
@@ -102,6 +108,10 @@ export function useConfig() {
     try {
       await SetConfig(next);
       setConfigState(next);
+      if (patch.language) {
+        const resolved = await GetLanguage();
+        setLanguage(resolved as Language);
+      }
       applyConfig(next);
     } catch (err) {
       console.error("Failed to save config:", err);
@@ -131,7 +141,7 @@ export function useConfig() {
     };
   }, [load, config.theme]);
 
-  return { config, loaded, save, reload: load };
+  return { config, loaded, save, reload: load, language };
 }
 
 export function applyConfig(cfg: AppConfig) {

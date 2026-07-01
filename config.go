@@ -17,6 +17,7 @@ type AppConfig struct {
 	CustomBgOverlayOpacity float64 `json:"custom_bg_overlay_opacity"` // 0.0 - 1.0
 	CustomBgBlur           float64 `json:"custom_bg_blur"`            // blur radius in pixels
 	ForceUnlockerType      string  `json:"force_unlocker_type"`       // auto, opensteamtools, steamtools, greenluma
+	Language               string  `json:"language"`                  // system, zh_CN, en_US, zh_TW
 }
 
 // DefaultConfig returns the default application configuration.
@@ -30,6 +31,7 @@ func DefaultConfig() AppConfig {
 		CustomBgOverlayOpacity: 0.4,
 		CustomBgBlur:           0,
 		ForceUnlockerType:      "auto",
+		Language:               "system",
 	}
 }
 
@@ -103,6 +105,7 @@ func (cm *configManager) save() error {
 	all["custom_bg_overlay_opacity"] = cm.config.CustomBgOverlayOpacity
 	all["custom_bg_blur"] = cm.config.CustomBgBlur
 	all["force_unlocker_type"] = cm.config.ForceUnlockerType
+	all["language"] = cm.config.Language
 
 	data, err := json.MarshalIndent(all, "", "  ")
 	if err != nil {
@@ -146,6 +149,9 @@ func mergeWithDefaults(cfg AppConfig) AppConfig {
 	}
 	if cfg.ForceUnlockerType == "" {
 		cfg.ForceUnlockerType = def.ForceUnlockerType
+	}
+	if cfg.Language == "" {
+		cfg.Language = def.Language
 	}
 	return cfg
 }

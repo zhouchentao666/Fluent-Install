@@ -4,6 +4,7 @@ import RootLayout from "./layouts/RootLayout";
 import HomePage from "./pages/HomePage";
 import SearchPage from "./pages/SearchPage";
 import LauncherPage from "./pages/LauncherPage";
+import ResourcePage from "./pages/ResourcePage";
 import SettingsPage from "./pages/SettingsPage";
 import { GetConfig } from "../bindings/FluentInstallWails/app";
 import { applyConfig, DEFAULT_CONFIG, type AppConfig } from "./hooks/useConfig";
@@ -16,7 +17,7 @@ const router = createMemoryRouter([
       { index: true, element: <HomePage /> },
       { path: "search", element: <SearchPage /> },
       { path: "launcher", element: <LauncherPage /> },
-      { path: "resources", element: <HomePage /> },
+      { path: "resources", element: <ResourcePage /> },
       { path: "drm", element: <HomePage /> },
       { path: "settings", element: <SettingsPage /> },
     ],
@@ -35,6 +36,7 @@ export default function App() {
         custom_bg_overlay_opacity: cfg.custom_bg_overlay_opacity ?? DEFAULT_CONFIG.custom_bg_overlay_opacity,
         custom_bg_blur: cfg.custom_bg_blur ?? DEFAULT_CONFIG.custom_bg_blur,
         force_unlocker_type: (cfg.force_unlocker_type as AppConfig["force_unlocker_type"]) || DEFAULT_CONFIG.force_unlocker_type,
+        language: (cfg.language as AppConfig["language"]) || DEFAULT_CONFIG.language,
       };
       applyConfig(merged);
     });
