@@ -1,9 +1,9 @@
 import SettingsExpandar, {
   SettingsExpandarDetail,
 } from "@/components/settings/SettingsExpandar";
-import { Palette, Type, Info, RefreshCw, Image, Cpu, Sun, Moon, Monitor, Aperture, Globe } from "lucide-react";
+import { Palette, Type, Info, RefreshCw, Image, Cpu, Sun, Moon, Monitor, Aperture, Globe, Download, Trash2, Package } from "lucide-react";
 import { useConfig, type AppConfig } from "@/hooks/useConfig";
-import { SelectCustomBackground, GetAppVersion } from "../../bindings/FluentInstallWails/app";
+import { SelectCustomBackground, GetAppVersion, InitOpenSteamTools, UpdateOpenSteamTools, UninstallOpenSteamTools } from "../../bindings/FluentInstallWails/app";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { t, LANGUAGE_LABELS } from "@/i18n";
@@ -87,6 +87,8 @@ export default function SettingsPage() {
   const { config, loaded, save, language: lang } = useConfig();
   const [previewUrl, setPreviewUrl] = useState<string>("");
   const [version, setVersion] = useState<string>("");
+  const [ostStatus, setOstStatus] = useState<string>("");
+  const [ostLoading, setOstLoading] = useState<"init" | "update" | "uninstall" | null>(null);
 
   useEffect(() => {
     GetAppVersion().then(setVersion);
@@ -104,6 +106,22 @@ export default function SettingsPage() {
     const url = await SelectCustomBackground();
     if (url) {
       setPreviewUrl(url);
+    }
+  };
+
+  const handleOSTOperation = async (
+    operation: "init" | "update" | "uninstall",
+    fn: () => Promise<{ success: boolean; message: string }>
+  ) => {
+    setOstLoading(operation);
+    setOstStatus("");
+    try {
+      const res = await fn();
+      setOstStatus(res.message);
+    } catch (err) {
+      setOstStatus(`${t("ost_operation_failed", lang)}: ${String(err)}`);
+    } finally {
+      setOstLoading(null);
     }
   };
 
@@ -283,6 +301,67 @@ export default function SettingsPage() {
               />
             }
           />
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-4">
+        <h2 className="text-sm font-bold">{t("ost_settings", lang)}</h2>
+        <div className="flex flex-col gap-2">
+          <SettingsExpandar
+            title={t("ost_init", lang)}
+            subtitle={t("ost_init_subtitle", lang)}
+            icon={<Package className="w-5 h-5 text-foreground/70" />}
+            trailing={
+              <button
+                type="button"
+                disabled={ostLoading !== null}
+                onClick={() => handleOSTOperation("init", InitOpenSteamTools as () => Promise<{ success: boolean; message: string }>)}
+                className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
+              >
+                {ostLoading === "init" ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Download className="w-4 h-4" />
+                )}
+                {t("ost_init", lang)}
+              </button>
+            }
+          />
+          <SettingsExpandar
+            title={t("ost_update", lang)}
+            subtitle={t("ost_update_subtitle", lang)}
+            icon={<RefreshCw className="w-5 h-5 text-foreground/70" />}
+            trailing={
+              <button
+                type="button"
+                disabled={ostLoading !== null}
+                onClick={() => handleOSTOperation("update", UpdateOpenSteamTools as () => Promise<{ success: boolean; message: string }>)}
+                className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 text-foreground text-sm font-medium hover:bg-black/5 dark:hover:bg-white/10 transition-colors disabled:opacity-50"
+              >
+                {ostLoading === "update" && <RefreshCw className="w-4 h-4 animate-spin" />}
+                {t("ost_update", lang)}
+              </button>
+            }
+          />
+          <SettingsExpandar
+            title={t("ost_uninstall", lang)}
+            subtitle={t("ost_uninstall_subtitle", lang)}
+            icon={<Trash2 className="w-5 h-5 text-foreground/70" />}
+            trailing={
+              <button
+                type="button"
+                disabled={ostLoading !== null}
+                onClick={() => handleOSTOperation("uninstall", UninstallOpenSteamTools as () => Promise<{ success: boolean; message: string }>)}
+                className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 text-foreground text-sm font-medium hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400 transition-colors disabled:opacity-50"
+              >
+                {ostLoading === "uninstall" && <RefreshCw className="w-4 h-4 animate-spin" />}
+                {t("ost_uninstall", lang)}
+              </button>
+            }
+          />
+          {ostStatus && (
+            <div className="text-xs text-muted-foreground px-1 break-words">{ostStatus}</div>
+          )}
         </div>
       </div>
 

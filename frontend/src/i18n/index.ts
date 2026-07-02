@@ -111,6 +111,17 @@ export const TRANSLATIONS = {
     force_opensteamtools: "OpenSteamTools",
     force_steamtools: "SteamTools",
     force_greenluma: "GreenLuma",
+
+    // OpenSteamTools kernel
+    ost_settings: "OpenSteamTools 内核",
+    ost_init: "初始化内核",
+    ost_init_subtitle: "全自动安装最新版 OpenSteamTools",
+    ost_update: "更新内核",
+    ost_update_subtitle: "下载最新版并替换当前文件",
+    ost_uninstall: "卸载内核",
+    ost_uninstall_subtitle: "移除已安装的 OpenSteamTools 文件",
+    ost_operation_failed: "操作失败",
+
     about: "关于",
     about_title: "关于 FluentInstall",
     about_subtitle: "版本和开发者信息",
@@ -218,6 +229,17 @@ export const TRANSLATIONS = {
     force_opensteamtools: "OpenSteamTools",
     force_steamtools: "SteamTools",
     force_greenluma: "GreenLuma",
+
+    // OpenSteamTools kernel
+    ost_settings: "OpenSteamTools Kernel",
+    ost_init: "Initialize Kernel",
+    ost_init_subtitle: "Automatically install the latest OpenSteamTools",
+    ost_update: "Update Kernel",
+    ost_update_subtitle: "Download the latest version and replace current files",
+    ost_uninstall: "Uninstall Kernel",
+    ost_uninstall_subtitle: "Remove installed OpenSteamTools files",
+    ost_operation_failed: "Operation failed",
+
     about: "About",
     about_title: "About FluentInstall",
     about_subtitle: "Version and developer info",
@@ -325,6 +347,17 @@ export const TRANSLATIONS = {
     force_opensteamtools: "OpenSteamTools",
     force_steamtools: "SteamTools",
     force_greenluma: "GreenLuma",
+
+    // OpenSteamTools kernel
+    ost_settings: "OpenSteamTools 內核",
+    ost_init: "初始化內核",
+    ost_init_subtitle: "全自動安裝最新版 OpenSteamTools",
+    ost_update: "更新內核",
+    ost_update_subtitle: "下載最新版並替換當前文件",
+    ost_uninstall: "卸載內核",
+    ost_uninstall_subtitle: "移除已安裝的 OpenSteamTools 文件",
+    ost_operation_failed: "操作失敗",
+
     about: "關於",
     about_title: "關於 FluentInstall",
     about_subtitle: "版本和開發者信息",
