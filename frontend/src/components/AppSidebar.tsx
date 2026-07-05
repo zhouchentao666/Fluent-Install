@@ -60,7 +60,7 @@ export default function AppSidebar() {
         <nav className="flex flex-col gap-1">
           {mainItems.map((item) => (
             <SidebarMenuItem
-              key={item.title}
+              key={item.url}
               item={item}
               active={isItemActive(item)}
             />
@@ -70,7 +70,7 @@ export default function AppSidebar() {
 
           {featureItems.map((item) => (
             <SidebarMenuItem
-              key={item.title}
+              key={item.url}
               item={item}
               active={isItemActive(item)}
             />

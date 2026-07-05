@@ -9,15 +9,17 @@ import (
 
 // AppConfig holds user-editable application settings.
 type AppConfig struct {
-	Theme                  string  `json:"theme"`                     // light, dark, auto
-	AccentColor            string  `json:"accent_color"`              // black, blue, purple, green, orange, red, pink
-	WindowEffect           string  `json:"window_effect"`             // none, acrylic, custom
-	FontSize               string  `json:"font_size"`                 // small, medium, large
-	CustomBgPath           string  `json:"custom_bg_path"`            // local path to custom background image
-	CustomBgOverlayOpacity float64 `json:"custom_bg_overlay_opacity"` // 0.0 - 1.0
-	CustomBgBlur           float64 `json:"custom_bg_blur"`            // blur radius in pixels
-	ForceUnlockerType      string  `json:"force_unlocker_type"`       // auto, opensteamtools, steamtools, greenluma
-	Language               string  `json:"language"`                  // system, zh_CN, en_US, zh_TW
+	Theme                  string            `json:"theme"`                     // light, dark, auto
+	AccentColor            string            `json:"accent_color"`              // black, blue, purple, green, orange, red, pink
+	WindowEffect           string            `json:"window_effect"`             // none, acrylic, custom
+	FontSize               string            `json:"font_size"`                 // small, medium, large
+	CustomBgPath           string            `json:"custom_bg_path"`            // local path to custom background image
+	CustomBgOverlayOpacity float64           `json:"custom_bg_overlay_opacity"` // 0.0 - 1.0
+	CustomBgBlur           float64           `json:"custom_bg_blur"`            // blur radius in pixels
+	ForceUnlockerType      string            `json:"force_unlocker_type"`       // auto, opensteamtools, steamtools, greenluma
+	Language               string            `json:"language"`                  // system, zh_CN, en_US, zh_TW
+	AccountNotes           map[string]string `json:"account_notes"`             // account_name -> note
+	AccountUnlockMode      map[string]bool   `json:"account_unlock_mode"`       // account_name -> load unlocker on restart
 }
 
 // DefaultConfig returns the default application configuration.
@@ -32,6 +34,8 @@ func DefaultConfig() AppConfig {
 		CustomBgBlur:           0,
 		ForceUnlockerType:      "auto",
 		Language:               "system",
+		AccountNotes:           make(map[string]string),
+		AccountUnlockMode:      make(map[string]bool),
 	}
 }
 
@@ -106,6 +110,8 @@ func (cm *configManager) save() error {
 	all["custom_bg_blur"] = cm.config.CustomBgBlur
 	all["force_unlocker_type"] = cm.config.ForceUnlockerType
 	all["language"] = cm.config.Language
+	all["account_notes"] = cm.config.AccountNotes
+	all["account_unlock_mode"] = cm.config.AccountUnlockMode
 
 	data, err := json.MarshalIndent(all, "", "  ")
 	if err != nil {
@@ -127,6 +133,72 @@ func (cm *configManager) Set(config AppConfig) error {
 	cm.config = config
 	cm.mu.Unlock()
 	return cm.save()
+}
+
+// GetAccountNote returns the note for the given account, if any.
+func (cm *configManager) GetAccountNote(accountName string) string {
+	cm.mu.RLock()
+	defer cm.mu.RUnlock()
+	if cm.config.AccountNotes == nil {
+		return ""
+	}
+	return cm.config.AccountNotes[accountName]
+}
+
+// SetAccountNote sets the note for the given account and persists it.
+func (cm *configManager) SetAccountNote(accountName, note string) error {
+	cm.mu.Lock()
+	if cm.config.AccountNotes == nil {
+		cm.config.AccountNotes = make(map[string]string)
+	}
+	cm.config.AccountNotes[accountName] = note
+	cm.mu.Unlock()
+	return cm.save()
+}
+
+// GetAccountNotes returns a copy of all account notes.
+func (cm *configManager) GetAccountNotes() map[string]string {
+	cm.mu.RLock()
+	defer cm.mu.RUnlock()
+	out := make(map[string]string, len(cm.config.AccountNotes))
+	for k, v := range cm.config.AccountNotes {
+		out[k] = v
+	}
+	return out
+}
+
+// GetAccountUnlockMode returns whether the unlocker should be loaded for the
+// given account on restart. Defaults to true when unset.
+func (cm *configManager) GetAccountUnlockMode(accountName string) bool {
+	cm.mu.RLock()
+	defer cm.mu.RUnlock()
+	if cm.config.AccountUnlockMode == nil {
+		return true
+	}
+	return cm.config.AccountUnlockMode[accountName]
+}
+
+// SetAccountUnlockMode enables or disables unlocker loading for the given
+// account and persists it.
+func (cm *configManager) SetAccountUnlockMode(accountName string, enabled bool) error {
+	cm.mu.Lock()
+	if cm.config.AccountUnlockMode == nil {
+		cm.config.AccountUnlockMode = make(map[string]bool)
+	}
+	cm.config.AccountUnlockMode[accountName] = enabled
+	cm.mu.Unlock()
+	return cm.save()
+}
+
+// GetAccountUnlockModes returns a copy of all account unlock mode preferences.
+func (cm *configManager) GetAccountUnlockModes() map[string]bool {
+	cm.mu.RLock()
+	defer cm.mu.RUnlock()
+	out := make(map[string]bool, len(cm.config.AccountUnlockMode))
+	for k, v := range cm.config.AccountUnlockMode {
+		out[k] = v
+	}
+	return out
 }
 
 // mergeWithDefaults fills missing config values with defaults.
@@ -152,6 +224,12 @@ func mergeWithDefaults(cfg AppConfig) AppConfig {
 	}
 	if cfg.Language == "" {
 		cfg.Language = def.Language
+	}
+	if cfg.AccountNotes == nil {
+		cfg.AccountNotes = make(map[string]string)
+	}
+	if cfg.AccountUnlockMode == nil {
+		cfg.AccountUnlockMode = make(map[string]bool)
 	}
 	return cfg
 }

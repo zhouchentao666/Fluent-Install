@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -25,7 +26,6 @@ type App struct {
 	accounts  *steamAccountManager
 	launcher  *launcherService
 	resources *resourceBackend
-	ost       *ostManager
 
 	unlockCancelMu sync.Mutex
 	unlockCancel   context.CancelFunc
@@ -33,14 +33,12 @@ type App struct {
 
 // NewApp creates a new App application struct
 func NewApp() *App {
-	games := newGameBackend()
 	app := &App{
-		games:     games,
+		games:     newGameBackend(),
 		config:    newConfigManager(),
 		accounts:  newSteamAccountManager(),
 		launcher:  newLauncherService(),
 		resources: newResourceBackend(),
-		ost:       newOSTManager(games),
 	}
 	appInstance = app
 	return app
@@ -56,6 +54,9 @@ func (a *App) SetApplication(app *application.App) {
 // so we can call the runtime methods.
 func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOptions) error {
 	a.ctx = ctx
+
+	// Recover any unlocker backups left behind by an interrupted restart.
+	a.restoreAnyLeftoverUnlockerBackups()
 
 	// Apply saved window effect.
 	a.applyWindowEffect(a.config.Get().WindowEffect)
@@ -269,4 +270,24 @@ func (a *App) SetConfig(cfg AppConfig) error {
 		a.app.Event.Emit("config:changed", cfg)
 	}
 	return nil
+}
+
+// GetAccountNotes returns all saved account notes.
+func (a *App) GetAccountNotes() map[string]string {
+	return a.config.GetAccountNotes()
+}
+
+// SetAccountNote saves a note for the given account.
+func (a *App) SetAccountNote(accountName, note string) error {
+	return a.config.SetAccountNote(strings.TrimSpace(accountName), strings.TrimSpace(note))
+}
+
+// GetAccountUnlockModes returns all saved account unlock mode preferences.
+func (a *App) GetAccountUnlockModes() map[string]bool {
+	return a.config.GetAccountUnlockModes()
+}
+
+// SetAccountUnlockMode saves whether to load the unlocker for the given account.
+func (a *App) SetAccountUnlockMode(accountName string, enabled bool) error {
+	return a.config.SetAccountUnlockMode(strings.TrimSpace(accountName), enabled)
 }

@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { cn } from "@/lib/utils";
+import { useConfig } from "@/hooks/useConfig";
+import { t } from "@/i18n";
 
 interface GameCoverProps {
   appid: string;
@@ -12,6 +14,7 @@ function getRemoteCoverUrl(appid: string) {
 }
 
 export default function GameCover({ appid, className, coverMap }: GameCoverProps) {
+  const { language: lang } = useConfig();
   const remoteUrls = useMemo(
     () => [
       `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${appid}/header.jpg`,
@@ -41,7 +44,7 @@ export default function GameCover({ appid, className, coverMap }: GameCoverProps
           className
         )}
       >
-        暂无封面
+        {t("no_cover", lang)}
       </div>
     );
   }

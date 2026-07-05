@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"os/exec"
@@ -363,8 +364,10 @@ func (a *App) RestartSteam() SteamAccountResult {
 }
 
 // RestartSteamOptionally restarts Steam. If accountName is non-empty,
-// it switches to that account before restarting.
-func (a *App) RestartSteamOptionally(accountName string) SteamAccountResult {
+// it switches to that account before restarting. When unlockMode is false,
+// the active unlocker directory is temporarily renamed so Steam starts
+// without the unlocker, then restored after 3 seconds.
+func (a *App) RestartSteamOptionally(accountName string, unlockMode bool) SteamAccountResult {
 	accountName = strings.TrimSpace(accountName)
 
 	accounts, active, err := a.accounts.parseLoginUsersVDF()
@@ -393,8 +396,29 @@ func (a *App) RestartSteamOptionally(accountName string) SteamAccountResult {
 		}
 	}
 
+	var renamed *renamedUnlockerDir
+	if !unlockMode {
+		var err error
+		renamed, err = a.temporarilyDisableUnlocker()
+		if err != nil {
+			return SteamAccountResult{Success: false, Message: "临时禁用解锁器失败: " + err.Error(), Accounts: accounts, Active: active}
+		}
+	}
+
 	if err := a.restartSteamWithAccount(accountName); err != nil {
+		if renamed != nil {
+			renamed.restore()
+		}
 		return SteamAccountResult{Success: false, Message: "重启 Steam 失败: " + err.Error(), Accounts: accounts, Active: active}
+	}
+
+	if renamed != nil {
+		go func() {
+			time.Sleep(3 * time.Second)
+			if err := renamed.restore(); err != nil {
+				log.Printf("restore unlocker dir failed: %v", err)
+			}
+		}()
 	}
 
 	msg := "Steam 已重启"
@@ -402,6 +426,152 @@ func (a *App) RestartSteamOptionally(accountName string) SteamAccountResult {
 		msg = "已切换到 " + accountName + " 并重启 Steam"
 	}
 	return SteamAccountResult{Success: true, Message: msg, Accounts: accounts, Active: active}
+}
+
+// renamedUnlockerDir tracks a directory that was temporarily renamed.
+type renamedUnlockerDir struct {
+	original string
+	backup   string
+}
+
+// restore moves the backup directory back to its original name.
+// If Steam recreated an empty original directory while the unlocker was
+// disabled, the stale original is removed first so the real config is restored.
+func (r *renamedUnlockerDir) restore() error {
+	if r == nil || r.original == "" || r.backup == "" {
+		return nil
+	}
+	if !fileExists(r.backup) {
+		return nil
+	}
+
+	var lastErr error
+	for i := 0; i < 5; i++ {
+		if i > 0 {
+			time.Sleep(time.Duration(i) * 500 * time.Millisecond)
+		}
+
+		if fileExists(r.original) {
+			if err := os.RemoveAll(r.original); err != nil {
+				lastErr = err
+				continue
+			}
+		}
+
+		if err := os.Rename(r.backup, r.original); err != nil {
+			lastErr = err
+			continue
+		}
+		return nil
+	}
+	return fmt.Errorf("恢复解锁器目录失败: %w", lastErr)
+}
+
+// temporarilyDisableUnlocker renames the active unlocker configuration
+// directory so Steam starts without loading the unlocker. Steam is terminated
+// first to prevent it from recreating the directory while it is being renamed.
+func (a *App) temporarilyDisableUnlocker() (*renamedUnlockerDir, error) {
+	steamPath := a.accounts.getSteamPath()
+	if steamPath == "" {
+		return nil, nil
+	}
+
+	unlockerType := a.games.detectUnlockerType(steamPath)
+	if strings.HasPrefix(unlockerType, "conflict:") {
+		return nil, fmt.Errorf("检测到多个解锁工具冲突，请先强制指定内核")
+	}
+
+	var original string
+	switch unlockerType {
+	case "opensteamtools":
+		original = filepath.Join(steamPath, "config", "lua")
+	case "steamtools":
+		original = filepath.Join(steamPath, "config", "stplug-in")
+	default:
+		return nil, nil
+	}
+
+	if !isDir(original) {
+		return nil, nil
+	}
+
+	backup := original + "-1"
+
+	// If a previous operation left the backup behind, recover it first so the
+	// real unlocker config is restored before we create a fresh backup.
+	if fileExists(backup) {
+		if fileExists(original) {
+			if err := os.RemoveAll(original); err != nil {
+				return nil, fmt.Errorf("清理已存在的原始目录失败: %w", err)
+			}
+		}
+		if err := os.Rename(backup, original); err != nil {
+			return nil, fmt.Errorf("恢复已有备份目录失败: %w", err)
+		}
+	}
+
+	// Terminate Steam before renaming to avoid file locks and to prevent Steam
+	// from recreating the directory while it is still running.
+	a.killSteam()
+
+	if !isDir(original) {
+		return nil, nil
+	}
+
+	if err := os.Rename(original, backup); err != nil {
+		return nil, err
+	}
+
+	return &renamedUnlockerDir{original: original, backup: backup}, nil
+}
+
+// restoreAnyLeftoverUnlockerBackups recovers unlocker directories that were
+// left behind by a previous interrupted session.
+func (a *App) restoreAnyLeftoverUnlockerBackups() {
+	steamPath := a.accounts.getSteamPath()
+	if steamPath == "" {
+		return
+	}
+	pairs := []struct{ original, backup string }{
+		{filepath.Join(steamPath, "config", "lua"), filepath.Join(steamPath, "config", "lua-1")},
+		{filepath.Join(steamPath, "config", "stplug-in"), filepath.Join(steamPath, "config", "stplug-in-1")},
+	}
+	for _, p := range pairs {
+		if !fileExists(p.backup) {
+			continue
+		}
+		r := &renamedUnlockerDir{original: p.original, backup: p.backup}
+		if err := r.restore(); err != nil {
+			log.Printf("restore leftover unlocker backup failed: %v", err)
+		}
+	}
+}
+
+// killSteam terminates Steam processes and waits until steam.exe is no longer
+// running, up to a short timeout.
+func (a *App) killSteam() {
+	_ = exec.Command("taskkill", "/F", "/IM", "steam.exe").Run()
+	_ = exec.Command("taskkill", "/F", "/IM", "steamwebhelper.exe").Run()
+
+	steamExe := a.accounts.getSteamExe()
+	if steamExe == "" {
+		time.Sleep(1500 * time.Millisecond)
+		return
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(steamExe); err == nil {
+			out, err := exec.Command("tasklist", "/FI", "IMAGENAME eq steam.exe", "/FO", "CSV", "/NH").Output()
+			if err == nil && strings.Contains(strings.ToLower(string(out)), "steam.exe") {
+				time.Sleep(300 * time.Millisecond)
+				continue
+			}
+		}
+		break
+	}
+
+	time.Sleep(500 * time.Millisecond)
 }
 
 // GetSteamAvatarBase64 returns the Steam avatar for the given steamid as a base64 data URL.

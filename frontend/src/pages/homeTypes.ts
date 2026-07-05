@@ -25,16 +25,24 @@ export interface GameDetailsData {
   categories: { description: string }[];
 }
 
-export const SOURCE_LABEL: Record<string, string> = {
-  st: "SteamTools",
-  ost: "OpenSteamTools",
-  gl: "GreenLuma",
-};
+import { t, type Language } from "@/i18n";
 
-export const MODE_LABEL: Record<string, string> = {
-  auto: "自动更新",
-  fixed: "固定版本",
-};
+export function sourceLabel(source: string, lang: Language): string {
+  const map: Record<string, string> = {
+    st: "SteamTools",
+    ost: "OpenSteamTools",
+    gl: "GreenLuma",
+  };
+  return map[source] || source;
+}
+
+export function modeLabel(mode: string, lang: Language): string {
+  const map: Record<string, string> = {
+    auto: t("mode_auto", lang),
+    fixed: t("mode_fixed", lang),
+  };
+  return map[mode] || mode;
+}
 
 export const MODE_COLOR: Record<string, string> = {
   auto: "text-emerald-600",
@@ -50,12 +58,12 @@ export const SORT_LABEL: Record<SortMode, string> = {
 export const VIEW_MODE_KEY = "fluentinstall_home_viewmode";
 export const SORT_MODE_KEY = "fluentinstall_home_sortmode";
 
-export function getKernelLabel(unlockerType: string) {
+export function getKernelLabel(unlockerType: string, lang: Language) {
   const map: Record<string, string> = {
     steamtools: "SteamTools",
     opensteamtools: "OpenSteamTools",
     greenluma: "GreenLuma",
-    none: "未检测到",
+    none: t("none_detected", lang),
   };
   if (unlockerType.startsWith("conflict:")) {
     const parts = unlockerType.split(":");
@@ -67,7 +75,7 @@ export function getKernelLabel(unlockerType: string) {
       };
       return conflictMap[c] || c;
     }) || [];
-    return `冲突 (${conflicts.join(" + ")})`;
+    return `${t("conflict", lang)} (${conflicts.join(" + ")})`;
   }
-  return map[unlockerType] || "未检测到";
+  return map[unlockerType] || t("none_detected", lang);
 }

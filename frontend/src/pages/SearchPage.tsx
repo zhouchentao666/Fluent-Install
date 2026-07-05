@@ -19,6 +19,8 @@ import WinUISelect from "@/components/settings/WinUISelect";
 import CoverImage from "@/components/CoverImage";
 import UnlockProgressDialog from "@/components/UnlockProgressDialog";
 import FluentCheckbox from "@/components/FluentCheckbox";
+import { useConfig } from "@/hooks/useConfig";
+import { t } from "@/i18n";
 
 interface SearchResult {
   appid: string;
@@ -26,18 +28,18 @@ interface SearchResult {
   header_image: string;
 }
 
-const SOURCE_OPTIONS = [
-  { value: "auto", label: "自动选择" },
-  { value: "sudama", label: "Sudama" },
-  { value: "cysaw", label: "Cysaw" },
-  { value: "gmrc", label: "GMRC" },
-  { value: "github:Auiowu/ManifestAutoUpdate", label: "GitHub: Auiowu/ManifestAutoUpdate" },
-  { value: "github:zhouchentao666/ManifestHubFork", label: "GitHub: zhouchentao666/ManifestHubFork" },
-  { value: "github:satisl/MAU", label: "GitHub: satisl/MAU" },
-  { value: "github:SteamAutoCracks/ManifestHub", label: "GitHub: SteamAutoCracks/ManifestHub" },
-];
-
 export default function SearchPage() {
+  const { language: lang } = useConfig();
+  const SOURCE_OPTIONS = [
+    { value: "auto", label: t("auto_detect", lang) },
+    { value: "sudama", label: "Sudama" },
+    { value: "cysaw", label: "Cysaw" },
+    { value: "gmrc", label: "GMRC" },
+    { value: "github:Auiowu/ManifestAutoUpdate", label: "GitHub: Auiowu/ManifestAutoUpdate" },
+    { value: "github:zhouchentao666/ManifestHubFork", label: "GitHub: zhouchentao666/ManifestHubFork" },
+    { value: "github:satisl/MAU", label: "GitHub: satisl/MAU" },
+    { value: "github:SteamAutoCracks/ManifestHub", label: "GitHub: SteamAutoCracks/ManifestHub" },
+  ];
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
@@ -116,7 +118,7 @@ export default function SearchPage() {
   const unlock = async (result: SearchResult) => {
     cancelledRef.current = false;
     setLogs([]);
-    setProgress({ show: true, text: `正在入库 ${result.name}...` });
+    setProgress({ show: true, text: t("unlocking", lang).replace("{name}", result.name) });
     try {
       const res = await UnlockGame({
         appid: result.appid,
@@ -131,7 +133,7 @@ export default function SearchPage() {
       }
       setProgress({ show: false, text: "" });
       setToast({
-        message: res.success ? res.message : `入库失败: ${res.message}`,
+        message: res.success ? res.message : `${t("unlock_failed", lang)}: ${res.message}`,
         type: res.success ? "success" : "error",
       });
     } catch (err) {
@@ -140,7 +142,7 @@ export default function SearchPage() {
         return;
       }
       setProgress({ show: false, text: "" });
-      setToast({ message: "入库请求异常", type: "error" });
+      setToast({ message: t("unlock_request_failed", lang), type: "error" });
     }
   };
 
@@ -148,20 +150,20 @@ export default function SearchPage() {
     cancelledRef.current = true;
     CancelUnlock();
     setProgress({ show: false, text: "" });
-    setToast({ message: "已取消入库", type: "error" });
+    setToast({ message: t("cancelled", lang), type: "error" });
   };
 
   return (
     <div className="p-8 flex flex-col gap-6 h-full">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">搜索入库</h1>
+        <h1 className="text-xl font-semibold">{t("search_title", lang)}</h1>
         {status && (
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
-            <span>Steam: {status.steam_path || "未找到"}</span>
+            <span>Steam: {status.steam_path || t("steam_path_not_found", lang)}</span>
             <span>
-              内核: {status.force_unlocker || status.unlocker_type || "未检测"}
-              {status.force_unlocker && <span className="ml-1 opacity-70">(强制)</span>}
+              {t("unlocker", lang)}: {status.force_unlocker || status.unlocker_type || t("none_detected", lang)}
+              {status.force_unlocker && <span className="ml-1 opacity-70">({t("forced", lang)})</span>}
             </span>
           </div>
         )}
@@ -173,7 +175,7 @@ export default function SearchPage() {
           <Search20Regular className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
           <input
             type="text"
-            placeholder="输入游戏名称或 AppID"
+            placeholder={t("search_game_or_appid", lang)}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && doSearch()}
@@ -190,14 +192,14 @@ export default function SearchPage() {
           ) : (
             <Search20Regular className="size-4" />
           )}
-          搜索
+          {t("trainer_search_button", lang)}
         </button>
       </div>
 
       {/* Options */}
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground">清单源</span>
+          <span className="text-sm text-muted-foreground">{t("manifest_source", lang)}</span>
           <WinUISelect
             value={source}
             options={SOURCE_OPTIONS}
@@ -209,13 +211,13 @@ export default function SearchPage() {
         <FluentCheckbox
           checked={addDLC}
           onChange={setAddDLC}
-          label="添加所有DLC"
+          label={t("add_all_dlc", lang)}
         />
 
         <FluentCheckbox
           checked={patchKey}
           onChange={setPatchKey}
-          label="修补 DepotKey"
+          label={t("patch_depot_key", lang)}
         />
       </div>
 
@@ -223,11 +225,11 @@ export default function SearchPage() {
       {loading ? (
         <div className="flex-1 flex items-center justify-center text-muted-foreground">
           <ArrowClockwise20Regular className="size-5 animate-spin mr-2" />
-          搜索中...
+          {t("resource_searching", lang)}
         </div>
       ) : results.length === 0 ? (
         <div className="flex-1 flex items-center justify-center text-muted-foreground">
-          输入关键词开始搜索
+          {t("start_search", lang)}
         </div>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4 overflow-y-auto custom-scrollbar">
@@ -239,7 +241,7 @@ export default function SearchPage() {
               <CoverImage appid={game.appid} className="w-full aspect-[460/215]" />
               <div className="mt-3 flex flex-col gap-1 flex-1">
                 <p className="text-sm font-medium line-clamp-2 min-h-[2.5rem]">{game.name}</p>
-                <p className="text-[11px] text-muted-foreground">AppID: {game.appid}</p>
+                <p className="text-[11px] text-muted-foreground">{t("appid", lang)}: {game.appid}</p>
               </div>
               <div className="mt-3 flex items-center gap-2">
                 <button
@@ -248,12 +250,12 @@ export default function SearchPage() {
                   className="flex-1 flex items-center justify-center gap-1.5 h-8 rounded-md bg-primary text-primary-foreground text-xs hover:bg-primary/90 transition-colors disabled:opacity-50"
                 >
                   <CloudArrowDown20Filled className="size-4" />
-                  入库
+                  {t("add_to_library", lang)}
                 </button>
                 <button
                   onClick={() => Browser.OpenURL(`https://store.steampowered.com/app/${game.appid}`)}
                   className="flex items-center justify-center h-8 w-8 rounded-md bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 hover:bg-white/50 dark:hover:bg-black/50 transition-colors"
-                  title="查看商店页面"
+                  title={t("view_store_page", lang)}
                 >
                   <Globe20Regular className="size-4" />
                 </button>

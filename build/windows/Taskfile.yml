@@ -110,6 +110,10 @@ tasks:
         msg: "INSTALL_SCOPE must be 'user' or 'machine', got '{{.INSTALL_SCOPE}}'"
     cmds:
       - wails3 generate webview2bootstrapper -dir "{{.ROOT_DIR}}/build/windows/installer"
+      - cmd: mkdir -p tmp && cp MicrosoftEdgeWebview2Setup.exe tmp/
+        platforms: [linux, darwin]
+      - cmd: powershell -Command "New-Item -ItemType Directory -Path tmp -Force | Out-Null; Copy-Item -Path MicrosoftEdgeWebview2Setup.exe -Destination tmp\ -Force"
+        platforms: [windows]
       - |
         {{if eq OS "windows"}}
         makensis {{if eq .INSTALL_SCOPE "user"}}-DWAILS_INSTALL_SCOPE=user -DREQUEST_EXECUTION_LEVEL=user {{end}}-DARG_WAILS_{{.ARG_FLAG}}_BINARY="{{.ROOT_DIR}}\{{.BIN_DIR}}\{{.APP_NAME}}.exe" project.nsi

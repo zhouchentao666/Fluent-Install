@@ -1,4 +1,6 @@
 build/bin
+build/windows/installer/tmp
+build/windows/installer/MicrosoftEdgeWebview2Setup.exe
 node_modules
 frontend/dist
 frontend/bindings

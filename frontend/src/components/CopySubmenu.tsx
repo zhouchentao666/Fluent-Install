@@ -1,6 +1,8 @@
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Image, Braces, Type, Link2 } from "lucide-react";
+import { useConfig } from "@/hooks/useConfig";
+import { t } from "@/i18n";
 import {
   GetGameCoverBase64,
   CopyTextToClipboard,
@@ -31,6 +33,7 @@ export default function CopySubmenu({
   onMouseEnter,
   onMouseLeave,
 }: CopySubmenuProps) {
+  const { language: lang } = useConfig();
   const copyToClipboard = async (text: string) => {
     try {
       const ok = await CopyTextToClipboard(text);
@@ -103,7 +106,7 @@ export default function CopySubmenu({
           className="flex items-center gap-3 px-3 py-2 text-sm text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
         >
           <Image className="size-4 opacity-80" />
-          复制封面
+          {t("copy_cover", lang)}
         </button>
         <button
           type="button"
@@ -111,7 +114,7 @@ export default function CopySubmenu({
           className="flex items-center gap-3 px-3 py-2 text-sm text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
         >
           <Link2 className="size-4 opacity-80" />
-          复制封面地址
+          {t("copy_cover_url", lang)}
         </button>
         <button
           type="button"
@@ -119,7 +122,7 @@ export default function CopySubmenu({
           className="flex items-center gap-3 px-3 py-2 text-sm text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
         >
           <Braces className="size-4 opacity-80" />
-          复制 AppID
+          {t("copy_appid", lang)}
         </button>
         <button
           type="button"
@@ -127,7 +130,7 @@ export default function CopySubmenu({
           className="flex items-center gap-3 px-3 py-2 text-sm text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
         >
           <Type className="size-4 opacity-80" />
-          复制游戏名称
+          {t("copy_game_name", lang)}
         </button>
       </div>
     </motion.div>

@@ -20,9 +20,12 @@ import { CustomSelect } from "@/components/CustomSelect";
 import { GameListView } from "@/components/GameListView";
 import { useGames } from "@/hooks/useGames";
 import { useGameDetail } from "@/hooks/useGameDetail";
+import { useConfig } from "@/hooks/useConfig";
+import { t } from "@/i18n";
 import { Game, getKernelLabel } from "./homeTypes";
 
 export default function HomePage() {
+  const { language: lang } = useConfig();
   const {
     games,
     loading,
@@ -81,12 +84,12 @@ export default function HomePage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <h1 className="text-xl font-semibold">已入库的游戏</h1>
+          <h1 className="text-xl font-semibold">{t("installed_games_title", lang)}</h1>
           <span className="text-xs text-muted-foreground">
-            当前内核: {getKernelLabel(unlockerType)}
+            {t("current_kernel", lang)}: {getKernelLabel(unlockerType, lang)}
           </span>
           <span className="text-xs text-muted-foreground">
-            共 {stats.total} 个游戏 | SteamTools: {stats.st} | OpenSteamTools: {stats.ost} | GreenLuma: {stats.gl}
+            {t("games_total", lang).replace("{total}", String(stats.total))} | {t("steamtools_count", lang).replace("{count}", String(stats.st))} | {t("opensteamtools_count", lang).replace("{count}", String(stats.ost))} | {t("greenluma_count", lang).replace("{count}", String(stats.gl))}
           </span>
         </div>
         <button
@@ -95,7 +98,7 @@ export default function HomePage() {
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 text-sm hover:bg-white/50 dark:hover:bg-black/50 transition-colors disabled:opacity-50"
         >
           <ArrowSync20Regular className={cn("size-4", loading && "animate-spin")} />
-          刷新
+          {t("refresh", lang)}
         </button>
       </div>
 
@@ -105,7 +108,7 @@ export default function HomePage() {
           <Search20Regular className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
           <input
             type="text"
-            placeholder="搜索游戏名称或 AppID"
+            placeholder={t("search_game_or_appid", lang)}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="w-full h-9 pl-9 pr-3 rounded-md bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 text-sm outline-none placeholder:text-muted-foreground"
@@ -113,7 +116,7 @@ export default function HomePage() {
         </div>
 
         <div className="flex items-center gap-1.5 ml-auto">
-          <span className="text-xs text-muted-foreground">视图</span>
+          <span className="text-xs text-muted-foreground">{t("view", lang)}</span>
           <div className="flex items-center bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 rounded-md p-0.5">
             <ViewToggle
               active={viewMode === "list"}
@@ -140,9 +143,9 @@ export default function HomePage() {
           value={sortMode}
           onChange={setSortMode}
           options={[
-            { value: "default", label: "默认排序" },
-            { value: "az", label: "A-Z" },
-            { value: "za", label: "Z-A" },
+            { value: "default", label: t("default_sort", lang) },
+            { value: "az", label: t("az_sort", lang) },
+            { value: "za", label: t("za_sort", lang) },
           ]}
           icon={<ArrowSort20Regular className="size-4 text-muted-foreground" />}
         />
@@ -153,7 +156,7 @@ export default function HomePage() {
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 text-sm hover:bg-white/50 dark:hover:bg-black/50 transition-colors disabled:opacity-50"
         >
           <Globe20Regular className="size-4" />
-          获取名称
+          {t("get_names", lang)}
         </button>
       </div>
 
@@ -161,11 +164,11 @@ export default function HomePage() {
       {loading ? (
         <div className="flex-1 flex items-center justify-center text-muted-foreground">
           <ArrowClockwise20Regular className="size-5 animate-spin mr-2" />
-          加载中...
+          {t("loading", lang)}
         </div>
       ) : filteredGames.length === 0 ? (
         <div className="flex-1 flex items-center justify-center text-muted-foreground">
-          暂无游戏
+          {t("no_games", lang)}
         </div>
       ) : (
         <GameListView

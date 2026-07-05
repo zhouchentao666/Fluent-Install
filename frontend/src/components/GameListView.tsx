@@ -1,7 +1,9 @@
 import { cn } from "@/lib/utils";
 import { MoreHorizontal20Regular } from "@fluentui/react-icons";
 import GameCover from "@/components/GameCover";
-import { Game, ViewMode, SOURCE_LABEL, MODE_LABEL, MODE_COLOR } from "@/pages/homeTypes";
+import { useConfig } from "@/hooks/useConfig";
+import { Game, ViewMode, sourceLabel, modeLabel, MODE_COLOR } from "@/pages/homeTypes";
+import { t } from "@/i18n";
 
 interface GameListViewProps {
   games: Game[];
@@ -11,16 +13,17 @@ interface GameListViewProps {
 }
 
 export function GameListView({ games, viewMode, coverMap, onContextMenu }: GameListViewProps) {
+  const { language: lang } = useConfig();
   if (viewMode === "table") {
     return (
       <div className="bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 rounded-lg overflow-hidden backdrop-blur-md">
         <table className="w-full text-sm">
           <thead className="bg-black/5 dark:bg-white/5 text-left">
             <tr>
-              <th className="px-4 py-2 font-medium">游戏名称</th>
-              <th className="px-4 py-2 font-medium">AppID</th>
-              <th className="px-4 py-2 font-medium">来源</th>
-              <th className="px-4 py-2 font-medium">模式</th>
+              <th className="px-4 py-2 font-medium">{t("game_name", lang)}</th>
+              <th className="px-4 py-2 font-medium">{t("appid", lang)}</th>
+              <th className="px-4 py-2 font-medium">{t("source", lang)}</th>
+              <th className="px-4 py-2 font-medium">{t("mode", lang)}</th>
             </tr>
           </thead>
           <tbody>
@@ -35,9 +38,9 @@ export function GameListView({ games, viewMode, coverMap, onContextMenu }: GameL
                   <span className="font-medium truncate">{game.game_name}</span>
                 </td>
                 <td className="px-4 py-2.5 text-muted-foreground">{game.appid}</td>
-                <td className="px-4 py-2.5 text-muted-foreground">{SOURCE_LABEL[game.source_type]}</td>
+                <td className="px-4 py-2.5 text-muted-foreground">{sourceLabel(game.source_type, lang)}</td>
                 <td className="px-4 py-2.5">
-                  <span className={cn("text-xs", MODE_COLOR[game.mode])}>{MODE_LABEL[game.mode]}</span>
+                  <span className={cn("text-xs", MODE_COLOR[game.mode])}>{modeLabel(game.mode, lang)}</span>
                 </td>
               </tr>
             ))}
@@ -60,10 +63,10 @@ export function GameListView({ games, viewMode, coverMap, onContextMenu }: GameL
             <div className="flex flex-col gap-0.5 min-w-0 flex-1">
               <span className="font-medium truncate">{game.game_name}</span>
               <span className="text-xs text-muted-foreground">
-                AppID: {game.appid} | {SOURCE_LABEL[game.source_type]}
+                {t("appid", lang)}: {game.appid} | {sourceLabel(game.source_type, lang)}
               </span>
               {game.source_type !== "gl" && (
-                <span className={cn("text-xs", MODE_COLOR[game.mode])}>{MODE_LABEL[game.mode]}</span>
+                <span className={cn("text-xs", MODE_COLOR[game.mode])}>{modeLabel(game.mode, lang)}</span>
               )}
             </div>
             <button className="p-1.5 rounded hover:bg-black/5 text-foreground/60">
@@ -87,10 +90,10 @@ export function GameListView({ games, viewMode, coverMap, onContextMenu }: GameL
           <div className="mt-3 text-center w-full">
             <p className="text-sm font-medium line-clamp-2 min-h-[2.5rem]">{game.game_name}</p>
             <p className="text-[11px] text-muted-foreground mt-1">
-              AppID: {game.appid} | {SOURCE_LABEL[game.source_type]}
+              {t("appid", lang)}: {game.appid} | {sourceLabel(game.source_type, lang)}
             </p>
             {game.source_type !== "gl" && (
-              <p className={cn("text-[11px] mt-0.5", MODE_COLOR[game.mode])}>{MODE_LABEL[game.mode]}</p>
+              <p className={cn("text-[11px] mt-0.5", MODE_COLOR[game.mode])}>{modeLabel(game.mode, lang)}</p>
             )}
           </div>
         </div>

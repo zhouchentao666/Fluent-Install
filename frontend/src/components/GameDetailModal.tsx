@@ -1,6 +1,9 @@
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { Dismiss20Regular } from "@fluentui/react-icons";
+import { useConfig } from "@/hooks/useConfig";
+import { t } from "@/i18n";
+import { getKernelLabel, sourceLabel, modeLabel } from "@/pages/homeTypes";
 import GameCover from "./GameCover";
 
 interface Game {
@@ -27,17 +30,6 @@ interface GameDetailsData {
   categories: { description: string }[];
 }
 
-const SOURCE_LABEL: Record<string, string> = {
-  st: "SteamTools",
-  ost: "OpenSteamTools",
-  gl: "GreenLuma",
-};
-
-const MODE_LABEL: Record<string, string> = {
-  auto: "自动更新",
-  fixed: "固定版本",
-};
-
 const MODE_COLOR: Record<string, string> = {
   auto: "text-emerald-600",
   fixed: "text-amber-600",
@@ -52,28 +44,6 @@ interface GameDetailModalProps {
   onClose: () => void;
 }
 
-function getKernelLabel(unlockerType: string) {
-  const map: Record<string, string> = {
-    steamtools: "SteamTools",
-    opensteamtools: "OpenSteamTools",
-    greenluma: "GreenLuma",
-    none: "未检测到",
-  };
-  if (unlockerType.startsWith("conflict:")) {
-    const parts = unlockerType.split(":");
-    const conflicts = parts[1]?.split("+").map((c) => {
-      const conflictMap: Record<string, string> = {
-        st: "SteamTools",
-        ost: "OpenSteamTools",
-        gl: "GreenLuma",
-      };
-      return conflictMap[c] || c;
-    }) || [];
-    return `冲突 (${conflicts.join(" + ")})`;
-  }
-  return map[unlockerType] || "未检测到";
-}
-
 export default function GameDetailModal({
   game,
   data,
@@ -82,6 +52,7 @@ export default function GameDetailModal({
   coverMap,
   onClose,
 }: GameDetailModalProps) {
+  const { language: lang } = useConfig();
   if (!game) return null;
 
   return createPortal(
@@ -117,7 +88,7 @@ export default function GameDetailModal({
           </h2>
 
           {loading && (
-            <div className="text-sm text-muted-foreground">加载详情中...</div>
+            <div className="text-sm text-muted-foreground">{t("loading_details", lang)}</div>
           )}
 
           {data?.short_description && (
@@ -127,63 +98,63 @@ export default function GameDetailModal({
           )}
 
           <div className="grid grid-cols-[80px_1fr] gap-y-2 text-sm">
-            <span className="text-muted-foreground">AppID</span>
+            <span className="text-muted-foreground">{t("appid", lang)}</span>
             <span>{game.appid}</span>
-            <span className="text-muted-foreground">来源</span>
-            <span>{SOURCE_LABEL[game.source_type]}</span>
+            <span className="text-muted-foreground">{t("source", lang)}</span>
+            <span>{sourceLabel(game.source_type, lang)}</span>
             {game.source_type !== "gl" && (
               <>
-                <span className="text-muted-foreground">模式</span>
-                <span className={MODE_COLOR[game.mode]}>{MODE_LABEL[game.mode]}</span>
+                <span className="text-muted-foreground">{t("mode", lang)}</span>
+                <span className={MODE_COLOR[game.mode]}>{modeLabel(game.mode, lang)}</span>
               </>
             )}
-            <span className="text-muted-foreground">当前内核</span>
-            <span>{getKernelLabel(unlockerType)}</span>
+            <span className="text-muted-foreground">{t("current_kernel", lang)}</span>
+            <span>{getKernelLabel(unlockerType, lang)}</span>
 
             {data && (
               <>
                 {data.release_date && (
                   <>
-                    <span className="text-muted-foreground">发售日期</span>
+                    <span className="text-muted-foreground">{t("release_date", lang)}</span>
                     <span>{data.release_date}</span>
                   </>
                 )}
                 {data.developers.length > 0 && (
                   <>
-                    <span className="text-muted-foreground">开发商</span>
+                    <span className="text-muted-foreground">{t("developer", lang)}</span>
                     <span>{data.developers.join(", ")}</span>
                   </>
                 )}
                 {data.publishers.length > 0 && (
                   <>
-                    <span className="text-muted-foreground">发行商</span>
+                    <span className="text-muted-foreground">{t("publisher", lang)}</span>
                     <span>{data.publishers.join(", ")}</span>
                   </>
                 )}
                 {data.genres.length > 0 && (
                   <>
-                    <span className="text-muted-foreground">类型</span>
+                    <span className="text-muted-foreground">{t("genre", lang)}</span>
                     <span>{data.genres.join(", ")}</span>
                   </>
                 )}
                 {data.categories.length > 0 && (
                   <>
-                    <span className="text-muted-foreground">标签</span>
+                    <span className="text-muted-foreground">{t("tags", lang)}</span>
                     <span>{data.categories.slice(0, 6).map((c) => c.description).join(", ")}</span>
                   </>
                 )}
                 <>
-                  <span className="text-muted-foreground">价格</span>
-                  <span>{data.is_free ? "免费" : data.price_overview?.final_formatted || "-"}</span>
+                  <span className="text-muted-foreground">{t("price", lang)}</span>
+                  <span>{data.is_free ? t("free", lang) : data.price_overview?.final_formatted || "-"}</span>
                 </>
                 {data.metacritic?.score > 0 && (
                   <>
-                    <span className="text-muted-foreground">Metacritic</span>
+                    <span className="text-muted-foreground">{t("metacritic", lang)}</span>
                     <span>{data.metacritic.score}</span>
                   </>
                 )}
                 <>
-                  <span className="text-muted-foreground">平台</span>
+                  <span className="text-muted-foreground">{t("platform", lang)}</span>
                   <span className="flex gap-2">
                     {data.platforms.windows && <span>Windows</span>}
                     {data.platforms.mac && <span>Mac</span>}

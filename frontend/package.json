@@ -7,7 +7,8 @@
     "dev": "vite",
     "build:dev": "tsc && vite build --minify false --mode development",
     "build": "tsc && vite build --mode production",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:installer": "wails3 task windows:package"
   },
   "dependencies": {
     "@fluentui/react-icons": "^2.0.316",

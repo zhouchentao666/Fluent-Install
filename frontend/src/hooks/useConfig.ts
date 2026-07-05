@@ -13,6 +13,8 @@ export interface AppConfig {
   custom_bg_blur: number;
   force_unlocker_type: "auto" | "opensteamtools" | "steamtools" | "greenluma";
   language: "system" | Language;
+  account_notes: Record<string, string>;
+  account_unlock_mode: Record<string, boolean>;
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -25,6 +27,8 @@ export const DEFAULT_CONFIG: AppConfig = {
   custom_bg_blur: 0,
   force_unlocker_type: "auto",
   language: "system",
+  account_notes: {},
+  account_unlock_mode: {},
 };
 
 const ACCENT_COLORS: Record<string, string> = {
@@ -92,6 +96,8 @@ export function useConfig() {
         custom_bg_blur: cfg.custom_bg_blur ?? DEFAULT_CONFIG.custom_bg_blur,
         force_unlocker_type: (cfg.force_unlocker_type as AppConfig["force_unlocker_type"]) || DEFAULT_CONFIG.force_unlocker_type,
         language: (cfg.language as AppConfig["language"]) || DEFAULT_CONFIG.language,
+        account_notes: (cfg.account_notes as Record<string, string>) || DEFAULT_CONFIG.account_notes,
+        account_unlock_mode: (cfg.account_unlock_mode as Record<string, boolean>) || DEFAULT_CONFIG.account_unlock_mode,
       };
       setConfigState(merged);
       setLanguage((resolvedLang as Language) || DEFAULT_LANGUAGE);

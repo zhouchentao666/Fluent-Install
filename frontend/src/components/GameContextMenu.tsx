@@ -19,6 +19,8 @@ import {
   RemoveGame,
 } from "../../bindings/FluentInstallWails/app";
 import { Browser } from "@wailsio/runtime";
+import { useConfig } from "@/hooks/useConfig";
+import { t } from "@/i18n";
 import CopySubmenu from "./CopySubmenu";
 
 interface Game {
@@ -56,6 +58,7 @@ export default function GameContextMenu({
   onViewDetails,
   onRemoved,
 }: GameContextMenuProps) {
+  const { language: lang } = useConfig();
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ x, y });
   const [submenuOpen, setSubmenuOpen] = useState(false);
@@ -144,50 +147,50 @@ export default function GameContextMenu({
   const menuItems: MenuItemDef[] = [
     {
       id: "details",
-      label: "查看详情",
+      label: t("view_details", lang),
       icon: <Info20Regular className="size-4" />,
       onClick: handleViewDetails,
     },
     {
       id: "copy",
-      label: "复制",
+      label: t("copy", lang),
       icon: <Copy20Regular className="size-4" />,
       hasSubmenu: true,
     },
     {
       id: "store",
-      label: "查看商店页面",
+      label: t("view_store_page", lang),
       icon: <Cart20Regular className="size-4" />,
       onClick: openStorePage,
     },
     {
       id: "steamdb",
-      label: "查看 SteamDB",
+      label: t("view_steamdb", lang),
       icon: <Database20Regular className="size-4" />,
       onClick: openSteamDB,
     },
     {
       id: "folder",
-      label: "打开所在文件夹",
+      label: t("open_location", lang),
       icon: <FolderOpen20Regular className="size-4" />,
       onClick: openFolder,
     },
     {
       id: "lua",
-      label: "编辑 Lua",
+      label: t("edit_lua", lang),
       icon: <Edit20Regular className="size-4" />,
       disabled: game.source_type === "gl",
       onClick: editLua,
     },
     {
       id: "switch",
-      label: "切换版本模式",
+      label: t("switch_version_mode", lang),
       icon: <ArrowSwap20Regular className="size-4" />,
       disabled: true,
     },
     {
       id: "delete",
-      label: "删除",
+      label: t("delete", lang),
       icon: <Delete20Regular className="size-4 text-red-500" />,
       onClick: removeGame,
     },
