@@ -39,6 +39,9 @@ export default function App() {
         language: (cfg.language as AppConfig["language"]) || DEFAULT_CONFIG.language,
         account_notes: (cfg.account_notes as Record<string, string>) || DEFAULT_CONFIG.account_notes,
         account_unlock_mode: (cfg.account_unlock_mode as Record<string, boolean>) || DEFAULT_CONFIG.account_unlock_mode,
+        auto_start: cfg.auto_start ?? DEFAULT_CONFIG.auto_start,
+        tray_enabled: cfg.tray_enabled ?? DEFAULT_CONFIG.tray_enabled,
+        close_to_tray: cfg.close_to_tray ?? DEFAULT_CONFIG.close_to_tray,
       };
       applyConfig(merged);
     });

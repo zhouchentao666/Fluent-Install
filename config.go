@@ -20,6 +20,9 @@ type AppConfig struct {
 	Language               string            `json:"language"`                  // system, zh_CN, en_US, zh_TW
 	AccountNotes           map[string]string `json:"account_notes"`             // account_name -> note
 	AccountUnlockMode      map[string]bool   `json:"account_unlock_mode"`       // account_name -> load unlocker on restart
+	AutoStart              bool              `json:"auto_start"`                // launch on system login
+	TrayEnabled            bool              `json:"tray_enabled"`              // show system tray icon
+	CloseToTray            bool              `json:"close_to_tray"`             // hide to tray on close button
 }
 
 // DefaultConfig returns the default application configuration.
@@ -36,6 +39,9 @@ func DefaultConfig() AppConfig {
 		Language:               "system",
 		AccountNotes:           make(map[string]string),
 		AccountUnlockMode:      make(map[string]bool),
+		AutoStart:              false,
+		TrayEnabled:            false,
+		CloseToTray:            false,
 	}
 }
 
@@ -112,6 +118,9 @@ func (cm *configManager) save() error {
 	all["language"] = cm.config.Language
 	all["account_notes"] = cm.config.AccountNotes
 	all["account_unlock_mode"] = cm.config.AccountUnlockMode
+	all["auto_start"] = cm.config.AutoStart
+	all["tray_enabled"] = cm.config.TrayEnabled
+	all["close_to_tray"] = cm.config.CloseToTray
 
 	data, err := json.MarshalIndent(all, "", "  ")
 	if err != nil {

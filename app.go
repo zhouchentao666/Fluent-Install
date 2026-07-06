@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
+	"golang.org/x/sys/windows/registry"
 )
 
 //go:embed build/appicon.png
@@ -26,6 +28,7 @@ type App struct {
 	accounts  *steamAccountManager
 	launcher  *launcherService
 	resources *resourceBackend
+	tray      *application.SystemTray
 
 	unlockCancelMu sync.Mutex
 	unlockCancel   context.CancelFunc
@@ -262,12 +265,18 @@ func (a *App) GetLanguage() string {
 
 // SetConfig updates the user configuration and applies window effect changes.
 func (a *App) SetConfig(cfg AppConfig) error {
+	oldLang := a.config.Get().Language
 	if err := a.config.Set(cfg); err != nil {
 		return err
 	}
 	a.applyWindowEffect(cfg.WindowEffect)
 	if a.app != nil {
 		a.app.Event.Emit("config:changed", cfg)
+	}
+	// Recreate tray with updated labels when language changes while tray is active.
+	if a.tray != nil && oldLang != cfg.Language {
+		a.destroyTray()
+		_ = a.initTray()
 	}
 	return nil
 }
@@ -290,4 +299,234 @@ func (a *App) GetAccountUnlockModes() map[string]bool {
 // SetAccountUnlockMode saves whether to load the unlocker for the given account.
 func (a *App) SetAccountUnlockMode(accountName string, enabled bool) error {
 	return a.config.SetAccountUnlockMode(strings.TrimSpace(accountName), enabled)
+}
+
+// GetAppIconBytes returns the embedded app icon as raw bytes for the system tray.
+func (a *App) GetAppIconBytes() []byte {
+	if data, err := appIconFS.ReadFile("build/appicon.png"); err == nil {
+		return data
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		return nil
+	}
+	paths := []string{
+		filepath.Join(cwd, "build", "appicon.png"),
+		filepath.Join(cwd, "..", "build", "appicon.png"),
+	}
+	for _, p := range paths {
+		data, err := os.ReadFile(p)
+		if err == nil {
+			return data
+		}
+	}
+	return nil
+}
+
+// registerWindowCloseHandler attaches the close-button behaviour (hide to tray
+// or quit) to the given window.
+func (a *App) registerWindowCloseHandler(window application.Window) {
+	window.OnWindowEvent(events.Common.WindowClosing, func(event *application.WindowEvent) {
+		cfg := a.config.Get()
+		if cfg.TrayEnabled && cfg.CloseToTray {
+			event.Cancel()
+			window.Hide()
+			return
+		}
+	})
+}
+
+// SetAutoStart enables or disables launching the app on system login.
+func (a *App) SetAutoStart(enabled bool) error {
+	if a.app == nil {
+		return fmt.Errorf("application not initialised")
+	}
+
+	if enabled {
+		if err := a.app.Autostart.Enable(); err != nil {
+			return a.setWindowsAutoStart(true)
+		}
+	} else {
+		if err := a.app.Autostart.Disable(); err != nil {
+			return a.setWindowsAutoStart(false)
+		}
+	}
+	cfg := a.config.Get()
+	cfg.AutoStart = enabled
+	return a.config.Set(cfg)
+}
+
+// GetAutoStartStatus returns whether the app is registered to start on login.
+func (a *App) GetAutoStartStatus() bool {
+	if a.app == nil {
+		return false
+	}
+	enabled, err := a.app.Autostart.IsEnabled()
+	if err != nil {
+		enabled, _ = a.getWindowsAutoStart()
+	}
+	return enabled
+}
+
+func (a *App) setWindowsAutoStart(enabled bool) error {
+	key, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Run`, registry.SET_VALUE)
+	if err != nil {
+		return err
+	}
+	defer key.Close()
+
+	if enabled {
+		exe, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		return key.SetStringValue("FluentInstall", exe)
+	}
+	return key.DeleteValue("FluentInstall")
+}
+
+func (a *App) getWindowsAutoStart() (bool, error) {
+	key, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Run`, registry.QUERY_VALUE)
+	if err != nil {
+		return false, err
+	}
+	defer key.Close()
+
+	_, _, err = key.GetStringValue("FluentInstall")
+	return err == nil, nil
+}
+
+// SetTrayEnabled creates or destroys the system tray icon.
+func (a *App) SetTrayEnabled(enabled bool) error {
+	cfg := a.config.Get()
+	cfg.TrayEnabled = enabled
+	if err := a.config.Set(cfg); err != nil {
+		return err
+	}
+	if a.app != nil {
+		a.app.Event.Emit("config:changed", cfg)
+	}
+
+	if enabled {
+		return a.initTray()
+	}
+	a.destroyTray()
+	return nil
+}
+
+// SetCloseToTray updates whether the close button hides the window to tray.
+func (a *App) SetCloseToTray(enabled bool) error {
+	cfg := a.config.Get()
+	cfg.CloseToTray = enabled
+	if err := a.config.Set(cfg); err != nil {
+		return err
+	}
+	if a.app != nil {
+		a.app.Event.Emit("config:changed", cfg)
+	}
+	return nil
+}
+
+// initTray creates the system tray icon and context menu.
+func (a *App) initTray() error {
+	if a.app == nil {
+		return fmt.Errorf("application not initialised")
+	}
+	if a.tray != nil {
+		return nil
+	}
+
+	labels := a.trayLabels(resolveLanguage(a.config.Get().Language))
+
+	tray := a.app.SystemTray.New()
+	if icon := a.GetAppIconBytes(); icon != nil {
+		tray.SetIcon(icon)
+	}
+	tray.SetTooltip("FluentInstall")
+
+	menu := a.app.NewMenu()
+	menu.Add(labels.showMain).OnClick(func(ctx *application.Context) {
+		if window := a.app.Window.Current(); window != nil {
+			window.Show()
+			window.Focus()
+		}
+	})
+	menu.AddSeparator()
+	menu.Add(labels.docs).OnClick(func(ctx *application.Context) {
+		a.app.Browser.OpenURL("https://zhouchentao666.github.io/Fluent-Install/")
+	})
+	menu.Add(labels.qqChannel).OnClick(func(ctx *application.Context) {
+		a.app.Browser.OpenURL("https://pd.qq.com/s/fg1vd0v17")
+	})
+	menu.Add(labels.telegram).OnClick(func(ctx *application.Context) {
+		a.app.Browser.OpenURL("https://t.me/+vTrqXKpRJE9kNmVl")
+	})
+	menu.Add(labels.donate).OnClick(func(ctx *application.Context) {
+		a.app.Browser.OpenURL("https://zhouchentao666.github.io/Fluent-Install/donate")
+	})
+	menu.AddSeparator()
+	menu.Add(labels.exit).OnClick(func(ctx *application.Context) {
+		a.app.Quit()
+	})
+	tray.SetMenu(menu)
+
+	tray.OnDoubleClick(func() {
+		if window := a.app.Window.Current(); window != nil {
+			window.Show()
+			window.Focus()
+		}
+	})
+
+	tray.Run()
+	a.tray = tray
+	return nil
+}
+
+type trayMenuLabels struct {
+	showMain  string
+	docs      string
+	qqChannel string
+	telegram  string
+	donate    string
+	exit      string
+}
+
+func (a *App) trayLabels(lang string) trayMenuLabels {
+	switch lang {
+	case "en_US":
+		return trayMenuLabels{
+			showMain:  "Show main window",
+			docs:      "Documentation",
+			qqChannel: "QQ Channel",
+			telegram:  "Telegram Group",
+			donate:    "Donate",
+			exit:      "Exit",
+		}
+	case "zh_TW":
+		return trayMenuLabels{
+			showMain:  "顯示主界面",
+			docs:      "文檔",
+			qqChannel: "QQ 頻道",
+			telegram:  "TG 群組",
+			donate:    "捐贈",
+			exit:      "退出",
+		}
+	default:
+		return trayMenuLabels{
+			showMain:  "显示主界面",
+			docs:      "文档",
+			qqChannel: "QQ 频道",
+			telegram:  "TG 群组",
+			donate:    "捐赠",
+			exit:      "退出",
+		}
+	}
+}
+
+// destroyTray removes the system tray icon.
+func (a *App) destroyTray() {
+	if a.tray != nil {
+		a.tray.Destroy()
+		a.tray = nil
+	}
 }

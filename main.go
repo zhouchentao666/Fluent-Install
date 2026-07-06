@@ -30,7 +30,7 @@ func main() {
 
 	app.SetApplication(wailsApp)
 
-	wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
+	window := wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "FluentInstall",
 		Width:            1200,
 		Height:           800,
@@ -44,6 +44,12 @@ func main() {
 			BackdropType: application.Acrylic,
 		},
 	})
+
+	app.registerWindowCloseHandler(window)
+
+	if cfg := app.GetConfig(); cfg.TrayEnabled {
+		_ = app.SetTrayEnabled(true)
+	}
 
 	err := wailsApp.Run()
 	if err != nil {

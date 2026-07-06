@@ -1,8 +1,9 @@
 import SettingsExpandar, {
   SettingsExpandarDetail,
 } from "@/components/settings/SettingsExpandar";
-import { Palette, Type, Info, RefreshCw, Image, Cpu, Sun, Moon, Monitor, Aperture, Globe } from "lucide-react";
+import { Palette, Type, Info, RefreshCw, Image, Cpu, Sun, Moon, Monitor, Aperture, Globe, Power } from "lucide-react";
 import { useConfig, type AppConfig } from "@/hooks/useConfig";
+import FluentCheckbox from "@/components/FluentCheckbox";
 import {
   SelectCustomBackground,
   GetAppVersion,
@@ -10,6 +11,10 @@ import {
   InstallOSTKernel,
   UninstallOSTKernel,
   RestartSteam,
+  SetAutoStart,
+  SetTrayEnabled,
+  SetCloseToTray,
+  GetAutoStartStatus,
 } from "../../bindings/FluentInstallWails/app";
 import type { OSTKernelStatus, OSTKernelResult } from "../../bindings/FluentInstallWails/models";
 import { useEffect, useState } from "react";
@@ -98,9 +103,15 @@ export default function SettingsPage() {
   const [ostStatus, setOstStatus] = useState<OSTKernelStatus | null>(null);
   const [ostLoading, setOstLoading] = useState(false);
   const [ostMessage, setOstMessage] = useState<string>("");
+  const [autoStart, setAutoStart] = useState(config.auto_start);
+  const [systemTrayLoading, setSystemTrayLoading] = useState(false);
 
   useEffect(() => {
     GetAppVersion().then(setVersion);
+  }, []);
+
+  useEffect(() => {
+    GetAutoStartStatus().then((enabled) => setAutoStart(Boolean(enabled)));
   }, []);
 
   useEffect(() => {
@@ -165,6 +176,44 @@ export default function SettingsPage() {
     }
   };
 
+  const handleAutoStartChange = async (enabled: boolean) => {
+    setSystemTrayLoading(true);
+    try {
+      await SetAutoStart(enabled);
+      setAutoStart(enabled);
+      await save({ auto_start: enabled });
+    } catch (err) {
+      console.error("Failed to set auto start:", err);
+    } finally {
+      setSystemTrayLoading(false);
+    }
+  };
+
+  const handleTrayEnabledChange = async (enabled: boolean) => {
+    setSystemTrayLoading(true);
+    try {
+      await SetTrayEnabled(enabled);
+      if (!enabled) {
+        await SetCloseToTray(false);
+      }
+    } catch (err) {
+      console.error("Failed to set tray enabled:", err);
+    } finally {
+      setSystemTrayLoading(false);
+    }
+  };
+
+  const handleCloseToTrayChange = async (enabled: boolean) => {
+    setSystemTrayLoading(true);
+    try {
+      await SetCloseToTray(enabled);
+    } catch (err) {
+      console.error("Failed to set close to tray:", err);
+    } finally {
+      setSystemTrayLoading(false);
+    }
+  };
+
   if (!loaded) {
     return (
       <div className="w-full h-full flex items-center justify-center text-muted-foreground">
@@ -202,6 +251,51 @@ export default function SettingsPage() {
                 value={config.language}
                 options={LANGUAGE_OPTIONS}
                 onChange={(value) => save({ language: value })}
+              />
+            }
+          />
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-4">
+        <h2 className="text-sm font-bold">{t("settings_system", lang)}</h2>
+        <div className="flex flex-col gap-2">
+          <SettingsExpandar
+            title={t("auto_start", lang)}
+            subtitle={t("auto_start_hint", lang)}
+            icon={<Power className="w-5 h-5 text-foreground/70" />}
+            trailing={
+              <FluentCheckbox
+                checked={autoStart}
+                onChange={handleAutoStartChange}
+                label=""
+              />
+            }
+          />
+
+          <SettingsExpandar
+            title={t("tray_enabled", lang)}
+            subtitle={t("tray_enabled_hint", lang)}
+            icon={<Monitor className="w-5 h-5 text-foreground/70" />}
+            trailing={
+              <FluentCheckbox
+                checked={config.tray_enabled}
+                onChange={handleTrayEnabledChange}
+                label=""
+              />
+            }
+          />
+
+          <SettingsExpandar
+            title={t("close_to_tray", lang)}
+            subtitle={t("close_to_tray_hint", lang)}
+            icon={<Monitor className="w-5 h-5 text-foreground/70" />}
+            trailing={
+              <FluentCheckbox
+                checked={config.close_to_tray}
+                onChange={handleCloseToTrayChange}
+                label=""
+                className={config.tray_enabled ? "" : "opacity-50 pointer-events-none"}
               />
             }
           />
