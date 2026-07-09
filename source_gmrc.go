@@ -14,6 +14,11 @@ func (ctx *unlockContext) unlockGMRC() UnlockResult {
 	appid := ctx.req.AppID
 	ctx.logf("UnlockGame gmrc appid=%s", appid)
 
+	// Check cancellation before starting
+	if ctx.isCancelled() {
+		return UnlockResult{Success: false, Message: "已取消"}
+	}
+
 	depotManifestMap, err := ctx.getDepotsAndManifests(appid)
 	if err != nil {
 		ctx.logf("GMRC getDepots error: %v", err)
@@ -23,10 +28,20 @@ func (ctx *unlockContext) unlockGMRC() UnlockResult {
 		return UnlockResult{Success: false, Message: "GMRC 未找到该 AppID 的 depot 信息"}
 	}
 
+	// Check cancellation after network request
+	if ctx.isCancelled() {
+		return UnlockResult{Success: false, Message: "已取消"}
+	}
+
 	sudamaKeys, err := ctx.getCachedSudamaKeys()
 	if err != nil {
 		ctx.logf("GMRC sudama keys error: %v", err)
 		return UnlockResult{Success: false, Message: "GMRC 获取密钥失败"}
+	}
+
+	// Check cancellation after fetching keys
+	if ctx.isCancelled() {
+		return UnlockResult{Success: false, Message: "已取消"}
 	}
 
 	validDepots := make(map[string]string)
@@ -50,8 +65,18 @@ func (ctx *unlockContext) unlockGMRC() UnlockResult {
 		_ = os.MkdirAll(p, 0755)
 	}
 
+	// Check cancellation before downloading manifests
+	if ctx.isCancelled() {
+		return UnlockResult{Success: false, Message: "已取消"}
+	}
+
 	successCount := 0
 	for depotID, manifestID := range depotManifestMap {
+		// Check cancellation during loop
+		if ctx.isCancelled() {
+			return UnlockResult{Success: false, Message: "已取消"}
+		}
+
 		if manifestID == "" {
 			continue
 		}
@@ -74,6 +99,11 @@ func (ctx *unlockContext) unlockGMRC() UnlockResult {
 		}
 		successCount++
 		ctx.logf("GMRC downloaded %s", filename)
+	}
+
+	// Check cancellation before writing result
+	if ctx.isCancelled() {
+		return UnlockResult{Success: false, Message: "已取消"}
 	}
 
 	if successCount == 0 {

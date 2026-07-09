@@ -28,7 +28,7 @@ type AppConfig struct {
 // DefaultConfig returns the default application configuration.
 func DefaultConfig() AppConfig {
 	return AppConfig{
-		Theme:                  "light",
+		Theme:                  "auto",
 		AccentColor:            "blue",
 		WindowEffect:           "acrylic",
 		FontSize:               "medium",
@@ -40,7 +40,7 @@ func DefaultConfig() AppConfig {
 		AccountNotes:           make(map[string]string),
 		AccountUnlockMode:      make(map[string]bool),
 		AutoStart:              false,
-		TrayEnabled:            false,
+		TrayEnabled:            true,
 		CloseToTray:            false,
 	}
 }

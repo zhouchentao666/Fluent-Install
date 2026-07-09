@@ -41,6 +41,7 @@ func (c *contextClient) Post(url, contentType string, body io.Reader) (*http.Res
 
 type unlockContext struct {
 	a            *App
+	appid        string
 	client       *contextClient
 	ctx          context.Context
 	steamPath    string
@@ -52,7 +53,25 @@ type unlockContext struct {
 func (uc *unlockContext) logf(format string, v ...interface{}) {
 	msg := fmt.Sprintf(format, v...)
 	uc.a.games.logf("%s", msg)
-	uc.a.emitUnlockLog("%s", msg)
+	uc.a.emitUnlockLog(uc.appid, "%s", msg)
+}
+
+// isCancelled returns true if the unlock operation has been cancelled.
+func (uc *unlockContext) isCancelled() bool {
+	select {
+	case <-uc.ctx.Done():
+		return true
+	default:
+		return false
+	}
+}
+
+// checkCancelled returns an error if the operation was cancelled.
+func (uc *unlockContext) checkCancelled() error {
+	if uc.isCancelled() {
+		return fmt.Errorf("已取消")
+	}
+	return nil
 }
 
 func (uc *unlockContext) cleanup() {
@@ -73,6 +92,7 @@ func (a *App) unlockBySource(parentCtx context.Context, req UnlockRequest, steam
 
 	ctx := &unlockContext{
 		a:            a,
+		appid:        req.AppID,
 		client:       &contextClient{ctx: parentCtx, Client: baseClient},
 		ctx:          parentCtx,
 		steamPath:    steamPath,

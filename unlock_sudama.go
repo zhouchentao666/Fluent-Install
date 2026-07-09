@@ -18,11 +18,22 @@ func (ctx *unlockContext) unlockSudama() UnlockResult {
 	req := ctx.req
 	ctx.logf("UnlockGame sudama appid=%s unlocker=%s", req.AppID, ctx.unlockerType)
 
+	// Check cancellation before starting
+	if ctx.isCancelled() {
+		return UnlockResult{Success: false, Message: "已取消"}
+	}
+
 	depotManifestMap, err := ctx.getDepotsAndManifests(req.AppID)
 	if err != nil {
 		ctx.logf("UnlockGame getDepots error: %v", err)
 		return UnlockResult{Success: false, Message: "获取 depot 信息失败: " + err.Error()}
 	}
+
+	// Check cancellation after network request
+	if ctx.isCancelled() {
+		return UnlockResult{Success: false, Message: "已取消"}
+	}
+
 	ctx.logf("UnlockGame depots=%d", len(depotManifestMap))
 	if len(depotManifestMap) == 0 {
 		return UnlockResult{Success: false, Message: "未找到该 AppID 的 depot 信息"}
@@ -33,6 +44,12 @@ func (ctx *unlockContext) unlockSudama() UnlockResult {
 		ctx.logf("UnlockGame sudama keys error: %v", err)
 		return UnlockResult{Success: false, Message: "获取 Sudama 密钥失败: " + err.Error()}
 	}
+
+	// Check cancellation after fetching keys
+	if ctx.isCancelled() {
+		return UnlockResult{Success: false, Message: "已取消"}
+	}
+
 	ctx.logf("UnlockGame sudama keys=%d", len(sudamaKeys))
 	if len(sudamaKeys) == 0 {
 		return UnlockResult{Success: false, Message: "Sudama 密钥库为空"}
@@ -47,6 +64,11 @@ func (ctx *unlockContext) unlockSudama() UnlockResult {
 	ctx.logf("UnlockGame valid depots=%d", len(validDepots))
 	if len(validDepots) == 0 {
 		return UnlockResult{Success: false, Message: "Sudama 中未找到该游戏有效的 depot 密钥"}
+	}
+
+	// Check cancellation before writing files
+	if ctx.isCancelled() {
+		return UnlockResult{Success: false, Message: "已取消"}
 	}
 
 	if ctx.unlockerType == "greenluma" {
@@ -85,6 +107,11 @@ func (ctx *unlockContext) unlockSudama() UnlockResult {
 	content := strings.Join(lines, "\n") + "\n"
 	if len(manifestLines) > 0 {
 		content += "\n-- Manifests\n" + strings.Join(manifestLines, "\n") + "\n"
+	}
+
+	// Final cancellation check before writing the lua file
+	if ctx.isCancelled() {
+		return UnlockResult{Success: false, Message: "已取消"}
 	}
 
 	if err := os.WriteFile(luaPath, []byte(content), 0644); err != nil {

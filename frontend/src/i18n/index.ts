@@ -78,6 +78,10 @@ export const TRANSLATIONS = {
     unlock_failed: "入库失败",
     unlock_request_failed: "入库请求异常",
     cancelled: "已取消入库",
+    import_cancel: "取消",
+    view_log: "查看日志",
+    import_started: "已开始入库",
+    import_completed: "入库完成",
 
     // Launcher page
     launcher_title: "联机游戏",
@@ -343,6 +347,10 @@ export const TRANSLATIONS = {
     unlock_failed: "Failed to add",
     unlock_request_failed: "Unlock request failed",
     cancelled: "Cancelled",
+    import_cancel: "Cancel",
+    view_log: "View Log",
+    import_started: "Started adding",
+    import_completed: "Added successfully",
 
     // Launcher page
     launcher_title: "Online Game",
@@ -608,6 +616,10 @@ export const TRANSLATIONS = {
     unlock_failed: "入庫失敗",
     unlock_request_failed: "入庫請求異常",
     cancelled: "已取消入庫",
+    import_cancel: "取消",
+    view_log: "查看日誌",
+    import_started: "已開始入庫",
+    import_completed: "入庫完成",
 
     // Launcher page
     launcher_title: "聯機遊戲",

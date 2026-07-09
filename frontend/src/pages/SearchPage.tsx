@@ -3,10 +3,14 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import {
   SearchGames,
-  UnlockGame,
+  UnlockGameAsync,
   GetUnlockerStatus,
-  CancelUnlock,
+  CancelUnlockTask,
+  OpenUnlockLogWindow,
+  GetRunningUnlockTasks,
+  GetUnlockTask,
 } from "../../bindings/FluentInstallWails/app";
+import { UnlockTask } from "../../bindings/FluentInstallWails/models";
 import { Browser, Events } from "@wailsio/runtime";
 import {
   Search20Regular,
@@ -17,7 +21,6 @@ import {
 } from "@fluentui/react-icons";
 import WinUISelect from "@/components/settings/WinUISelect";
 import CoverImage from "@/components/CoverImage";
-import UnlockProgressDialog from "@/components/UnlockProgressDialog";
 import FluentCheckbox from "@/components/FluentCheckbox";
 import { useConfig } from "@/hooks/useConfig";
 import { t } from "@/i18n";
@@ -27,6 +30,19 @@ interface SearchResult {
   name: string;
   header_image: string;
 }
+
+const TASK_STATUS = {
+  PENDING: "pending",
+  RUNNING: "running",
+  COMPLETED: "completed",
+  FAILED: "failed",
+  CANCELLED: "cancelled",
+} as const;
+
+const isTerminal = (status: string) =>
+  status === TASK_STATUS.COMPLETED ||
+  status === TASK_STATUS.FAILED ||
+  status === TASK_STATUS.CANCELLED;
 
 export default function SearchPage() {
   const { language: lang } = useConfig();
@@ -46,58 +62,94 @@ export default function SearchPage() {
   const [source, setSource] = useState("auto");
   const [addDLC, setAddDLC] = useState(false);
   const [patchKey, setPatchKey] = useState(false);
-  const [progress, setProgress] = useState<{ show: boolean; text: string }>({
-    show: false,
-    text: "",
-  });
-  const [logs, setLogs] = useState<string[]>([]);
-  const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
+  const [tasks, setTasks] = useState<Record<string, UnlockTask>>({});
+  const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
   const [status, setStatus] = useState<{ steam_path: string; unlocker_type: string; force_unlocker: string } | null>(null);
-  const logRef = useRef<HTMLPreElement>(null);
-  const cancelledRef = useRef(false);
 
   useEffect(() => {
     GetUnlockerStatus().then(setStatus).catch(() => setStatus(null));
   }, []);
 
-  // 只在入库弹窗打开时监听实时日志
+  // Restore any in-progress imports and keep the task map in sync.
   useEffect(() => {
-    if (!progress.show) {
-      setLogs([]);
-      return;
-    }
-    const off = Events.On("unlock-log", (event) => {
-      setLogs((prev) => [...prev, event.data as string]);
+    GetRunningUnlockTasks()
+      .then((list) => {
+        const items = (list || []).filter((x): x is UnlockTask => x != null);
+        const map: Record<string, UnlockTask> = {};
+        items.forEach((tk) => (map[tk.appid] = tk));
+        setTasks(map);
+      })
+      .catch(() => {});
+
+    const off = Events.On("unlock-update", (event) => {
+      const tk = event.data as UnlockTask;
+      if (!tk) return;
+      if (isTerminal(tk.status)) {
+        setTasks((prev) => {
+          const next = { ...prev };
+          delete next[tk.appid];
+          return next;
+        });
+        if (tk.status === TASK_STATUS.COMPLETED) {
+          setToast({ message: `${tk.game_name || tk.appid} ${t("import_completed", lang)}`, type: "success" });
+        } else if (tk.status === TASK_STATUS.CANCELLED) {
+          setToast({ message: `${tk.game_name || tk.appid} ${t("cancelled", lang)}`, type: "info" });
+        } else {
+          setToast({ message: `${tk.game_name || tk.appid} ${t("unlock_failed", lang)}: ${tk.message}`, type: "error" });
+        }
+      } else {
+        setTasks((prev) => ({ ...prev, [tk.appid]: tk }));
+      }
     });
     return () => off();
-  }, [progress.show]);
+  }, [lang]);
 
-  // 日志自动滚到最底部
+  // Fallback reconciliation: poll the Go backend so a game card can never stay
+  // stuck on "入库中" if an unlock-update event is ever missed.
+  const tasksRef = useRef(tasks);
   useEffect(() => {
-    if (logRef.current) {
-      logRef.current.scrollTop = logRef.current.scrollHeight;
-    }
-  }, [logs]);
+    tasksRef.current = tasks;
+  }, [tasks]);
 
-  // 弹窗打开时禁止底层页面滚动
+  const toastedRef = useRef<Record<string, boolean>>({});
   useEffect(() => {
-    if (!progress.show) return;
-    const main = document.querySelector("main");
-    const original = main ? main.style.overflow : "";
-    if (main) {
-      main.style.overflow = "hidden";
-    }
-    return () => {
-      if (main) {
-        main.style.overflow = original;
+    const id = setInterval(async () => {
+      const current = tasksRef.current;
+      const appids = Object.keys(current);
+      if (appids.length === 0) return;
+      for (const appid of appids) {
+        try {
+          const tk = await GetUnlockTask(appid);
+          if (tk == null || isTerminal(tk.status)) {
+            setTasks((prev) => {
+              if (!prev[appid]) return prev;
+              const next = { ...prev };
+              delete next[appid];
+              return next;
+            });
+            if (tk && isTerminal(tk.status) && !toastedRef.current[appid]) {
+              toastedRef.current[appid] = true;
+              if (tk.status === TASK_STATUS.COMPLETED) {
+                setToast({ message: `${tk.game_name || appid} ${t("import_completed", lang)}`, type: "success" });
+              } else if (tk.status === TASK_STATUS.CANCELLED) {
+                setToast({ message: `${tk.game_name || appid} ${t("cancelled", lang)}`, type: "info" });
+              } else {
+                setToast({ message: `${tk.game_name || appid} ${t("unlock_failed", lang)}: ${tk.message}`, type: "error" });
+              }
+            }
+          }
+        } catch {
+          // transient error; the next tick will retry
+        }
       }
-    };
-  }, [progress.show]);
+    }, 2000);
+    return () => clearInterval(id);
+  }, [lang]);
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3000);
-    return () => clearTimeout(t);
+    const id = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(id);
   }, [toast]);
 
   const doSearch = async () => {
@@ -115,42 +167,44 @@ export default function SearchPage() {
     }
   };
 
-  const unlock = async (result: SearchResult) => {
-    cancelledRef.current = false;
-    setLogs([]);
-    setProgress({ show: true, text: t("unlocking", lang).replace("{name}", result.name) });
+  const startUnlock = async (result: SearchResult) => {
     try {
-      const res = await UnlockGame({
+      const appid = await UnlockGameAsync({
         appid: result.appid,
         name: result.name,
         source,
         add_all_dlc: addDLC,
         patch_depot_key: patchKey,
       });
-      if (cancelledRef.current) {
-        setProgress({ show: false, text: "" });
+      if (!appid) {
+        setToast({ message: t("unlock_request_failed", lang), type: "error" });
         return;
       }
-      setProgress({ show: false, text: "" });
-      setToast({
-        message: res.success ? res.message : `${t("unlock_failed", lang)}: ${res.message}`,
-        type: res.success ? "success" : "error",
-      });
+      // The backend opens a dedicated OS log window for this import.
+      setTasks((prev) => ({
+        ...prev,
+        [appid]: {
+          id: appid,
+          appid,
+          game_name: result.name,
+          status: TASK_STATUS.RUNNING,
+          message: "",
+          logs: null,
+          start_time: new Date().toISOString(),
+        },
+      }));
+      setToast({ message: `${result.name} ${t("import_started", lang)}`, type: "info" });
     } catch (err) {
-      if (cancelledRef.current) {
-        setProgress({ show: false, text: "" });
-        return;
-      }
-      setProgress({ show: false, text: "" });
       setToast({ message: t("unlock_request_failed", lang), type: "error" });
     }
   };
 
-  const cancelUnlock = () => {
-    cancelledRef.current = true;
-    CancelUnlock();
-    setProgress({ show: false, text: "" });
-    setToast({ message: t("cancelled", lang), type: "error" });
+  const cancelTask = (appid: string) => {
+    CancelUnlockTask(appid).catch(() => {});
+  };
+
+  const viewLog = (appid: string) => {
+    OpenUnlockLogWindow(appid).catch(() => {});
   };
 
   return (
@@ -233,46 +287,56 @@ export default function SearchPage() {
         </div>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4 overflow-y-auto custom-scrollbar">
-          {results.map((game) => (
-            <div
-              key={game.appid}
-              className="flex flex-col p-3 rounded-lg bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 backdrop-blur-md hover:bg-white/50 dark:hover:bg-black/50 transition-colors"
-            >
-              <CoverImage appid={game.appid} className="w-full aspect-[460/215]" />
-              <div className="mt-3 flex flex-col gap-1 flex-1">
-                <p className="text-sm font-medium line-clamp-2 min-h-[2.5rem]">{game.name}</p>
-                <p className="text-[11px] text-muted-foreground">{t("appid", lang)}: {game.appid}</p>
+          {results.map((game) => {
+            const task = tasks[game.appid];
+            return (
+              <div
+                key={game.appid}
+                className="flex flex-col p-3 rounded-lg bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 backdrop-blur-md hover:bg-white/50 dark:hover:bg-black/50 transition-colors"
+              >
+                <CoverImage appid={game.appid} className="w-full aspect-[460/215]" />
+                <div className="mt-3 flex flex-col gap-1 flex-1">
+                  <p className="text-sm font-medium line-clamp-2 min-h-[2.5rem]">{game.name}</p>
+                  <p className="text-[11px] text-muted-foreground">{t("appid", lang)}: {game.appid}</p>
+                </div>
+                <div className="mt-3 flex items-center gap-2">
+                  {task ? (
+                    <>
+                      <button
+                        onClick={() => viewLog(game.appid)}
+                        className="flex-1 flex items-center justify-center gap-1.5 h-8 rounded-md bg-primary text-primary-foreground text-xs hover:bg-primary/90 transition-colors"
+                      >
+                        {t("view_log", lang)}
+                      </button>
+                      <button
+                        onClick={() => cancelTask(game.appid)}
+                        className="flex items-center justify-center h-8 px-3 rounded-md bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 hover:bg-white/60 dark:hover:bg-black/60 transition-colors text-xs"
+                      >
+                        {t("import_cancel", lang)}
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      onClick={() => startUnlock(game)}
+                      className="flex-1 flex items-center justify-center gap-1.5 h-8 rounded-md bg-primary text-primary-foreground text-xs hover:bg-primary/90 transition-colors"
+                    >
+                      <CloudArrowDown20Filled className="size-4" />
+                      {t("add_to_library", lang)}
+                    </button>
+                  )}
+                  <button
+                    onClick={() => Browser.OpenURL(`https://store.steampowered.com/app/${game.appid}`)}
+                    className="flex items-center justify-center h-8 w-8 rounded-md bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 hover:bg-white/50 dark:hover:bg-black/50 transition-colors"
+                    title={t("view_store_page", lang)}
+                  >
+                    <Globe20Regular className="size-4" />
+                  </button>
+                </div>
               </div>
-              <div className="mt-3 flex items-center gap-2">
-                <button
-                  onClick={() => unlock(game)}
-                  disabled={progress.show}
-                  className="flex-1 flex items-center justify-center gap-1.5 h-8 rounded-md bg-primary text-primary-foreground text-xs hover:bg-primary/90 transition-colors disabled:opacity-50"
-                >
-                  <CloudArrowDown20Filled className="size-4" />
-                  {t("add_to_library", lang)}
-                </button>
-                <button
-                  onClick={() => Browser.OpenURL(`https://store.steampowered.com/app/${game.appid}`)}
-                  className="flex items-center justify-center h-8 w-8 rounded-md bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 hover:bg-white/50 dark:hover:bg-black/50 transition-colors"
-                  title={t("view_store_page", lang)}
-                >
-                  <Globe20Regular className="size-4" />
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
-
-      {/* Progress overlay */}
-      <UnlockProgressDialog
-        visible={progress.show}
-        text={progress.text}
-        logs={logs}
-        logRef={logRef}
-        onCancel={cancelUnlock}
-      />
 
       {/* Toast */}
       {toast &&
@@ -283,6 +347,8 @@ export default function SearchPage() {
                 "flex items-center gap-3 px-4 py-3 rounded-lg shadow-xl backdrop-blur-xl border",
                 toast.type === "success"
                   ? "bg-emerald-500/90 border-emerald-400/30 text-white"
+                  : toast.type === "info"
+                  ? "bg-neutral-700/90 border-white/20 text-white"
                   : "bg-red-500/90 border-red-400/30 text-white"
               )}
             >
@@ -297,3 +363,4 @@ export default function SearchPage() {
     </div>
   );
 }
+

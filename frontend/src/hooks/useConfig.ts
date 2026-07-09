@@ -21,7 +21,7 @@ export interface AppConfig {
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
-  theme: "light",
+  theme: "auto",
   accent_color: "blue",
   window_effect: "acrylic",
   font_size: "medium",
@@ -33,7 +33,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   account_notes: {},
   account_unlock_mode: {},
   auto_start: false,
-  tray_enabled: false,
+  tray_enabled: true,
   close_to_tray: false,
 };
 

@@ -14,6 +14,11 @@ func (ctx *unlockContext) unlockCysaw() UnlockResult {
 	appid := ctx.req.AppID
 	ctx.logf("UnlockGame cysaw appid=%s", appid)
 
+	// Check cancellation before starting
+	if ctx.isCancelled() {
+		return UnlockResult{Success: false, Message: "已取消"}
+	}
+
 	payload := map[string]int{"appId": atoi(appid)}
 	body, _ := json.Marshal(payload)
 
@@ -32,6 +37,12 @@ func (ctx *unlockContext) unlockCysaw() UnlockResult {
 		return UnlockResult{Success: false, Message: "Cysaw 请求失败"}
 	}
 	defer resp.Body.Close()
+
+	// Check cancellation after network request
+	if ctx.isCancelled() {
+		return UnlockResult{Success: false, Message: "已取消"}
+	}
+
 	if resp.StatusCode == http.StatusNotFound {
 		return UnlockResult{Success: false, Message: "Cysaw 中未找到该 AppID"}
 	}
@@ -42,6 +53,11 @@ func (ctx *unlockContext) unlockCysaw() UnlockResult {
 	zipData, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return UnlockResult{Success: false, Message: "读取 Cysaw 响应失败"}
+	}
+
+	// Check cancellation before extraction
+	if ctx.isCancelled() {
+		return UnlockResult{Success: false, Message: "已取消"}
 	}
 
 	extractDir := filepath.Join(ctx.tempDir, "cysaw")
@@ -61,6 +77,11 @@ func (ctx *unlockContext) unlockCysaw() UnlockResult {
 	ctx.logf("Cysaw appid=%s manifests=%d lua=%d depots=%d", appid, len(manifestFiles), len(luaFiles), len(depots))
 	if len(depots) == 0 {
 		return UnlockResult{Success: false, Message: "Cysaw 包中未解析到 depot 密钥"}
+	}
+
+	// Check cancellation before writing result
+	if ctx.isCancelled() {
+		return UnlockResult{Success: false, Message: "已取消"}
 	}
 
 	return ctx.writeSteamToolsResult(depots, manifestFiles, "Cysaw")

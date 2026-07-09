@@ -16,8 +16,18 @@ func (ctx *unlockContext) writeSteamToolsResult(depotKeys map[string]string, man
 func (ctx *unlockContext) writeSteamToolsResultWithManifestMap(depotKeys map[string]string, depotManifestMap map[string]string, sourceName string) UnlockResult {
 	appid := ctx.req.AppID
 
+	// Check cancellation before writing
+	if ctx.isCancelled() {
+		return UnlockResult{Success: false, Message: "已取消"}
+	}
+
 	if len(depotKeys) == 0 {
 		return UnlockResult{Success: false, Message: sourceName + " 未解析到有效 depot 密钥"}
+	}
+
+	// Check cancellation before file operations
+	if ctx.isCancelled() {
+		return UnlockResult{Success: false, Message: "已取消"}
 	}
 
 	if ctx.unlockerType == "greenluma" {
@@ -58,6 +68,11 @@ func (ctx *unlockContext) writeSteamToolsResultWithManifestMap(depotKeys map[str
 	content := strings.Join(lines, "\n") + "\n"
 	if len(manifestLines) > 0 {
 		content += "\n-- Manifests\n" + strings.Join(manifestLines, "\n") + "\n"
+	}
+
+	// Final cancellation check before writing lua file
+	if ctx.isCancelled() {
+		return UnlockResult{Success: false, Message: "已取消"}
 	}
 
 	if err := os.WriteFile(luaPath, []byte(content), 0644); err != nil {

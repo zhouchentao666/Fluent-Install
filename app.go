@@ -108,14 +108,6 @@ func (a *App) GetAppVersion() string {
 	return AppVersion
 }
 
-// emitUnlockLog sends a real-time log line to the frontend during unlock.
-func (a *App) emitUnlockLog(format string, v ...interface{}) {
-	if a.app == nil {
-		return
-	}
-	a.app.Event.Emit("unlock-log", fmt.Sprintf(format, v...))
-}
-
 func (a *App) setUnlockCancel(cancel context.CancelFunc) {
 	a.unlockCancelMu.Lock()
 	defer a.unlockCancelMu.Unlock()
@@ -128,16 +120,15 @@ func (a *App) clearUnlockCancel() {
 	a.unlockCancel = nil
 }
 
-// CancelUnlock cancels an ongoing unlock operation, if any.
+// CancelUnlock cancels every currently running unlock task. It is retained for
+// backward compatibility; the per-task CancelUnlockTask should be preferred.
 func (a *App) CancelUnlock() bool {
-	a.unlockCancelMu.Lock()
-	defer a.unlockCancelMu.Unlock()
-	if a.unlockCancel != nil {
-		a.unlockCancel()
-		a.unlockCancel = nil
-		return true
+	cancelled := false
+	for _, t := range unlockTasks.running() {
+		unlockTasks.cancelTask(t.appid)
+		cancelled = true
 	}
-	return false
+	return cancelled
 }
 
 // GetAppIconBase64 返回应用图标 build/appicon.png 的 base64 data URL。

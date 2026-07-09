@@ -6,6 +6,7 @@ import SearchPage from "./pages/SearchPage";
 import LauncherPage from "./pages/LauncherPage";
 import ResourcePage from "./pages/ResourcePage";
 import SettingsPage from "./pages/SettingsPage";
+import UnlockLogWindow from "./components/UnlockLogWindow";
 import { GetConfig } from "../bindings/FluentInstallWails/app";
 import { applyConfig, DEFAULT_CONFIG, type AppConfig } from "./hooks/useConfig";
 
@@ -25,6 +26,13 @@ const router = createMemoryRouter([
 ]);
 
 export default function App() {
+  // When launched as a dedicated log window (?view=unlocklog&appid=...), render
+  // only the standalone log view instead of the full application shell.
+  const view = new URLSearchParams(window.location.search).get("view");
+  if (view === "unlocklog") {
+    return <UnlockLogWindow />;
+  }
+
   useEffect(() => {
     GetConfig().then((cfg) => {
       const merged: AppConfig = {
