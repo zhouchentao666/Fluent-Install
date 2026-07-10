@@ -6,7 +6,7 @@ import { type Language, DEFAULT_LANGUAGE } from "@/i18n";
 export interface AppConfig {
   theme: "light" | "dark" | "auto";
   accent_color: "black" | "blue" | "purple" | "green" | "orange" | "red" | "pink";
-  window_effect: "none" | "acrylic" | "custom";
+  window_effect: "none" | "acrylic" | "mica" | "custom";
   font_size: "small" | "medium" | "large";
   custom_bg_path: string;
   custom_bg_overlay_opacity: number;

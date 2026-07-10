@@ -3,7 +3,7 @@ import SettingsExpandar, {
 } from "@/components/settings/SettingsExpandar";
 import { Palette, Type, Info, RefreshCw, Image, Cpu, Sun, Moon, Monitor, Aperture, Globe, Power } from "lucide-react";
 import { useConfig, type AppConfig } from "@/hooks/useConfig";
-import FluentCheckbox from "@/components/FluentCheckbox";
+import FluentSwitch from "@/components/FluentSwitch";
 import {
   SelectCustomBackground,
   GetAppVersion,
@@ -40,6 +40,7 @@ const ACCENT_OPTIONS: { value: AppConfig["accent_color"]; labelKey: Parameters<t
 const WINDOW_EFFECT_OPTIONS: { value: AppConfig["window_effect"]; labelKey: Parameters<typeof t>[0] }[] = [
   { value: "none", labelKey: "effect_none" },
   { value: "acrylic", labelKey: "effect_acrylic" },
+  { value: "mica", labelKey: "effect_mica" },
   { value: "custom", labelKey: "effect_custom_bg" },
 ];
 
@@ -265,10 +266,9 @@ export default function SettingsPage() {
             subtitle={t("auto_start_hint", lang)}
             icon={<Power className="w-5 h-5 text-foreground/70" />}
             trailing={
-              <FluentCheckbox
+              <FluentSwitch
                 checked={autoStart}
                 onChange={handleAutoStartChange}
-                label=""
               />
             }
           />
@@ -278,10 +278,9 @@ export default function SettingsPage() {
             subtitle={t("tray_enabled_hint", lang)}
             icon={<Monitor className="w-5 h-5 text-foreground/70" />}
             trailing={
-              <FluentCheckbox
+              <FluentSwitch
                 checked={config.tray_enabled}
                 onChange={handleTrayEnabledChange}
-                label=""
               />
             }
           />
@@ -291,11 +290,10 @@ export default function SettingsPage() {
             subtitle={t("close_to_tray_hint", lang)}
             icon={<Monitor className="w-5 h-5 text-foreground/70" />}
             trailing={
-              <FluentCheckbox
+              <FluentSwitch
                 checked={config.close_to_tray}
                 onChange={handleCloseToTrayChange}
-                label=""
-                className={config.tray_enabled ? "" : "opacity-50 pointer-events-none"}
+                disabled={!config.tray_enabled}
               />
             }
           />

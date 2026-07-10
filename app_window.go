@@ -5,14 +5,28 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unsafe"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/w32"
 	"golang.org/x/sys/windows/registry"
 )
 
-// applyWindowEffect changes the window backdrop type at runtime.
-// Because Wails does not expose runtime backdrop switching, we simulate the
-// effect by changing the background colour seen through transparent pixels.
+// backdropTypeForEffect maps a window effect name to the OS DWM backdrop type.
+func backdropTypeForEffect(effect string) application.BackdropType {
+	switch effect {
+	case "mica":
+		return application.Mica
+	case "acrylic":
+		return application.Acrylic
+	default:
+		// "none" / "custom": no OS material; the frontend handles the look.
+		return application.None
+	}
+}
+
+// applyWindowEffect changes the window backdrop material and background colour
+// at runtime so the effect can be switched without restarting the app.
 func (a *App) applyWindowEffect(effect string) {
 	if a.app == nil {
 		return
@@ -25,23 +39,42 @@ func (a *App) applyWindowEffect(effect string) {
 	cfg := a.config.Get()
 	isDark := cfg.Theme == "dark" || (cfg.Theme == "auto" && isSystemDark())
 
+	// Switch the OS backdrop material (Mica / Acrylic / none).
+	applyBackdrop(window, backdropTypeForEffect(effect))
+
 	switch effect {
 	case "none":
-		// Opaque solid colour hides the acrylic blur. Match the frontend's
-		// light/dark grey main background so the window looks like a normal app.
+		// Opaque solid colour hides any blur. Match the frontend's light/dark
+		// grey main background so the window looks like a normal app.
 		if isDark {
 			window.SetBackgroundColour(application.NewRGBA(26, 26, 26, 255))
 		} else {
 			window.SetBackgroundColour(application.NewRGBA(242, 242, 242, 255))
 		}
-	case "custom":
-		// Fully transparent so the frontend custom background shows through.
-		window.SetBackgroundColour(application.NewRGBA(0, 0, 0, 0))
 	default:
-		// Acrylic relies on the OS acrylic material; use a fully transparent
-		// background so the OS-provided light/dark acrylic shows through.
+		// Mica / Acrylic / custom all need a fully transparent background so the
+		// OS material (or the frontend custom background) shows through.
 		window.SetBackgroundColour(application.NewRGBA(0, 0, 0, 0))
 	}
+}
+
+// applyBackdrop switches the window's DWM backdrop material at runtime using the
+// same logic Wails applies at window creation.
+func applyBackdrop(window application.Window, backdrop application.BackdropType) {
+	hwnd := uintptr(window.NativeWindow())
+	if !w32.SupportsBackdropTypes() {
+		// Fallback for systems without DWM backdrop support: classic blur.
+		var accent = w32.ACCENT_POLICY{
+			AccentState: w32.ACCENT_ENABLE_BLURBEHIND,
+		}
+		var data w32.WINDOWCOMPOSITIONATTRIBDATA
+		data.Attrib = w32.WCA_ACCENT_POLICY
+		data.PvData = w32.PVOID(&accent)
+		data.CbData = unsafe.Sizeof(accent)
+		w32.SetWindowCompositionAttribute(w32.HWND(hwnd), &data)
+		return
+	}
+	w32.EnableTranslucency(hwnd, uint32(backdrop))
 }
 
 // SelectCustomBackground opens a file dialog for the user to pick a background image,

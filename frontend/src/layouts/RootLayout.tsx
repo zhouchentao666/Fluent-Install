@@ -37,12 +37,14 @@ export default function RootLayout() {
               src={customBg}
               alt=""
               className="fixed inset-0 -z-30 w-full h-full object-cover pointer-events-none"
+              style={{
+                filter: `blur(${config.custom_bg_blur}px)`,
+                // 放大以遮盖模糊后透明边缘，避免露出窗口透明背景
+                transform: "scale(1.1)",
+                transformOrigin: "center",
+              }}
             />
           )}
-          <div
-            className="fixed inset-0 -z-20 pointer-events-none"
-            style={{ backdropFilter: `blur(${config.custom_bg_blur}px)` }}
-          />
           <div
             className="fixed inset-0 -z-10 bg-black pointer-events-none"
             style={{ opacity: config.custom_bg_overlay_opacity }}
@@ -55,7 +57,7 @@ export default function RootLayout() {
         <AppSidebar />
         <div
           className={cn(
-            "relative flex flex-col flex-1 overflow-hidden border border-white/30 dark:border-white/10 rounded-tl-lg border-b-0 ml-20 h-[calc(100%-3rem)]",
+            "relative flex flex-col flex-1 overflow-hidden border border-white/30 dark:border-white/10 rounded-tl-lg border-b-0 ml-20 h-full",
             isNone
               ? "bg-[var(--main-background)]"
               : "bg-white/50 dark:bg-black/50 backdrop-blur-xl"

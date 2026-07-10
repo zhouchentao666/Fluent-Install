@@ -41,7 +41,7 @@ func main() {
 		BackgroundColour: application.NewRGBA(0, 0, 0, 0),
 		URL:              "/",
 		Windows: application.WindowsWindow{
-			BackdropType: application.Acrylic,
+			BackdropType: backdropTypeForEffect(app.GetConfig().WindowEffect),
 		},
 	})
 
