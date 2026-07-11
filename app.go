@@ -64,6 +64,9 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 	// Apply saved window effect.
 	a.applyWindowEffect(a.config.Get().WindowEffect)
 
+	// Re-apply the manifest source listener (9.lua) based on saved config.
+	a.ensureManifestListener()
+
 	// Subscribe to async name/cover updates and emit them to the frontend.
 	a.games.gameNameSub = func(appid string, name string) {
 		if a.app != nil {
@@ -186,6 +189,7 @@ type Game struct {
 	GameName   string     `json:"game_name"`
 	SourceType GameSource `json:"source_type"`
 	Mode       GameMode   `json:"mode"`
+	IsListener bool       `json:"is_listener"` // true for the special 9.lua manifest listener entry
 }
 
 // InstalledGamesResult is the response returned by GetInstalledGames.

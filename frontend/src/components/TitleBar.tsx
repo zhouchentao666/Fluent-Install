@@ -6,13 +6,15 @@ import {
   SquareMultiple24Regular,
 } from "@fluentui/react-icons";
 import { cn } from "@/lib/utils";
-import { GetAppIconBase64, GetAppVersion } from "../../bindings/FluentInstallWails/app";
+import { GetAppIconBase64, GetAppVersion, HideToTray } from "../../bindings/FluentInstallWails/app";
 import { Window, Application } from "@wailsio/runtime";
+import { useConfig } from "@/hooks/useConfig";
 
 export default function TitleBar() {
   const [isMaximized, setIsMaximized] = useState(false);
   const [iconUrl, setIconUrl] = useState("");
   const [version, setVersion] = useState("");
+  const { config } = useConfig();
 
   useEffect(() => {
     GetAppIconBase64().then(setIconUrl);
@@ -27,7 +29,13 @@ export default function TitleBar() {
   };
 
   const minimise = () => Window.Minimise();
-  const quit = () => Application.Quit();
+  const quit = async () => {
+    if (config?.tray_enabled && config?.close_to_tray) {
+      await HideToTray();
+    } else {
+      Application.Quit();
+    }
+  };
 
   return (
     <div

@@ -1,7 +1,7 @@
 import SettingsExpandar, {
   SettingsExpandarDetail,
 } from "@/components/settings/SettingsExpandar";
-import { Palette, Type, Info, RefreshCw, Image, Cpu, Sun, Moon, Monitor, Aperture, Globe, Power } from "lucide-react";
+import { Palette, Type, Info, RefreshCw, Image, Cpu, Sun, Moon, Monitor, Aperture, Globe, Power, Rss, ListPlus, Trash2, Plus } from "lucide-react";
 import { useConfig, type AppConfig } from "@/hooks/useConfig";
 import FluentSwitch from "@/components/FluentSwitch";
 import {
@@ -15,6 +15,7 @@ import {
   SetTrayEnabled,
   SetCloseToTray,
   GetAutoStartStatus,
+  SetManifestListener,
 } from "../../bindings/FluentInstallWails/app";
 import type { OSTKernelStatus, OSTKernelResult } from "../../bindings/FluentInstallWails/models";
 import { useEffect, useState } from "react";
@@ -106,6 +107,19 @@ export default function SettingsPage() {
   const [ostMessage, setOstMessage] = useState<string>("");
   const [autoStart, setAutoStart] = useState(config.auto_start);
   const [systemTrayLoading, setSystemTrayLoading] = useState(false);
+  const [newSource, setNewSource] = useState("");
+  const [listenerMessage, setListenerMessage] = useState("");
+
+  // Built-in manifest sources offered for the manifest source manager.
+  const BUILTIN_SOURCES = [
+    { value: "github:Auiowu/ManifestAutoUpdate", label: "GitHub: Auiowu/ManifestAutoUpdate" },
+    { value: "github:zhouchentao666/ManifestHubFork", label: "GitHub: zhouchentao666/ManifestHubFork" },
+    { value: "github:satisl/MAU", label: "GitHub: satisl/MAU" },
+    { value: "github:SteamAutoCracks/ManifestHub", label: "GitHub: SteamAutoCracks/ManifestHub" },
+  ];
+
+  // Whether the active kernel is SteamTools / OpenSteamTools (not GreenLuma).
+  const kernelSupportsVersion = config.force_unlocker_type !== "greenluma";
 
   useEffect(() => {
     GetAppVersion().then(setVersion);
@@ -222,6 +236,40 @@ export default function SettingsPage() {
       </div>
     );
   }
+
+  const addCustomSource = async () => {
+    const v = newSource.trim();
+    if (!v) return;
+    const existing = config.manifest_sources || [];
+    if (existing.includes(v)) {
+      setNewSource("");
+      return;
+    }
+    await save({ manifest_sources: [...existing, v] });
+    setNewSource("");
+  };
+
+  const removeCustomSource = async (src: string) => {
+    const next = (config.manifest_sources || []).filter((s) => s !== src);
+    const patch: Partial<AppConfig> = { manifest_sources: next };
+    if (config.manifest_source === src) {
+      patch.manifest_source = "";
+    }
+    await save(patch);
+  };
+
+  const selectManifestSource = async (src: string) => {
+    await save({ manifest_source: src });
+  };
+
+  const handleManifestListenerChange = async (enabled: boolean) => {
+    setListenerMessage("");
+    try {
+      await SetManifestListener(enabled);
+    } catch (err) {
+      setListenerMessage(String(err));
+    }
+  };
 
   const handleSelectBackground = async () => {
     const url = await SelectCustomBackground();
@@ -510,6 +558,97 @@ export default function SettingsPage() {
                 </button>
               </div>
             </div>
+          </SettingsExpandar>
+
+          {kernelSupportsVersion && (
+            <SettingsExpandar
+              title={t("st_fixed", lang)}
+              subtitle={t("st_fixed_hint", lang)}
+              icon={<RefreshCw className="w-5 h-5 text-foreground/70" />}
+              trailing={
+                <FluentSwitch checked={config.st_fixed} onChange={(v) => save({ st_fixed: v })} />
+              }
+            />
+          )}
+
+          <SettingsExpandar
+            title={t("manifest_source_mgmt", lang)}
+            subtitle={t("manifest_source_mgmt_hint", lang)}
+            icon={<ListPlus className="w-5 h-5 text-foreground/70" />}
+          >
+            <div className="space-y-2 text-sm">
+              {BUILTIN_SOURCES.map((s) => (
+                <div key={s.value} className="flex items-center justify-between py-1 border-b border-black/5 dark:border-white/5">
+                  <button
+                    type="button"
+                    onClick={() => selectManifestSource(s.value)}
+                    className={cn(
+                      "text-left truncate pr-2",
+                      config.manifest_source === s.value ? "text-primary font-medium" : "text-foreground"
+                    )}
+                    title={s.value}
+                  >
+                    {s.label}
+                  </button>
+                  {config.manifest_source === s.value && (
+                    <span className="text-xs text-primary shrink-0">{t("selected", lang)}</span>
+                  )}
+                </div>
+              ))}
+              {(config.manifest_sources || []).map((s) => (
+                <div key={s} className="flex items-center justify-between py-1 border-b border-black/5 dark:border-white/5">
+                  <button
+                    type="button"
+                    onClick={() => selectManifestSource(s)}
+                    className={cn(
+                      "text-left truncate flex-1 pr-2",
+                      config.manifest_source === s ? "text-primary font-medium" : "text-foreground"
+                    )}
+                    title={s}
+                  >
+                    {s}
+                  </button>
+                  <button type="button" onClick={() => removeCustomSource(s)} className="text-red-500 hover:opacity-80 shrink-0">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+              <div className="flex items-center gap-2 pt-1">
+                <input
+                  type="text"
+                  value={newSource}
+                  onChange={(e) => setNewSource(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") addCustomSource();
+                  }}
+                  placeholder={t("custom_manifest_source", lang)}
+                  className="flex-1 h-8 px-2 rounded-md bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 text-sm outline-none placeholder:text-muted-foreground"
+                />
+                <button
+                  type="button"
+                  onClick={addCustomSource}
+                  className="flex items-center gap-1 h-8 px-3 rounded-md bg-primary text-primary-foreground text-sm hover:opacity-90 transition-opacity shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                  {t("add", lang)}
+                </button>
+              </div>
+            </div>
+          </SettingsExpandar>
+
+          <SettingsExpandar
+            title={t("manifest_listener", lang)}
+            subtitle={t("manifest_listener_hint", lang)}
+            icon={<Rss className="w-5 h-5 text-foreground/70" />}
+            trailing={
+              <FluentSwitch
+                checked={config.manifest_listener}
+                onChange={handleManifestListenerChange}
+                disabled={!kernelSupportsVersion}
+              />
+            }
+          >
+            {listenerMessage && <div className="text-xs text-red-500 pt-1">{listenerMessage}</div>}
           </SettingsExpandar>
         </div>
       </div>

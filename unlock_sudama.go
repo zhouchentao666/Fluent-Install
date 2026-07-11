@@ -98,9 +98,10 @@ func (ctx *unlockContext) unlockSudama() UnlockResult {
 	}
 
 	var manifestLines []string
+	stFixed := ctx.a.config.Get().StFixed
 	for _, id := range depotIDs {
 		if manifestID, ok := depotManifestMap[id]; ok {
-			manifestLines = append(manifestLines, fmt.Sprintf("--setManifestid(%s, \"%s\")", id, manifestID))
+			manifestLines = append(manifestLines, manifestLine(id, manifestID, stFixed))
 		}
 	}
 

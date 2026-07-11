@@ -17,6 +17,7 @@ import {
   OpenGameFolder,
   OpenLuaFile,
   RemoveGame,
+  ToggleSTVersion,
 } from "../../bindings/FluentInstallWails/app";
 import { Browser } from "@wailsio/runtime";
 import { useConfig } from "@/hooks/useConfig";
@@ -28,6 +29,7 @@ interface Game {
   game_name: string;
   source_type: string;
   mode: string;
+  is_listener?: boolean;
 }
 
 interface GameContextMenuProps {
@@ -38,6 +40,7 @@ interface GameContextMenuProps {
   onClose: () => void;
   onViewDetails: () => void;
   onRemoved: () => void;
+  onToggled?: () => void;
 }
 
 interface MenuItemDef {
@@ -57,6 +60,7 @@ export default function GameContextMenu({
   onClose,
   onViewDetails,
   onRemoved,
+  onToggled,
 }: GameContextMenuProps) {
   const { language: lang } = useConfig();
   const menuRef = useRef<HTMLDivElement>(null);
@@ -139,62 +143,99 @@ export default function GameContextMenu({
     onClose();
   };
 
+  const toggleVersion = async () => {
+    try {
+      const res = await ToggleSTVersion(game.appid, game.source_type);
+      if (res && !res.success && res.message) {
+        console.error("切换版本失败:", res.message);
+      }
+    } catch (err) {
+      console.error("切换版本失败:", err);
+    }
+    // Always re-read the lua file so the mode label reflects the change,
+    // regardless of the result flag.
+    onToggled?.();
+    onClose();
+  };
+
   const handleViewDetails = () => {
     onViewDetails();
     onClose();
   };
 
-  const menuItems: MenuItemDef[] = [
-    {
-      id: "details",
-      label: t("view_details", lang),
-      icon: <Info20Regular className="size-4" />,
-      onClick: handleViewDetails,
-    },
-    {
-      id: "copy",
-      label: t("copy", lang),
-      icon: <Copy20Regular className="size-4" />,
-      hasSubmenu: true,
-    },
-    {
-      id: "store",
-      label: t("view_store_page", lang),
-      icon: <Cart20Regular className="size-4" />,
-      onClick: openStorePage,
-    },
-    {
-      id: "steamdb",
-      label: t("view_steamdb", lang),
-      icon: <Database20Regular className="size-4" />,
-      onClick: openSteamDB,
-    },
-    {
-      id: "folder",
-      label: t("open_location", lang),
-      icon: <FolderOpen20Regular className="size-4" />,
-      onClick: openFolder,
-    },
-    {
-      id: "lua",
-      label: t("edit_lua", lang),
-      icon: <Edit20Regular className="size-4" />,
-      disabled: game.source_type === "gl",
-      onClick: editLua,
-    },
-    {
-      id: "switch",
-      label: t("switch_version_mode", lang),
-      icon: <ArrowSwap20Regular className="size-4" />,
-      disabled: true,
-    },
-    {
-      id: "delete",
-      label: t("delete", lang),
-      icon: <Delete20Regular className="size-4 text-red-500" />,
-      onClick: removeGame,
-    },
-  ];
+  const menuItems: MenuItemDef[] = game.is_listener
+    ? [
+        {
+          id: "folder",
+          label: t("open_location", lang),
+          icon: <FolderOpen20Regular className="size-4" />,
+          onClick: openFolder,
+        },
+        {
+          id: "lua",
+          label: t("edit_lua", lang),
+          icon: <Edit20Regular className="size-4" />,
+          onClick: editLua,
+        },
+        {
+          id: "delete",
+          label: t("delete", lang),
+          icon: <Delete20Regular className="size-4 text-red-500" />,
+          onClick: removeGame,
+        },
+      ]
+    : [
+        {
+          id: "details",
+          label: t("view_details", lang),
+          icon: <Info20Regular className="size-4" />,
+          onClick: handleViewDetails,
+        },
+        {
+          id: "copy",
+          label: t("copy", lang),
+          icon: <Copy20Regular className="size-4" />,
+          hasSubmenu: true,
+        },
+        {
+          id: "store",
+          label: t("view_store_page", lang),
+          icon: <Cart20Regular className="size-4" />,
+          onClick: openStorePage,
+        },
+        {
+          id: "steamdb",
+          label: t("view_steamdb", lang),
+          icon: <Database20Regular className="size-4" />,
+          onClick: openSteamDB,
+        },
+        {
+          id: "folder",
+          label: t("open_location", lang),
+          icon: <FolderOpen20Regular className="size-4" />,
+          onClick: openFolder,
+        },
+        {
+          id: "lua",
+          label: t("edit_lua", lang),
+          icon: <Edit20Regular className="size-4" />,
+          disabled: game.source_type === "gl",
+          onClick: editLua,
+        },
+        {
+          id: "switch",
+          label: t("switch_version_mode", lang),
+          icon: <ArrowSwap20Regular className="size-4" />,
+          disabled: game.source_type === "gl",
+          onClick: toggleVersion,
+        },
+        {
+          id: "delete",
+          label: t("delete", lang),
+          icon: <Delete20Regular className="size-4 text-red-500" />,
+          onClick: removeGame,
+        },
+      ];
 
   const openSubmenu = () => {
     submenuHover.current += 1;

@@ -18,6 +18,10 @@ export interface AppConfig {
   auto_start: boolean;
   tray_enabled: boolean;
   close_to_tray: boolean;
+  st_fixed: boolean;
+  manifest_source: string;
+  manifest_sources: string[];
+  manifest_listener: boolean;
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -35,6 +39,10 @@ export const DEFAULT_CONFIG: AppConfig = {
   auto_start: false,
   tray_enabled: true,
   close_to_tray: false,
+  st_fixed: false,
+  manifest_source: "",
+  manifest_sources: [],
+  manifest_listener: false,
 };
 
 const ACCENT_COLORS: Record<string, string> = {
@@ -107,6 +115,10 @@ export function useConfig() {
         auto_start: cfg.auto_start ?? DEFAULT_CONFIG.auto_start,
         tray_enabled: cfg.tray_enabled ?? DEFAULT_CONFIG.tray_enabled,
         close_to_tray: cfg.close_to_tray ?? DEFAULT_CONFIG.close_to_tray,
+        st_fixed: cfg.st_fixed ?? DEFAULT_CONFIG.st_fixed,
+        manifest_source: cfg.manifest_source ?? DEFAULT_CONFIG.manifest_source,
+        manifest_sources: (cfg.manifest_sources as string[]) ?? DEFAULT_CONFIG.manifest_sources,
+        manifest_listener: cfg.manifest_listener ?? DEFAULT_CONFIG.manifest_listener,
       };
       setConfigState(merged);
       setLanguage((resolvedLang as Language) || DEFAULT_LANGUAGE);

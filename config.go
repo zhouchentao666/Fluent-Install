@@ -23,6 +23,16 @@ type AppConfig struct {
 	AutoStart              bool              `json:"auto_start"`                // launch on system login
 	TrayEnabled            bool              `json:"tray_enabled"`              // show system tray icon
 	CloseToTray            bool              `json:"close_to_tray"`             // hide to tray on close button
+
+	// Version-mode settings (only meaningful for SteamTools / OpenSteamTools).
+	StFixed bool `json:"st_fixed"` // new ST/OST files default to fixed version
+
+	// Manifest source management.
+	ManifestSource  string   `json:"manifest_source"`  // selected manifest source id
+	ManifestSources []string `json:"manifest_sources"` // user-added custom manifest sources
+
+	// Manifest source listener (writes/removes the special 9.lua file).
+	ManifestListener bool `json:"manifest_listener"` // 清单源监听 (9.lua) enabled
 }
 
 // DefaultConfig returns the default application configuration.
@@ -42,6 +52,11 @@ func DefaultConfig() AppConfig {
 		AutoStart:              false,
 		TrayEnabled:            true,
 		CloseToTray:            false,
+
+		StFixed:          false,
+		ManifestSource:   "",
+		ManifestSources:  []string{},
+		ManifestListener: false,
 	}
 }
 
@@ -121,6 +136,10 @@ func (cm *configManager) save() error {
 	all["auto_start"] = cm.config.AutoStart
 	all["tray_enabled"] = cm.config.TrayEnabled
 	all["close_to_tray"] = cm.config.CloseToTray
+	all["st_fixed"] = cm.config.StFixed
+	all["manifest_source"] = cm.config.ManifestSource
+	all["manifest_sources"] = cm.config.ManifestSources
+	all["manifest_listener"] = cm.config.ManifestListener
 
 	data, err := json.MarshalIndent(all, "", "  ")
 	if err != nil {
@@ -239,6 +258,9 @@ func mergeWithDefaults(cfg AppConfig) AppConfig {
 	}
 	if cfg.AccountUnlockMode == nil {
 		cfg.AccountUnlockMode = make(map[string]bool)
+	}
+	if cfg.ManifestSources == nil {
+		cfg.ManifestSources = []string{}
 	}
 	return cfg
 }

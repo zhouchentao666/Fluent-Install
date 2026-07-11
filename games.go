@@ -219,6 +219,38 @@ func (gb *gameBackend) scanGames(steamPath string) []Game {
 	// GreenLuma: AppList/*.txt
 	gb.scanGreenLumaDir(filepath.Join(steamPath, "AppList"), gameMap)
 
+	// Manifest source listener (9.lua) only exists for SteamTools / OpenSteamTools.
+	if entries, err := os.ReadDir(filepath.Join(steamPath, "config", "stplug-in")); err == nil {
+		for _, e := range entries {
+			if e.Name() == "9.lua" {
+				gameMap["__listener__"] = Game{
+					AppID:      "9",
+					GameName:   "清单源监听",
+					SourceType: SourceSteamTools,
+					Mode:       ModeAuto,
+					IsListener: true,
+				}
+				break
+			}
+		}
+	}
+	if _, ok := gameMap["__listener__"]; !ok {
+		if entries, err := os.ReadDir(filepath.Join(steamPath, "config", "lua")); err == nil {
+			for _, e := range entries {
+				if e.Name() == "9.lua" {
+					gameMap["__listener__"] = Game{
+						AppID:      "9",
+						GameName:   "清单源监听",
+						SourceType: SourceOpenSteamTools,
+						Mode:       ModeAuto,
+						IsListener: true,
+					}
+					break
+				}
+			}
+		}
+	}
+
 	games := make([]Game, 0, len(gameMap))
 	for _, g := range gameMap {
 		games = append(games, g)
@@ -242,7 +274,7 @@ func (gb *gameBackend) scanLuaDir(dir string, source GameSource, gameMap map[str
 			continue
 		}
 		name := entry.Name()
-		if !strings.HasSuffix(name, ".lua") || name == "steamtools.lua" {
+		if !strings.HasSuffix(name, ".lua") || name == "steamtools.lua" || name == "9.lua" {
 			continue
 		}
 

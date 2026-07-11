@@ -1,15 +1,32 @@
-import { Outlet, useLocation } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import AppSidebar from "@/components/AppSidebar";
 import TitleBar from "@/components/TitleBar";
 import { useConfig } from "@/hooks/useConfig";
 import { GetCustomBackgroundBase64 } from "../../bindings/FluentInstallWails/app";
-import { useEffect, useState } from "react";
+import { Events } from "@wailsio/runtime";
+import { useEffect, useState, type DragEvent } from "react";
 import { cn } from "@/lib/utils";
+import { createPortal } from "react-dom";
+import { t } from "@/i18n";
+
+// extractAppID pulls an AppID out of a Steam link or a bare numeric id.
+function extractAppID(text: string): string {
+  const m = text.match(
+    /(?:store\.steampowered\.com\/app\/|steamcommunity\.com\/app\/|steam:\/\/(?:run|app|store)\/)(\d+)/
+  );
+  if (m) return m[1];
+  const s = text.trim();
+  if (/^\d{4,}$/.test(s)) return s;
+  return "";
+}
 
 export default function RootLayout() {
-  const { config, loaded } = useConfig();
+  const { config, loaded, language: lang } = useConfig();
   const location = useLocation();
+  const navigate = useNavigate();
   const [customBg, setCustomBg] = useState<string>("");
+  const [dragging, setDragging] = useState(false);
+  const [dropToast, setDropToast] = useState<{ type: "success" | "error" | "info"; message: string } | null>(null);
 
   const showCustomBg = loaded && config.window_effect === "custom";
   const isNone = loaded && config.window_effect === "none";
@@ -28,8 +45,70 @@ export default function RootLayout() {
     };
   }, [showCustomBg, config.custom_bg_path]);
 
+  // Listen for backend drag-drop results and link drops.
+  useEffect(() => {
+    const offToast = Events.On("drop-toast", (event: any) => {
+      const data = event.data as { type: string; message: string } | undefined;
+      if (!data) return;
+      setDropToast({
+        type: data.type === "error" ? "error" : data.type === "success" ? "success" : "info",
+        message: data.message,
+      });
+    });
+    const offSearch = Events.On("open-search-appid", (event: any) => {
+      const appid = event.data as string | undefined;
+      if (appid) navigate("/search?q=" + encodeURIComponent(appid));
+    });
+    return () => {
+      offToast();
+      offSearch();
+    };
+  }, [navigate]);
+
+  useEffect(() => {
+    if (!dropToast) return;
+    const id = setTimeout(() => setDropToast(null), 3500);
+    return () => clearTimeout(id);
+  }, [dropToast]);
+
+  const onDragOver = (e: DragEvent<HTMLDivElement>) => {
+    const types = Array.from(e.dataTransfer.types);
+    // 'Files' => OS file drop (handled by Go backend via Wails).
+    // 'text/uri-list' => a link/URL dragged from a browser.
+    if (types.includes("Files") || types.includes("text/uri-list")) {
+      e.preventDefault();
+      setDragging(true);
+    }
+  };
+
+  const onDragLeave = (e: DragEvent<HTMLDivElement>) => {
+    if (e.relatedTarget === null) setDragging(false);
+  };
+
+  const onDrop = (e: DragEvent<HTMLDivElement>) => {
+    setDragging(false);
+    // OS file drops are delivered to the Go backend; nothing to do here.
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      e.preventDefault();
+      return;
+    }
+    const uri =
+      e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain");
+    const appid = extractAppID(uri);
+    if (appid) {
+      e.preventDefault();
+      navigate("/search?q=" + encodeURIComponent(appid));
+    }
+  };
+
   return (
-    <div className="h-screen flex flex-col overflow-hidden select-none bg-transparent">
+    <div
+      className="h-screen flex flex-col overflow-hidden select-none bg-transparent"
+      data-file-drop-target
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+    >
       {showCustomBg && (
         <>
           {customBg && (
@@ -39,7 +118,6 @@ export default function RootLayout() {
               className="fixed inset-0 -z-30 w-full h-full object-cover pointer-events-none"
               style={{
                 filter: `blur(${config.custom_bg_blur}px)`,
-                // 放大以遮盖模糊后透明边缘，避免露出窗口透明背景
                 transform: "scale(1.1)",
                 transformOrigin: "center",
               }}
@@ -73,6 +151,38 @@ export default function RootLayout() {
           </main>
         </div>
       </div>
+
+      {dragging && (
+        <div className="fixed inset-0 z-[9000] pointer-events-none flex items-center justify-center bg-primary/10 backdrop-blur-sm">
+          <div className="px-6 py-4 rounded-xl bg-white/85 dark:bg-black/85 border border-primary/40 text-sm shadow-xl">
+            {t("drop_hint", lang)}
+          </div>
+        </div>
+      )}
+
+      {dropToast &&
+        createPortal(
+          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[10000]">
+            <div
+              className={cn(
+                "flex items-center gap-3 px-4 py-3 rounded-lg shadow-xl backdrop-blur-xl border",
+                dropToast.type === "success"
+                  ? "bg-emerald-500/90 border-emerald-400/30 text-white"
+                  : dropToast.type === "info"
+                  ? "bg-neutral-700/90 border-white/20 text-white"
+                  : "bg-red-500/90 border-red-400/30 text-white"
+              )}
+            >
+              <span className="text-sm">{dropToast.message}</span>
+              <button onClick={() => setDropToast(null)}>
+                <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
+                </svg>
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

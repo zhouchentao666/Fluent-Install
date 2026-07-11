@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { MoreHorizontal20Regular } from "@fluentui/react-icons";
+import { MoreHorizontal20Regular, Rss20Regular } from "@fluentui/react-icons";
 import GameCover from "@/components/GameCover";
 import { useConfig } from "@/hooks/useConfig";
 import { Game, ViewMode, sourceLabel, modeLabel, MODE_COLOR } from "@/pages/homeTypes";
@@ -34,13 +34,23 @@ export function GameListView({ games, viewMode, coverMap, onContextMenu }: GameL
                 onContextMenu={(e) => onContextMenu(e, game)}
               >
                 <td className="px-4 py-2.5 flex items-center gap-3">
-                  <GameCover appid={game.appid} className="w-16 h-8" coverMap={coverMap} />
+                  {game.is_listener ? (
+                    <span className="w-16 h-8 flex items-center justify-center rounded bg-primary/10 text-primary">
+                      <Rss20Regular className="size-4" />
+                    </span>
+                  ) : (
+                    <GameCover appid={game.appid} className="w-16 h-8" coverMap={coverMap} />
+                  )}
                   <span className="font-medium truncate">{game.game_name}</span>
                 </td>
                 <td className="px-4 py-2.5 text-muted-foreground">{game.appid}</td>
                 <td className="px-4 py-2.5 text-muted-foreground">{sourceLabel(game.source_type, lang)}</td>
                 <td className="px-4 py-2.5">
-                  <span className={cn("text-xs", MODE_COLOR[game.mode])}>{modeLabel(game.mode, lang)}</span>
+                  {game.is_listener ? (
+                    <span className="text-xs text-primary">{t("manifest_listener", lang)}</span>
+                  ) : (
+                    <span className={cn("text-xs", MODE_COLOR[game.mode])}>{modeLabel(game.mode, lang)}</span>
+                  )}
                 </td>
               </tr>
             ))}
@@ -59,13 +69,19 @@ export function GameListView({ games, viewMode, coverMap, onContextMenu }: GameL
             className="flex items-center gap-4 p-3 rounded-lg bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 backdrop-blur-md hover:bg-white/50 dark:hover:bg-black/50 transition-colors cursor-context-menu"
             onContextMenu={(e) => onContextMenu(e, game)}
           >
-            <GameCover appid={game.appid} className="w-[120px] h-[56px]" coverMap={coverMap} />
+            {game.is_listener ? (
+              <span className="w-[120px] h-[56px] flex items-center justify-center rounded bg-primary/10 text-primary">
+                <Rss20Regular className="size-7" />
+              </span>
+            ) : (
+              <GameCover appid={game.appid} className="w-[120px] h-[56px]" coverMap={coverMap} />
+            )}
             <div className="flex flex-col gap-0.5 min-w-0 flex-1">
               <span className="font-medium truncate">{game.game_name}</span>
               <span className="text-xs text-muted-foreground">
                 {t("appid", lang)}: {game.appid} | {sourceLabel(game.source_type, lang)}
               </span>
-              {game.source_type !== "gl" && (
+              {!game.is_listener && game.source_type !== "gl" && (
                 <span className={cn("text-xs", MODE_COLOR[game.mode])}>{modeLabel(game.mode, lang)}</span>
               )}
             </div>
@@ -86,13 +102,19 @@ export function GameListView({ games, viewMode, coverMap, onContextMenu }: GameL
           className="flex flex-col items-center p-3 rounded-lg bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 backdrop-blur-md hover:bg-white/50 dark:hover:bg-black/50 transition-colors cursor-context-menu"
           onContextMenu={(e) => onContextMenu(e, game)}
         >
-          <GameCover appid={game.appid} className="w-full aspect-[460/215]" coverMap={coverMap} />
+          {game.is_listener ? (
+            <span className="w-full aspect-[460/215] flex items-center justify-center rounded bg-primary/10 text-primary">
+              <Rss20Regular className="size-10" />
+            </span>
+          ) : (
+            <GameCover appid={game.appid} className="w-full aspect-[460/215]" coverMap={coverMap} />
+          )}
           <div className="mt-3 text-center w-full">
             <p className="text-sm font-medium line-clamp-2 min-h-[2.5rem]">{game.game_name}</p>
             <p className="text-[11px] text-muted-foreground mt-1">
               {t("appid", lang)}: {game.appid} | {sourceLabel(game.source_type, lang)}
             </p>
-            {game.source_type !== "gl" && (
+            {!game.is_listener && game.source_type !== "gl" && (
               <p className={cn("text-[11px] mt-0.5", MODE_COLOR[game.mode])}>{modeLabel(game.mode, lang)}</p>
             )}
           </div>

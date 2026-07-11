@@ -6,6 +6,7 @@ export interface Game {
   game_name: string;
   source_type: string;
   mode: string;
+  is_listener?: boolean;
 }
 
 export interface GameDetailsData {

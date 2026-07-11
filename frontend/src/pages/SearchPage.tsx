@@ -24,6 +24,7 @@ import CoverImage from "@/components/CoverImage";
 import FluentCheckbox from "@/components/FluentCheckbox";
 import { useConfig } from "@/hooks/useConfig";
 import { t } from "@/i18n";
+import { useLocation, useSearchParams } from "react-router-dom";
 
 interface SearchResult {
   appid: string;
@@ -46,6 +47,7 @@ const isTerminal = (status: string) =>
 
 export default function SearchPage() {
   const { language: lang } = useConfig();
+  const location = useLocation();
   const SOURCE_OPTIONS = [
     { value: "auto", label: t("auto_detect", lang) },
     { value: "sudama", label: "Sudama" },
@@ -152,8 +154,8 @@ export default function SearchPage() {
     return () => clearTimeout(id);
   }, [toast]);
 
-  const doSearch = async () => {
-    const q = query.trim();
+  const doSearch = async (override?: string) => {
+    const q = (override ?? query).trim();
     if (!q) return;
     setLoading(true);
     setResults([]);
@@ -166,6 +168,18 @@ export default function SearchPage() {
       setLoading(false);
     }
   };
+
+  // When an AppID / Steam link is dropped onto the app, the query is passed via
+  // the "q" search param (e.g. /search?q=480). Search it immediately.
+  const [searchParams] = useSearchParams();
+  const dropQuery = searchParams.get("q");
+  useEffect(() => {
+    if (dropQuery) {
+      setQuery(dropQuery);
+      doSearch(dropQuery);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dropQuery, location.key]);
 
   const startUnlock = async (result: SearchResult) => {
     try {
@@ -237,7 +251,7 @@ export default function SearchPage() {
           />
         </div>
         <button
-          onClick={doSearch}
+          onClick={() => doSearch()}
           disabled={loading}
           className="flex items-center gap-1.5 px-4 h-10 rounded-md bg-primary text-primary-foreground text-sm hover:bg-primary/90 transition-colors disabled:opacity-50"
         >

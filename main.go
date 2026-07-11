@@ -40,12 +40,14 @@ func main() {
 		BackgroundType:   application.BackgroundTypeTranslucent,
 		BackgroundColour: application.NewRGBA(0, 0, 0, 0),
 		URL:              "/",
+		EnableFileDrop:   true,
 		Windows: application.WindowsWindow{
 			BackdropType: backdropTypeForEffect(app.GetConfig().WindowEffect),
 		},
 	})
 
 	app.registerWindowCloseHandler(window)
+	app.registerFileDropHandler(window)
 
 	if cfg := app.GetConfig(); cfg.TrayEnabled {
 		_ = app.SetTrayEnabled(true)

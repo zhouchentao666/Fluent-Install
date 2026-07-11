@@ -188,6 +188,7 @@ export default function HomePage() {
           onClose={closeContextMenu}
           onViewDetails={() => setDetailGame(contextMenu.game)}
           onRemoved={refreshGames}
+          onToggled={refreshGames}
         />
       )}
 
