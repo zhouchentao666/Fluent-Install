@@ -158,6 +158,34 @@ func (gb *gameBackend) detectUnlockerType(steamPath string) string {
 	return "none"
 }
 
+// resolveUnlockerTypeForUnlock maps a detected kernel to a concrete folder type to
+// write the manifest into. Unlike detectUnlockerType it never fails: "none" falls
+// back to the default kernel, and a "conflict" (multiple kernels detected, which can
+// only happen when the user chose "auto") picks the first detected one so that 入库
+// (add to library) can always proceed. A forced (non-auto) kernel never reaches here
+// as a conflict because detectUnlockerType short-circuits on it.
+func (gb *gameBackend) resolveUnlockerTypeForUnlock(steamPath string) string {
+	t := gb.detectUnlockerType(steamPath)
+	if t == "none" {
+		return defaultUnlockerType
+	}
+	if strings.HasPrefix(t, "conflict:") {
+		parts := strings.Split(strings.TrimPrefix(t, "conflict:"), "+")
+		for _, p := range parts {
+			switch p {
+			case "st":
+				return "steamtools"
+			case "ost":
+				return "opensteamtools"
+			case "gl":
+				return "greenluma"
+			}
+		}
+		return defaultUnlockerType
+	}
+	return t
+}
+
 // getForceUnlockerType reads force_unlocker_type from the FluentInstall config.json.
 func (gb *gameBackend) getForceUnlockerType() string {
 	dir, err := os.Getwd()

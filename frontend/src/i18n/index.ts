@@ -43,6 +43,9 @@ export const TRANSLATIONS = {
     // Home page
     installed_games_title: "已入库的游戏",
     current_kernel: "当前内核",
+    select_kernel_title: "选择解锁内核",
+    select_kernel_desc: "检测到多个解锁内核，请选择用于本次入库的内核。",
+    select_kernel_save: "将选择保存为默认内核（内核设置）",
     games_total: "共 {total} 个游戏",
     steamtools_count: "SteamTools: {count}",
     opensteamtools_count: "OpenSteamTools: {count}",
@@ -313,6 +316,9 @@ export const TRANSLATIONS = {
     // Home page
     installed_games_title: "Installed Games",
     current_kernel: "Current Kernel",
+    select_kernel_title: "Select Unlock Kernel",
+    select_kernel_desc: "Multiple unlock kernels were detected. Please choose the one to use for this import.",
+    select_kernel_save: "Save the choice as the default kernel (Kernel settings)",
     games_total: "{total} games total",
     steamtools_count: "SteamTools: {count}",
     opensteamtools_count: "OpenSteamTools: {count}",
@@ -583,6 +589,9 @@ export const TRANSLATIONS = {
     // Home page
     installed_games_title: "已入庫的遊戲",
     current_kernel: "當前內核",
+    select_kernel_title: "選擇解鎖內核",
+    select_kernel_desc: "偵測到多個解鎖內核，請選擇用於本次入庫的內核。",
+    select_kernel_save: "將選擇儲存為預設內核（內核設定）",
     games_total: "共 {total} 個遊戲",
     steamtools_count: "SteamTools: {count}",
     opensteamtools_count: "OpenSteamTools: {count}",

@@ -2,8 +2,12 @@ package main
 
 import (
 	"context"
-	"strings"
 )
+
+// defaultUnlockerType is used when no kernel folder/DLL is detected. The import
+// only writes a manifest file into the Steam directory (folder auto-created via
+// MkdirAll), so it does not actually require a kernel binary to succeed.
+const defaultUnlockerType = "steamtools"
 
 // UnlockRequest is passed from the frontend to add a game to the library.
 type UnlockRequest struct {
@@ -31,13 +35,7 @@ func (a *App) UnlockGame(req UnlockRequest) UnlockResult {
 		return UnlockResult{Success: false, Message: "未找到 Steam 路径"}
 	}
 
-	unlockerType := a.games.detectUnlockerType(steamPath)
-	if unlockerType == "none" {
-		return UnlockResult{Success: false, Message: "未检测到解锁工具"}
-	}
-	if strings.HasPrefix(unlockerType, "conflict:") {
-		return UnlockResult{Success: false, Message: "检测到多个解锁工具冲突，请先强制指定内核"}
-	}
+	unlockerType := a.games.resolveUnlockerTypeForUnlock(steamPath)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	a.setUnlockCancel(cancel)

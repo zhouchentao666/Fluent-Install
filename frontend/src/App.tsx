@@ -7,6 +7,7 @@ import LauncherPage from "./pages/LauncherPage";
 import ResourcePage from "./pages/ResourcePage";
 import SettingsPage from "./pages/SettingsPage";
 import UnlockLogWindow from "./components/UnlockLogWindow";
+import KernelSelectWindow from "./components/KernelSelectWindow";
 import { GetConfig } from "../bindings/FluentInstallWails/app";
 import { applyConfig, DEFAULT_CONFIG, type AppConfig } from "./hooks/useConfig";
 
@@ -31,6 +32,9 @@ export default function App() {
   const view = new URLSearchParams(window.location.search).get("view");
   if (view === "unlocklog") {
     return <UnlockLogWindow />;
+  }
+  if (view === "kernelselect") {
+    return <KernelSelectWindow />;
   }
 
   useEffect(() => {
