@@ -5,6 +5,7 @@ import HomePage from "./pages/HomePage";
 import SearchPage from "./pages/SearchPage";
 import LauncherPage from "./pages/LauncherPage";
 import DrmPage from "./pages/DrmPage";
+import SteamlessPage from "./pages/SteamlessPage";
 import ResourcePage from "./pages/ResourcePage";
 import SettingsPage from "./pages/SettingsPage";
 import UnlockLogWindow from "./components/UnlockLogWindow";
@@ -22,6 +23,7 @@ const router = createMemoryRouter([
       { path: "launcher", element: <LauncherPage /> },
       { path: "resources", element: <ResourcePage /> },
       { path: "drm", element: <DrmPage /> },
+      { path: "steamless", element: <SteamlessPage /> },
       { path: "settings", element: <SettingsPage /> },
     ],
   },

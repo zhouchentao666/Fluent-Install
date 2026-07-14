@@ -12,6 +12,8 @@ import {
   Library20Filled,
   Certificate20Regular,
   Certificate20Filled,
+  ShieldKeyhole20Regular,
+  ShieldKeyhole20Filled,
   Settings20Regular,
   Settings20Filled,
   ArrowClockwise20Regular,
@@ -47,6 +49,7 @@ export default function AppSidebar() {
     { title: t("launcher", lang), url: "/launcher", icon: Games20Regular, activeIcon: Games20Filled },
     { title: t("resources", lang), url: "/resources", icon: Library20Regular, activeIcon: Library20Filled },
     { title: t("drm", lang), url: "/drm", icon: Certificate20Regular, activeIcon: Certificate20Filled },
+    { title: t("steamless", lang), url: "/steamless", icon: ShieldKeyhole20Regular, activeIcon: ShieldKeyhole20Filled },
   ];
 
   const isItemActive = (item: MenuItem) => {
