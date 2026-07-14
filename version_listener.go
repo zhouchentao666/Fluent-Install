@@ -176,14 +176,7 @@ func (a *App) SetManifestListener(enabled bool) error {
 	// Persist the preference.
 	cfg := a.config.Get()
 	cfg.ManifestListener = enabled
-	if err := a.config.Set(cfg); err != nil {
-		return err
-	}
-	// Notify the frontend so the toggle reflects the new state immediately.
-	if a.app != nil {
-		a.app.Event.Emit("config:changed", cfg)
-	}
-	return nil
+	return a.config.Set(cfg)
 }
 
 // ensureManifestListener reapplies the 9.lua file based on the saved config.

@@ -126,6 +126,15 @@ func (ctx *unlockContext) unlockSudama() UnlockResult {
 	return UnlockResult{Success: true, Message: fmt.Sprintf("已生成 %s.lua（%d 个 depot）", req.AppID, len(validDepots))}
 }
 
+// manifestLine 生成固定版本清单行。stFixed 为 true 时锁定指定 manifest GID，
+// 否则以注释形式保留（使用最新清单）。
+func manifestLine(depotID, manifestID string, stFixed bool) string {
+	if stFixed {
+		return fmt.Sprintf("addappid(%s, 1, \"%s\")", depotID, manifestID)
+	}
+	return fmt.Sprintf("-- addappid(%s, 1, \"%s\")", depotID, manifestID)
+}
+
 // getCachedSudamaKeys downloads and caches the Sudama depot key database.
 func (ctx *unlockContext) getCachedSudamaKeys() (map[string]string, error) {
 	cwd, err := os.Getwd()

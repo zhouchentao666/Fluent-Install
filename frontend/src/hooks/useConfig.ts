@@ -19,6 +19,7 @@ export interface AppConfig {
   tray_enabled: boolean;
   close_to_tray: boolean;
   st_fixed: boolean;
+  st_fixed_manifest: boolean;
   manifest_source: string;
   manifest_sources: string[];
   manifest_listener: boolean;
@@ -40,6 +41,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   tray_enabled: true,
   close_to_tray: false,
   st_fixed: false,
+  st_fixed_manifest: true,
   manifest_source: "",
   manifest_sources: [],
   manifest_listener: false,
@@ -116,6 +118,7 @@ export function useConfig() {
         tray_enabled: cfg.tray_enabled ?? DEFAULT_CONFIG.tray_enabled,
         close_to_tray: cfg.close_to_tray ?? DEFAULT_CONFIG.close_to_tray,
         st_fixed: cfg.st_fixed ?? DEFAULT_CONFIG.st_fixed,
+        st_fixed_manifest: cfg.st_fixed_manifest ?? DEFAULT_CONFIG.st_fixed_manifest,
         manifest_source: cfg.manifest_source ?? DEFAULT_CONFIG.manifest_source,
         manifest_sources: (cfg.manifest_sources as string[]) ?? DEFAULT_CONFIG.manifest_sources,
         manifest_listener: cfg.manifest_listener ?? DEFAULT_CONFIG.manifest_listener,

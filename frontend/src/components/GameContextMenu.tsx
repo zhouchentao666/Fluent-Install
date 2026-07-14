@@ -146,15 +146,14 @@ export default function GameContextMenu({
   const toggleVersion = async () => {
     try {
       const res = await ToggleSTVersion(game.appid, game.source_type);
-      if (res && !res.success && res.message) {
+      if (res && res.success) {
+        onToggled?.();
+      } else if (res) {
         console.error("切换版本失败:", res.message);
       }
     } catch (err) {
       console.error("切换版本失败:", err);
     }
-    // Always re-read the lua file so the mode label reflects the change,
-    // regardless of the result flag.
-    onToggled?.();
     onClose();
   };
 

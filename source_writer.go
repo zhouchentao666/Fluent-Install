@@ -13,15 +13,6 @@ func (ctx *unlockContext) writeSteamToolsResult(depotKeys map[string]string, man
 	return ctx.writeSteamToolsResultWithManifestMap(depotKeys, nil, sourceName)
 }
 
-// manifestLine formats a setManifestid line according to the fixed-version
-// setting: active (uncommented) when "fixed", commented-out when "auto".
-func manifestLine(depotID, manifestID string, fixed bool) string {
-	if fixed {
-		return fmt.Sprintf("setManifestid(%s, \"%s\")", depotID, manifestID)
-	}
-	return fmt.Sprintf("--setManifestid(%s, \"%s\")", depotID, manifestID)
-}
-
 func (ctx *unlockContext) writeSteamToolsResultWithManifestMap(depotKeys map[string]string, depotManifestMap map[string]string, sourceName string) UnlockResult {
 	appid := ctx.req.AppID
 
@@ -67,10 +58,15 @@ func (ctx *unlockContext) writeSteamToolsResultWithManifestMap(depotKeys map[str
 
 	var manifestLines []string
 	if depotManifestMap != nil {
-		stFixed := ctx.a.config.Get().StFixed
 		for _, id := range depotIDs {
 			if mid, ok := depotManifestMap[id]; ok && mid != "" {
-				manifestLines = append(manifestLines, manifestLine(id, mid, stFixed))
+				// When the "固定版本" default is enabled, write the manifest
+				// mapping as an active (uncommented) setManifestid line.
+				if ctx.a.config.Get().StFixed {
+					manifestLines = append(manifestLines, fmt.Sprintf("setManifestid(%s, \"%s\")", id, mid))
+				} else {
+					manifestLines = append(manifestLines, fmt.Sprintf("--setManifestid(%s, \"%s\")", id, mid))
+				}
 			}
 		}
 	}

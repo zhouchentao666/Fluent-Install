@@ -25,7 +25,8 @@ type AppConfig struct {
 	CloseToTray            bool              `json:"close_to_tray"`             // hide to tray on close button
 
 	// Version-mode settings (only meaningful for SteamTools / OpenSteamTools).
-	StFixed bool `json:"st_fixed"` // new ST/OST files default to fixed version
+	StFixed          bool `json:"st_fixed"`          // new ST/OST files default to fixed version
+	StFixedManifest  bool `json:"st_fixed_manifest"` // auto-repair missing manifests when toggling to fixed version
 
 	// Manifest source management.
 	ManifestSource  string   `json:"manifest_source"`  // selected manifest source id
@@ -54,6 +55,7 @@ func DefaultConfig() AppConfig {
 		CloseToTray:            false,
 
 		StFixed:          false,
+		StFixedManifest:  true,
 		ManifestSource:   "",
 		ManifestSources:  []string{},
 		ManifestListener: false,
@@ -137,6 +139,7 @@ func (cm *configManager) save() error {
 	all["tray_enabled"] = cm.config.TrayEnabled
 	all["close_to_tray"] = cm.config.CloseToTray
 	all["st_fixed"] = cm.config.StFixed
+	all["st_fixed_manifest"] = cm.config.StFixedManifest
 	all["manifest_source"] = cm.config.ManifestSource
 	all["manifest_sources"] = cm.config.ManifestSources
 	all["manifest_listener"] = cm.config.ManifestListener

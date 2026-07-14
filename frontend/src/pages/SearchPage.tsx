@@ -203,8 +203,9 @@ export default function SearchPage() {
           game_name: result.name,
           status: TASK_STATUS.RUNNING,
           message: "",
-          logs: null,
+          logs: [],
           start_time: new Date().toISOString(),
+          end_time: "",
         },
       }));
       setToast({ message: `${result.name} ${t("import_started", lang)}`, type: "info" });

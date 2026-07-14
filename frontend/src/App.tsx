@@ -4,6 +4,7 @@ import RootLayout from "./layouts/RootLayout";
 import HomePage from "./pages/HomePage";
 import SearchPage from "./pages/SearchPage";
 import LauncherPage from "./pages/LauncherPage";
+import DrmPage from "./pages/DrmPage";
 import ResourcePage from "./pages/ResourcePage";
 import SettingsPage from "./pages/SettingsPage";
 import UnlockLogWindow from "./components/UnlockLogWindow";
@@ -20,7 +21,7 @@ const router = createMemoryRouter([
       { path: "search", element: <SearchPage /> },
       { path: "launcher", element: <LauncherPage /> },
       { path: "resources", element: <ResourcePage /> },
-      { path: "drm", element: <HomePage /> },
+      { path: "drm", element: <DrmPage /> },
       { path: "settings", element: <SettingsPage /> },
     ],
   },
@@ -55,6 +56,7 @@ export default function App() {
         tray_enabled: cfg.tray_enabled ?? DEFAULT_CONFIG.tray_enabled,
         close_to_tray: cfg.close_to_tray ?? DEFAULT_CONFIG.close_to_tray,
         st_fixed: cfg.st_fixed ?? DEFAULT_CONFIG.st_fixed,
+        st_fixed_manifest: cfg.st_fixed_manifest ?? DEFAULT_CONFIG.st_fixed_manifest,
         manifest_source: cfg.manifest_source ?? DEFAULT_CONFIG.manifest_source,
         manifest_sources: (cfg.manifest_sources as string[]) ?? DEFAULT_CONFIG.manifest_sources,
         manifest_listener: cfg.manifest_listener ?? DEFAULT_CONFIG.manifest_listener,
