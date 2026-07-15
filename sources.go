@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -48,11 +49,52 @@ type unlockContext struct {
 	unlockerType string
 	req          UnlockRequest
 	tempDir      string
+	// manifestOnly, when true, downloads the game's .manifest files into the
+	// Steam depotcache without generating the lua/txt unlock configuration.
+	// This backs the "获取清单" (download manifest only) feature.
+	manifestOnly bool
+}
+
+// copyManifestFilesToDepotcache copies the given .manifest files into every
+// known Steam depotcache directory so the game can be decrypted. It returns the
+// number of files successfully written.
+func (ctx *unlockContext) copyManifestFilesToDepotcache(manifestFiles []string) int {
+	if len(manifestFiles) == 0 {
+		return 0
+	}
+	depotcachePaths := []string{
+		filepath.Join(ctx.steamPath, "config", "depotcache"),
+		filepath.Join(ctx.steamPath, "depotcache"),
+	}
+	for _, p := range depotcachePaths {
+		_ = os.MkdirAll(p, 0755)
+	}
+	count := 0
+	for _, src := range manifestFiles {
+		data, err := os.ReadFile(src)
+		if err != nil {
+			ctx.logf("读取 manifest 失败 %s: %v", src, err)
+			continue
+		}
+		base := filepath.Base(src)
+		for _, p := range depotcachePaths {
+			if err := os.WriteFile(filepath.Join(p, base), data, 0644); err != nil {
+				ctx.logf("写入 manifest 失败 %s: %v", base, err)
+			}
+		}
+		count++
+		ctx.logf("已保存 manifest: %s", base)
+	}
+	return count
 }
 
 func (uc *unlockContext) logf(format string, v ...interface{}) {
 	msg := fmt.Sprintf(format, v...)
 	uc.a.games.logf("%s", msg)
+	if uc.manifestOnly {
+		uc.a.emitManifestLog(uc.appid, "%s", msg)
+		return
+	}
 	uc.a.emitUnlockLog(uc.appid, "%s", msg)
 }
 
@@ -146,4 +188,56 @@ func (ctx *unlockContext) unlockSingle(source string) UnlockResult {
 	default:
 		return UnlockResult{Success: false, Message: "不支持的清单源: " + source}
 	}
+}
+
+// getManifestBySource downloads the game's .manifest files from the chosen
+// source without generating the lua/txt unlock configuration. Sudama is a
+// key-only source and is therefore excluded (it does not provide manifest
+// files). "auto" tries every manifest-capable source in turn.
+func (a *App) getManifestBySource(parentCtx context.Context, appid, source, steamPath string) UnlockResult {
+	baseClient := a.games.newHTTPClient()
+	baseClient.Timeout = 180 * time.Second
+
+	tempDir, err := os.MkdirTemp("", "fi_manifest_")
+	if err != nil {
+		return UnlockResult{Success: false, Message: err.Error()}
+	}
+
+	ctx := &unlockContext{
+		a:            a,
+		appid:        appid,
+		client:       &contextClient{ctx: parentCtx, Client: baseClient},
+		ctx:          parentCtx,
+		steamPath:    steamPath,
+		unlockerType: "steamtools",
+		req:          UnlockRequest{AppID: appid, Source: source},
+		tempDir:      tempDir,
+		manifestOnly: true,
+	}
+	defer ctx.cleanup()
+
+	selectSource := source
+	if selectSource == "" || selectSource == "auto" {
+		for _, src := range []string{"gmrc", "cysaw", "github"} {
+			select {
+			case <-parentCtx.Done():
+				return UnlockResult{Success: false, Message: "已取消"}
+			default:
+			}
+			res := ctx.unlockSingle(src)
+			if res.Success {
+				return res
+			}
+		}
+		return UnlockResult{Success: false, Message: "所有清单源均未能成功获取清单"}
+	}
+	if selectSource == "sudama" {
+		return UnlockResult{Success: false, Message: "Sudama 为仅密钥源，不支持获取清单"}
+	}
+	select {
+	case <-parentCtx.Done():
+		return UnlockResult{Success: false, Message: "已取消"}
+	default:
+	}
+	return ctx.unlockSingle(selectSource)
 }

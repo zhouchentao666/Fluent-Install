@@ -1,15 +1,19 @@
 {
 	"fixed": {
-		"file_version": "{{.Info.ProductVersion}}"
+		"file_version": "3.0.7.0",
+		"product_version": "3.0.7.0"
 	},
 	"info": {
 		"0000": {
-			"ProductVersion": "{{.Info.ProductVersion}}",
-			"CompanyName": "{{.Info.CompanyName}}",
-			"FileDescription": "{{.Info.ProductName}}",
-			"LegalCopyright": "{{.Info.Copyright}}",
-			"ProductName": "{{.Info.ProductName}}",
-			"Comments": "{{.Info.Comments}}"
+			"CompanyName": "FluentInstall",
+			"FileDescription": "FluentInstall",
+			"FileVersion": "3.0.7.0",
+			"InternalName": "FluentInstall",
+			"LegalCopyright": "(c) 2025, FluentInstall",
+			"OriginalFilename": "FluentInstall.exe",
+			"ProductName": "FluentInstall",
+			"ProductVersion": "3.0.7.0",
+			"Comments": "FluentInstall - Modern Steam game management tool"
 		}
 	}
 }

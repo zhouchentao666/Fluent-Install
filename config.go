@@ -23,6 +23,7 @@ type AppConfig struct {
 	AutoStart              bool              `json:"auto_start"`                // launch on system login
 	TrayEnabled            bool              `json:"tray_enabled"`              // show system tray icon
 	CloseToTray            bool              `json:"close_to_tray"`             // hide to tray on close button
+	AutoCheckUpdate        bool              `json:"auto_check_update"`         // automatically check for updates on startup
 
 	// Version-mode settings (only meaningful for SteamTools / OpenSteamTools).
 	StFixed          bool `json:"st_fixed"`          // new ST/OST files default to fixed version
@@ -53,6 +54,7 @@ func DefaultConfig() AppConfig {
 		AutoStart:              false,
 		TrayEnabled:            true,
 		CloseToTray:            false,
+		AutoCheckUpdate:        true,
 
 		StFixed:          false,
 		StFixedManifest:  true,
@@ -102,6 +104,14 @@ func (cm *configManager) load() {
 	if err := json.Unmarshal(data, &loaded); err != nil {
 		return
 	}
+	// Booleans default to false when absent; for fields that should default to
+	// true (e.g. auto_check_update) detect key presence via a raw map.
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		if _, ok := raw["auto_check_update"]; !ok {
+			loaded.AutoCheckUpdate = true
+		}
+	}
 	cm.config = mergeWithDefaults(loaded)
 }
 
@@ -138,6 +148,7 @@ func (cm *configManager) save() error {
 	all["auto_start"] = cm.config.AutoStart
 	all["tray_enabled"] = cm.config.TrayEnabled
 	all["close_to_tray"] = cm.config.CloseToTray
+	all["auto_check_update"] = cm.config.AutoCheckUpdate
 	all["st_fixed"] = cm.config.StFixed
 	all["st_fixed_manifest"] = cm.config.StFixedManifest
 	all["manifest_source"] = cm.config.ManifestSource

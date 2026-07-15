@@ -229,6 +229,15 @@ export default function SettingsPage() {
     }
   };
 
+  const handleAutoCheckUpdateChange = async (enabled: boolean) => {
+    await save({ auto_check_update: enabled });
+  };
+
+  const handleCheckUpdate = () => {
+    // Delegated to RootLayout which owns the update dialog / toast.
+    window.dispatchEvent(new CustomEvent("fi:check-update"));
+  };
+
   if (!loaded) {
     return (
       <div className="w-full h-full flex items-center justify-center text-muted-foreground">
@@ -670,9 +679,24 @@ export default function SettingsPage() {
             subtitle={t("check_update_subtitle", lang)}
             icon={<RefreshCw className="w-5 h-5 text-foreground/70" />}
             trailing={
-              <button className="bg-primary text-primary-foreground text-sm px-3 py-1.5 rounded-md hover:opacity-90 transition-opacity">
+              <button
+                onClick={handleCheckUpdate}
+                className="bg-primary text-primary-foreground text-sm px-3 py-1.5 rounded-md hover:opacity-90 transition-opacity"
+              >
                 {t("check_update", lang)}
               </button>
+            }
+          />
+
+          <SettingsExpandar
+            title={t("auto_check_update", lang)}
+            subtitle={t("auto_check_update_hint", lang)}
+            icon={<RefreshCw className="w-5 h-5 text-foreground/70" />}
+            trailing={
+              <FluentSwitch
+                checked={config.auto_check_update}
+                onChange={handleAutoCheckUpdateChange}
+              />
             }
           />
         </div>

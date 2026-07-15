@@ -91,6 +91,14 @@ func (ctx *unlockContext) unlockGitHubRepo(repo string) UnlockResult {
 			return UnlockResult{Success: false, Message: "已取消"}
 		}
 
+		if ctx.manifestOnly {
+			count := ctx.copyManifestFilesToDepotcache(manifestFiles)
+			if count == 0 {
+				return UnlockResult{Success: false, Message: "GitHub 包中未找到 manifest 文件"}
+			}
+			return UnlockResult{Success: true, Message: fmt.Sprintf("GitHub/%s 已下载 %d 个 manifest 文件", repo, count)}
+		}
+
 		return ctx.writeSteamToolsResult(depots, manifestFiles, "GitHub/"+repo)
 	}
 

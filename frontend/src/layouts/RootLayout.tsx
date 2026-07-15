@@ -1,10 +1,12 @@
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import AppSidebar from "@/components/AppSidebar";
 import TitleBar from "@/components/TitleBar";
+import UpdateDialog from "@/components/UpdateDialog";
 import { useConfig } from "@/hooks/useConfig";
-import { GetCustomBackgroundBase64 } from "../../bindings/FluentInstallWails/app";
+import { GetCustomBackgroundBase64, CheckForUpdate } from "../../bindings/FluentInstallWails/app";
+import type { UpdateCheckResult } from "../../bindings/FluentInstallWails/models";
 import { Events } from "@wailsio/runtime";
-import { useEffect, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import { cn } from "@/lib/utils";
 import { createPortal } from "react-dom";
 import { t } from "@/i18n";
@@ -27,6 +29,8 @@ export default function RootLayout() {
   const [customBg, setCustomBg] = useState<string>("");
   const [dragging, setDragging] = useState(false);
   const [dropToast, setDropToast] = useState<{ type: "success" | "error" | "info"; message: string } | null>(null);
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
+  const autoCheckedRef = useRef(false);
 
   const showCustomBg = loaded && config.window_effect === "custom";
   const isNone = loaded && config.window_effect === "none";
@@ -70,6 +74,46 @@ export default function RootLayout() {
     const id = setTimeout(() => setDropToast(null), 3500);
     return () => clearTimeout(id);
   }, [dropToast]);
+
+  // Auto-check for updates on startup (once) when enabled in settings.
+  useEffect(() => {
+    if (!loaded || autoCheckedRef.current) return;
+    autoCheckedRef.current = true;
+    if (!config.auto_check_update) return;
+    const id = setTimeout(() => {
+      CheckForUpdate()
+        .then((res) => {
+          if (res && res.has_update) setUpdateResult(res);
+        })
+        .catch(() => {
+          /* silent on startup */
+        });
+    }, 3000);
+    return () => clearTimeout(id);
+  }, [loaded, config.auto_check_update]);
+
+  // Manual check triggered from the settings page via a window event.
+  useEffect(() => {
+    const handler = () => {
+      setDropToast({ type: "info", message: t("checking_update", lang) });
+      CheckForUpdate()
+        .then((res) => {
+          if (res && res.has_update) {
+            setDropToast(null);
+            setUpdateResult(res);
+          } else if (res && res.error) {
+            setDropToast({ type: "error", message: t("check_update_failed", lang) });
+          } else {
+            setDropToast({ type: "success", message: t("already_latest", lang) });
+          }
+        })
+        .catch(() => {
+          setDropToast({ type: "error", message: t("check_update_failed", lang) });
+        });
+    };
+    window.addEventListener("fi:check-update", handler);
+    return () => window.removeEventListener("fi:check-update", handler);
+  }, [lang]);
 
   const onDragOver = (e: DragEvent<HTMLDivElement>) => {
     const types = Array.from(e.dataTransfer.types);
@@ -183,6 +227,10 @@ export default function RootLayout() {
           </div>,
           document.body
         )}
+
+      {updateResult && (
+        <UpdateDialog result={updateResult} onClose={() => setUpdateResult(null)} />
+      )}
     </div>
   );
 }

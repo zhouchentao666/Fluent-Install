@@ -18,6 +18,7 @@ export interface AppConfig {
   auto_start: boolean;
   tray_enabled: boolean;
   close_to_tray: boolean;
+  auto_check_update: boolean;
   st_fixed: boolean;
   st_fixed_manifest: boolean;
   manifest_source: string;
@@ -40,6 +41,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   auto_start: false,
   tray_enabled: true,
   close_to_tray: false,
+  auto_check_update: true,
   st_fixed: false,
   st_fixed_manifest: true,
   manifest_source: "",
@@ -117,6 +119,7 @@ export function useConfig() {
         auto_start: cfg.auto_start ?? DEFAULT_CONFIG.auto_start,
         tray_enabled: cfg.tray_enabled ?? DEFAULT_CONFIG.tray_enabled,
         close_to_tray: cfg.close_to_tray ?? DEFAULT_CONFIG.close_to_tray,
+        auto_check_update: cfg.auto_check_update ?? DEFAULT_CONFIG.auto_check_update,
         st_fixed: cfg.st_fixed ?? DEFAULT_CONFIG.st_fixed,
         st_fixed_manifest: cfg.st_fixed_manifest ?? DEFAULT_CONFIG.st_fixed_manifest,
         manifest_source: cfg.manifest_source ?? DEFAULT_CONFIG.manifest_source,

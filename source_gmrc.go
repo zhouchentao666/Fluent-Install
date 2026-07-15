@@ -110,5 +110,9 @@ func (ctx *unlockContext) unlockGMRC() UnlockResult {
 		return UnlockResult{Success: false, Message: "GMRC 未能下载任何 manifest"}
 	}
 
+	if ctx.manifestOnly {
+		return UnlockResult{Success: true, Message: fmt.Sprintf("GMRC 已下载 %d 个 manifest 文件", successCount)}
+	}
+
 	return ctx.writeSteamToolsResultWithManifestMap(validDepots, depotManifestMap, "GMRC")
 }

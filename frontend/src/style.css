@@ -70,6 +70,14 @@
   app-region: no-drag;
 }
 
+/* Override the inherited --wails-draggable: drag for interactive controls
+   (window buttons, inputs, etc.) so clicking them does not drag the window. */
+[data-wails-no-drag] {
+  --wails-draggable: none;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
 .custom-scrollbar::-webkit-scrollbar {
   width: 4px;
   height: 4px;

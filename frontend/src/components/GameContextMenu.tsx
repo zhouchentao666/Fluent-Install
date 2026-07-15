@@ -23,6 +23,7 @@ import { Browser } from "@wailsio/runtime";
 import { useConfig } from "@/hooks/useConfig";
 import { t } from "@/i18n";
 import CopySubmenu from "./CopySubmenu";
+import ManifestSourceSubmenu from "./ManifestSourceSubmenu";
 
 interface Game {
   appid: string;
@@ -68,7 +69,12 @@ export default function GameContextMenu({
   const [submenuOpen, setSubmenuOpen] = useState(false);
   const [submenuPos, setSubmenuPos] = useState({ x: 0, y: 0 });
   const [copyItemRef, setCopyItemRef] = useState<HTMLButtonElement | null>(null);
-  const submenuHover = useRef(0);
+  const copyCloseTimer = useRef<number | null>(null);
+
+  const [manifestSubmenuOpen, setManifestSubmenuOpen] = useState(false);
+  const [manifestSubmenuPos, setManifestSubmenuPos] = useState({ x: 0, y: 0 });
+  const [manifestItemRef, setManifestItemRef] = useState<HTMLButtonElement | null>(null);
+  const manifestCloseTimer = useRef<number | null>(null);
 
   useLayoutEffect(() => {
     if (!menuRef.current) return;
@@ -104,6 +110,13 @@ export default function GameContextMenu({
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [onClose]);
+
+  useEffect(() => {
+    return () => {
+      if (copyCloseTimer.current !== null) clearTimeout(copyCloseTimer.current);
+      if (manifestCloseTimer.current !== null) clearTimeout(manifestCloseTimer.current);
+    };
+  }, []);
 
   const openStorePage = () => {
     Browser.OpenURL(`https://store.steampowered.com/app/${game.appid}`);
@@ -197,6 +210,12 @@ export default function GameContextMenu({
           hasSubmenu: true,
         },
         {
+          id: "getmanifest",
+          label: t("get_manifest", lang),
+          icon: <Database20Regular className="size-4" />,
+          hasSubmenu: true,
+        },
+        {
           id: "store",
           label: t("view_store_page", lang),
           icon: <Cart20Regular className="size-4" />,
@@ -236,20 +255,58 @@ export default function GameContextMenu({
         },
       ];
 
+  const clearCopyTimer = () => {
+    if (copyCloseTimer.current !== null) {
+      clearTimeout(copyCloseTimer.current);
+      copyCloseTimer.current = null;
+    }
+  };
+
+  const clearManifestTimer = () => {
+    if (manifestCloseTimer.current !== null) {
+      clearTimeout(manifestCloseTimer.current);
+      manifestCloseTimer.current = null;
+    }
+  };
+
+  // Open the copy submenu. Uses a small grace delay on close so the mouse can
+  // travel from the parent item across to the submenu without it vanishing.
   const openSubmenu = () => {
-    submenuHover.current += 1;
+    clearCopyTimer();
+    clearManifestTimer();
+    setManifestSubmenuOpen(false);
     if (copyItemRef) {
       const rect = copyItemRef.getBoundingClientRect();
-      setSubmenuPos({ x: rect.right + 4, y: rect.top });
+      setSubmenuPos({ x: rect.right, y: rect.top });
     }
     setSubmenuOpen(true);
   };
 
-  const closeSubmenu = () => {
-    submenuHover.current = Math.max(0, submenuHover.current - 1);
-    if (submenuHover.current === 0) {
+  const scheduleCloseSubmenu = () => {
+    clearCopyTimer();
+    copyCloseTimer.current = window.setTimeout(() => {
       setSubmenuOpen(false);
+      copyCloseTimer.current = null;
+    }, 200);
+  };
+
+  const openManifestSubmenu = () => {
+    clearCopyTimer();
+    clearManifestTimer();
+    setSubmenuOpen(false);
+    if (manifestItemRef) {
+      const rect = manifestItemRef.getBoundingClientRect();
+      setManifestSubmenuPos({ x: rect.right, y: rect.top });
     }
+    setManifestSubmenuOpen(true);
+  };
+
+  const scheduleCloseManifestSubmenu = () => {
+    clearManifestTimer();
+    manifestCloseTimer.current = window.setTimeout(() => {
+      setManifestSubmenuOpen(false);
+      manifestCloseTimer.current = null;
+    }, 200);
   };
 
   return createPortal(
@@ -271,17 +328,18 @@ export default function GameContextMenu({
           <div className="flex flex-col py-1">
             {menuItems.map((item) => {
               const isCopy = item.id === "copy";
+              const isManifest = item.id === "getmanifest";
               return (
                 <button
                   key={item.id}
-                  ref={isCopy ? setCopyItemRef : undefined}
+                  ref={isCopy ? setCopyItemRef : isManifest ? setManifestItemRef : undefined}
                   type="button"
                   disabled={item.disabled}
                   onClick={() => {
-                    if (!item.disabled && !isCopy) item.onClick?.();
+                    if (!item.disabled && !isCopy && !isManifest) item.onClick?.();
                   }}
-                  onMouseEnter={isCopy ? openSubmenu : undefined}
-                  onMouseLeave={isCopy ? closeSubmenu : undefined}
+                  onMouseEnter={isCopy ? openSubmenu : isManifest ? openManifestSubmenu : undefined}
+                  onMouseLeave={isCopy ? scheduleCloseSubmenu : isManifest ? scheduleCloseManifestSubmenu : undefined}
                   className={cn(
                     "flex items-center justify-between gap-3 px-3 py-2 text-sm text-left",
                     "hover:bg-black/5 dark:hover:bg-white/10 transition-colors",
@@ -306,7 +364,17 @@ export default function GameContextMenu({
             position={submenuPos}
             onClose={onClose}
             onMouseEnter={openSubmenu}
-            onMouseLeave={closeSubmenu}
+            onMouseLeave={scheduleCloseSubmenu}
+          />
+        )}
+
+        {manifestSubmenuOpen && manifestItemRef && (
+          <ManifestSourceSubmenu
+            game={game}
+            position={manifestSubmenuPos}
+            onClose={onClose}
+            onMouseEnter={openManifestSubmenu}
+            onMouseLeave={scheduleCloseManifestSubmenu}
           />
         )}
       </>

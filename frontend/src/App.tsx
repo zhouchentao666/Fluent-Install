@@ -9,6 +9,7 @@ import SteamlessPage from "./pages/SteamlessPage";
 import ResourcePage from "./pages/ResourcePage";
 import SettingsPage from "./pages/SettingsPage";
 import UnlockLogWindow from "./components/UnlockLogWindow";
+import GetManifestLogWindow from "./components/GetManifestLogWindow";
 import KernelSelectWindow from "./components/KernelSelectWindow";
 import { GetConfig } from "../bindings/FluentInstallWails/app";
 import { applyConfig, DEFAULT_CONFIG, type AppConfig } from "./hooks/useConfig";
@@ -36,6 +37,9 @@ export default function App() {
   if (view === "unlocklog") {
     return <UnlockLogWindow />;
   }
+  if (view === "manifestlog") {
+    return <GetManifestLogWindow />;
+  }
   if (view === "kernelselect") {
     return <KernelSelectWindow />;
   }
@@ -57,6 +61,7 @@ export default function App() {
         auto_start: cfg.auto_start ?? DEFAULT_CONFIG.auto_start,
         tray_enabled: cfg.tray_enabled ?? DEFAULT_CONFIG.tray_enabled,
         close_to_tray: cfg.close_to_tray ?? DEFAULT_CONFIG.close_to_tray,
+        auto_check_update: cfg.auto_check_update ?? DEFAULT_CONFIG.auto_check_update,
         st_fixed: cfg.st_fixed ?? DEFAULT_CONFIG.st_fixed,
         st_fixed_manifest: cfg.st_fixed_manifest ?? DEFAULT_CONFIG.st_fixed_manifest,
         manifest_source: cfg.manifest_source ?? DEFAULT_CONFIG.manifest_source,
