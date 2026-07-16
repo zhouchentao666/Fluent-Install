@@ -1,8 +1,8 @@
 import SettingsExpandar, {
   SettingsExpandarDetail,
 } from "@/components/settings/SettingsExpandar";
-import { Palette, Type, Info, RefreshCw, Image, Cpu, Sun, Moon, Monitor, Aperture, Globe, Power, Rss, ListPlus, Trash2, Plus } from "lucide-react";
-import { useConfig, type AppConfig } from "@/hooks/useConfig";
+import { Palette, Type, Info, RefreshCw, Image, Cpu, Sun, Moon, Monitor, Aperture, Globe, Power, Rss, ListPlus, Trash2, Plus, FolderOpen, GripVertical } from "lucide-react";
+import { useConfig, type AppConfig, type SidebarItemConfig } from "@/hooks/useConfig";
 import FluentSwitch from "@/components/FluentSwitch";
 import {
   SelectCustomBackground,
@@ -16,11 +16,27 @@ import {
   SetCloseToTray,
   GetAutoStartStatus,
   SetManifestListener,
+  GetSteamPathInfo,
+  SetCustomSteamPath,
+  SetOstLuaPath,
+  SelectFolder,
 } from "../../bindings/FluentInstallWails/app";
-import type { OSTKernelStatus, OSTKernelResult } from "../../bindings/FluentInstallWails/models";
+import type { OSTKernelStatus, OSTKernelResult, SteamPathInfo } from "../../bindings/FluentInstallWails/models";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { t, LANGUAGE_LABELS } from "@/i18n";
+import {
+  Games20Regular,
+  Library20Regular,
+  Certificate20Regular,
+  ShieldKeyhole20Regular,
+  Games24Regular,
+  Heart20Regular,
+  Home20Regular,
+  Search20Regular,
+} from "@fluentui/react-icons";
+import * as $models from "../../bindings/FluentInstallWails/models";
+import { Reorder } from "framer-motion";
 
 const THEME_OPTIONS: { value: AppConfig["theme"]; labelKey: Parameters<typeof t>[0]; icon: React.ReactNode }[] = [
   { value: "light", labelKey: "theme_light", icon: <Sun className="w-3.5 h-3.5" /> },
@@ -95,6 +111,81 @@ function SegmentedControl<T extends string>({ value, options, onChange }: Segmen
         </button>
       ))}
     </div>
+  );
+}
+
+const SIDEBAR_ITEM_CONFIG: Record<string, { icon: React.ReactNode; labelKey: Parameters<typeof t>[0] }> = {
+  launcher: { icon: <Games20Regular className="w-4 h-4" />, labelKey: "launcher" },
+  resources: { icon: <Library20Regular className="w-4 h-4" />, labelKey: "resources" },
+  drm: { icon: <Certificate20Regular className="w-4 h-4" />, labelKey: "drm" },
+  steamless: { icon: <ShieldKeyhole20Regular className="w-4 h-4" />, labelKey: "steamless" },
+  uplay: { icon: <Games24Regular className="w-4 h-4" />, labelKey: "uplay" },
+  donate: { icon: <Heart20Regular className="w-4 h-4" />, labelKey: "donate" },
+};
+
+function SidebarSettings() {
+  const { config, save, language: lang } = useConfig();
+  const [items, setItems] = useState<SidebarItemConfig[]>([]);
+
+  useEffect(() => {
+    const sorted = [...config.sidebar_items].sort((a, b) => a.order - b.order);
+    setItems(sorted);
+  }, [config.sidebar_items]);
+
+  const handleReorder = (newItems: SidebarItemConfig[]) => {
+    const reordered = newItems.map((item, index) => ({
+      ...item,
+      order: index,
+    }));
+    setItems(reordered);
+    save({ sidebar_items: reordered });
+  };
+
+  const handleToggle = (id: string, visible: boolean) => {
+    const updated = items.map((item) =>
+      item.id === id ? { ...item, visible } : item
+    );
+    setItems(updated);
+    save({ sidebar_items: updated });
+  };
+
+  return (
+    <Reorder.Group
+      axis="y"
+      values={items}
+      onReorder={handleReorder}
+      className="space-y-2"
+    >
+      {items.map((item) => {
+        const config_item = SIDEBAR_ITEM_CONFIG[item.id];
+        if (!config_item) return null;
+
+        return (
+          <Reorder.Item
+            key={item.id}
+            value={item}
+            className="flex items-center justify-between py-2 px-3 bg-white/30 dark:bg-black/30 rounded-lg border border-black/5 dark:border-white/5 cursor-move"
+          >
+            <div className="flex items-center gap-3">
+              <GripVertical className="w-4 h-4 text-muted-foreground" />
+              <div className="flex items-center gap-2">
+                {config_item.icon}
+                <span className="text-sm">{t(config_item.labelKey, lang)}</span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <FluentSwitch
+                checked={item.visible}
+                onChange={(checked) => handleToggle(item.id, checked)}
+              />
+              <span className="text-xs text-muted-foreground w-8">
+                {item.visible ? t("sidebar_show", lang) : t("sidebar_hide", lang)}
+              </span>
+            </div>
+          </Reorder.Item>
+        );
+      })}
+    </Reorder.Group>
   );
 }
 
@@ -312,6 +403,22 @@ export default function SettingsPage() {
               />
             }
           />
+
+          <SettingsExpandar
+            title={t("startup_page", lang)}
+            subtitle={t("startup_page_hint", lang)}
+            icon={<Home20Regular className="w-5 h-5 text-foreground/70" />}
+            trailing={
+              <SegmentedControl
+                value={config.startup_page}
+                options={[
+                  { value: "home", label: t("home", lang), icon: <Home20Regular className="w-3.5 h-3.5" /> },
+                  { value: "search", label: t("search", lang), icon: <Search20Regular className="w-3.5 h-3.5" /> },
+                ]}
+                onChange={(value) => save({ startup_page: value })}
+              />
+            }
+          />
         </div>
       </div>
 
@@ -354,6 +461,14 @@ export default function SettingsPage() {
               />
             }
           />
+
+          <SettingsExpandar
+            title={t("steam_path_settings", lang)}
+            subtitle={t("steam_path_settings_hint", lang)}
+            icon={<FolderOpen className="w-5 h-5 text-foreground/70" />}
+          >
+            <SteamPathSettings />
+          </SettingsExpandar>
         </div>
       </div>
 
@@ -487,6 +602,14 @@ export default function SettingsPage() {
               />
             }
           />
+
+          <SettingsExpandar
+            title={t("sidebar_settings", lang)}
+            subtitle={t("sidebar_settings_hint", lang)}
+            icon={<ListPlus className="w-5 h-5 text-foreground/70" />}
+          >
+            <SidebarSettings />
+          </SettingsExpandar>
         </div>
       </div>
 
@@ -699,8 +822,219 @@ export default function SettingsPage() {
               />
             }
           />
+
+          <SettingsExpandar
+            title={t("quick_links", lang)}
+            subtitle={t("quick_links_hint", lang)}
+            icon={<Rss className="w-5 h-5 text-foreground/70" />}
+          >
+            <div className="flex flex-wrap gap-2 pt-1">
+              <a
+                href="https://space.bilibili.com/3537117584034752"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-[#FB7299] text-white text-sm hover:opacity-90 transition-opacity"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M17.813 4.653h.85c.362 0 .654.292.654.654v9.58c0 .362-.292.654-.654.654h-.85c-.362 0-.654-.292-.654-.654v-9.58c0-.362.292-.654.654-.654zm-12.476 0h.85c.362 0 .654.292.654.654v9.58c0 .362-.292.654-.654.654h-.85c-.362 0-.654-.292-.654-.654v-9.58c0-.362.292-.654.654-.654zM6.4 7.266v6.727h2.09v-3.91c0-.362.292-.654.654-.654h5.712c.362 0 .654.292.654.654v3.91h2.09V7.266H6.4zm3.394 4.163v2.564h2.412v-2.564H9.794zm-5.37 5.627h14.152c.362 0 .654.292.654.654v.85c0 .362-.292.654-.654.654H4.424c-.362 0-.654-.292-.654-.654v-.85c0-.362.292-.654.654-.654z"/>
+                </svg>
+                {t("bilibili", lang)}
+              </a>
+              <a
+                href="https://github.com/zhouchentao666/Fluent-Install"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-[#24292e] text-white text-sm hover:opacity-90 transition-opacity"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.245-1.695-.425-.225-1.05-.78-.015-.795.975-.015 1.68.9 1.905 1.275.78 1.305 2.025.945 2.52.72.075-.57.3-.945.54-1.17-1.935-.21-3.975-.975-3.975-4.32 0-.975.345-1.77.915-2.385-.09-.225-.405-1.14.09-2.37 0 0 .765-.24 2.505.915A8.747 8.747 0 0112 6.12c.78 0 1.56.105 2.28.3 1.74-1.155 2.505-.915 2.505-.915.495 1.23.18 2.145.09 2.37.57.615.915 1.41.915 2.385 0 3.36-2.04 4.095-3.975 4.32.315.27.585.78.585 1.575 0 1.14-.015 2.04-.015 2.34 0 .315.225.69.84.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+                </svg>
+                GitHub
+              </a>
+              <a
+                href="https://t.me/+vTrqXKpRJE9kNmVl"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-[#0088cc] text-white text-sm hover:opacity-90 transition-opacity"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.562 8.161c-.18 1.897-.962 6.502-1.359 8.627-.168.9-.5 1.201-.82 1.23-.697.064-1.226-.461-1.901-.903-1.053-.69-1.653-1.124-2.676-1.799-1.185-.78-.417-1.21.258-1.911.177-.184 3.247-2.977 3.316-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.139-5.062 3.345-.479.328-.913.488-1.302.481-.428-.009-1.252-.242-1.865-.442-.752-.244-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.831-2.529 6.998-3.015 3.332-1.386 4.025-1.627 4.477-1.635.099-.002.321.023.465.141.121.1.155.232.17.329.016.094.036.31.021.476z"/>
+                </svg>
+                {t("telegram", lang)}
+              </a>
+              <a
+                href="https://pd.qq.com/s/fg1vd0v17"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-[#12B7F5] text-white text-sm hover:opacity-90 transition-opacity"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12.003 2c-5.522 0-10 4.478-10 10s4.478 10 10 10 10-4.478 10-10-4.478-10-10-10zm4.615 5.615c.425.425.425 1.11 0 1.535l-6.462 6.462c-.213.213-.49.32-.768.32s-.555-.107-.768-.32l-2.769-2.769c-.425-.425-.425-1.11 0-1.535s1.11-.425 1.535 0l2.002 2.002 5.697-5.695c.425-.425 1.11-.425 1.535 0z"/>
+                </svg>
+                {t("qq_channel", lang)}
+              </a>
+              <a
+                href="https://zhouchentao666.github.io/Fluent-Install/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-sm hover:opacity-90 transition-opacity"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M4 19.5A2.5 2.5 0 016.5 17H20"/>
+                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/>
+                </svg>
+                {t("docs", lang)}
+              </a>
+            </div>
+          </SettingsExpandar>
         </div>
       </div>
+    </div>
+  );
+}
+
+function SteamPathSettings() {
+  const { language: lang } = useConfig();
+  const [pathInfo, setPathInfo] = useState<$models.SteamPathInfo | null>(null);
+  const [customPath, setCustomPath] = useState("");
+  const [ostLuaPath, setOstLuaPath] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    GetSteamPathInfo().then((info) => {
+      setPathInfo(info);
+      setCustomPath(info.custom_path || "");
+      setOstLuaPath(info.ost_lua_path || "");
+    });
+  }, []);
+
+  const handleSelectSteamFolder = async () => {
+    const folder = await SelectFolder();
+    if (folder) {
+      setCustomPath(folder);
+    }
+  };
+
+  const handleResetSteamPath = async () => {
+    setCustomPath("");
+    await SetCustomSteamPath("");
+    const info = await GetSteamPathInfo();
+    setPathInfo(info);
+  };
+
+  const handleApplySteamPath = async () => {
+    setLoading(true);
+    setMessage("");
+    try {
+      await SetCustomSteamPath(customPath);
+      const info = await GetSteamPathInfo();
+      setPathInfo(info);
+      setMessage(t("apply_success", lang));
+    } catch (e: any) {
+      setMessage(e.message || t("apply_failed", lang));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSelectOstLuaFolder = async () => {
+    const folder = await SelectFolder();
+    if (folder) {
+      setOstLuaPath(folder);
+    }
+  };
+
+  const handleApplyOstLuaPath = async () => {
+    if (!pathInfo?.has_ost_kernel) {
+      setMessage(t("ost_kernel_not_installed_hint", lang));
+      return;
+    }
+    setLoading(true);
+    setMessage("");
+    try {
+      await SetOstLuaPath(ostLuaPath);
+      const info = await GetSteamPathInfo();
+      setPathInfo(info);
+      setMessage(t("apply_success", lang));
+    } catch (e: any) {
+      setMessage(e.message || t("apply_failed", lang));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3 text-sm">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between py-1">
+          <span className="text-muted-foreground">{t("steam_path", lang)}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            value={customPath || pathInfo?.steam_path || ""}
+            onChange={(e) => setCustomPath(e.target.value)}
+            placeholder={t("steam_path_default", lang)}
+            className="flex-1 h-8 px-2 rounded-md border border-black/10 dark:border-white/10 bg-transparent text-sm"
+          />
+          <button
+            type="button"
+            onClick={handleSelectSteamFolder}
+            className="h-8 px-3 rounded-md text-xs bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 transition-colors"
+          >
+            {t("steam_path_select", lang)}
+          </button>
+          {customPath && (
+            <button
+              type="button"
+              onClick={handleResetSteamPath}
+              className="h-8 px-3 rounded-md text-xs bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 transition-colors"
+            >
+              {t("steam_path_reset", lang)}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {pathInfo?.has_ost_kernel && (
+        <div className="space-y-2 pt-2 border-t border-black/5 dark:border-white/5">
+          <div className="flex items-center justify-between py-1">
+            <span className="text-muted-foreground">{t("ost_lua_path", lang)}</span>
+            {!pathInfo.ost_toml_exists && (
+              <span className="text-xs text-orange-500">{t("ost_toml_not_found", lang)}</span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={ostLuaPath}
+              onChange={(e) => setOstLuaPath(e.target.value)}
+              placeholder={t("ost_lua_path_default", lang)}
+              className="flex-1 h-8 px-2 rounded-md border border-black/10 dark:border-white/10 bg-transparent text-sm"
+            />
+            <button
+              type="button"
+              onClick={handleSelectOstLuaFolder}
+              className="h-8 px-3 rounded-md text-xs bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 transition-colors"
+            >
+              {t("steam_path_select", lang)}
+            </button>
+            <button
+              type="button"
+              onClick={handleApplyOstLuaPath}
+              disabled={loading}
+              className="h-8 px-3 rounded-md text-xs bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
+            >
+              {loading ? "..." : t("apply_changes", lang)}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {message && (
+        <div className="text-xs text-primary pt-1">{message}</div>
+      )}
     </div>
   );
 }

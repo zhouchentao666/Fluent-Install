@@ -14,13 +14,17 @@ import {
   Certificate20Filled,
   ShieldKeyhole20Regular,
   ShieldKeyhole20Filled,
+  Games24Regular,
+  Games24Filled,
   Settings20Regular,
   Settings20Filled,
   ArrowClockwise20Regular,
   ArrowClockwise20Filled,
+  Heart20Regular,
+  Heart20Filled,
   type FluentIcon,
 } from "@fluentui/react-icons";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useConfig } from "@/hooks/useConfig";
 import { t } from "@/i18n";
 import SponsorDialog from "@/components/SponsorDialog";
@@ -28,6 +32,7 @@ import AboutDialog from "@/components/AboutDialog";
 import SteamAccountDialog from "@/components/SteamAccountDialog";
 
 interface MenuItem {
+  id: string;
   title: string;
   url: string;
   icon: FluentIcon;
@@ -35,22 +40,40 @@ interface MenuItem {
 }
 
 export default function AppSidebar() {
-  const { language: lang } = useConfig();
+  const { language: lang, config } = useConfig();
   const location = useLocation();
   const pathName = location.pathname;
   const [steamDialogOpen, setSteamDialogOpen] = useState(false);
 
   const mainItems: MenuItem[] = [
-    { title: t("home", lang), url: "/", icon: Home20Regular, activeIcon: Home20Filled },
-    { title: t("search", lang), url: "/search", icon: Search20Regular, activeIcon: Search20Filled },
+    { id: "home", title: t("home", lang), url: "/", icon: Home20Regular, activeIcon: Home20Filled },
+    { id: "search", title: t("search", lang), url: "/search", icon: Search20Regular, activeIcon: Search20Filled },
   ];
 
-  const featureItems: MenuItem[] = [
-    { title: t("launcher", lang), url: "/launcher", icon: Games20Regular, activeIcon: Games20Filled },
-    { title: t("resources", lang), url: "/resources", icon: Library20Regular, activeIcon: Library20Filled },
-    { title: t("drm", lang), url: "/drm", icon: Certificate20Regular, activeIcon: Certificate20Filled },
-    { title: t("steamless", lang), url: "/steamless", icon: ShieldKeyhole20Regular, activeIcon: ShieldKeyhole20Filled },
+  const allFeatureItems: MenuItem[] = [
+    { id: "launcher", title: t("launcher", lang), url: "/launcher", icon: Games20Regular, activeIcon: Games20Filled },
+    { id: "resources", title: t("resources", lang), url: "/resources", icon: Library20Regular, activeIcon: Library20Filled },
+    { id: "drm", title: t("drm", lang), url: "/drm", icon: Certificate20Regular, activeIcon: Certificate20Filled },
+    { id: "steamless", title: t("steamless", lang), url: "/steamless", icon: ShieldKeyhole20Regular, activeIcon: ShieldKeyhole20Filled },
+    { id: "uplay", title: t("uplay", lang), url: "/uplay", icon: Games24Regular, activeIcon: Games24Filled },
+    { id: "donate", title: t("donate", lang), url: "/donate", icon: Heart20Regular, activeIcon: Heart20Filled },
   ];
+
+  const featureItems = useMemo(() => {
+    const sidebarConfig = config.sidebar_items || [];
+    const configMap = new Map(sidebarConfig.map((item) => [item.id, item]));
+
+    return allFeatureItems
+      .filter((item) => {
+        const cfg = configMap.get(item.id);
+        return cfg?.visible !== false;
+      })
+      .sort((a, b) => {
+        const aOrder = configMap.get(a.id)?.order ?? 999;
+        const bOrder = configMap.get(b.id)?.order ?? 999;
+        return aOrder - bOrder;
+      });
+  }, [config.sidebar_items, lang]);
 
   const isItemActive = (item: MenuItem) => {
     if (item.url === "/") return pathName === "/";

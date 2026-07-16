@@ -5,6 +5,7 @@ package main
 
 import (
 	"bytes"
+	_ "embed"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,6 +16,12 @@ import (
 
 	"golang.org/x/sys/windows"
 )
+
+// steamAPI64DLL 内嵌的官方 steam_api64.dll（取自 backend/steam_api64.dll），
+// 运行时解压到临时文件供加载，使 D加密授权功能不再依赖程序目录外的文件。
+//
+//go:embed resources/DRM/steam_api64.dll
+var steamAPI64DLL []byte
 
 // steamAPI 封装对 steam_api64.dll 的调用。
 type steamAPI struct {
@@ -28,10 +35,10 @@ type ticketResult struct {
 	ticket  []byte
 }
 
-func newSteamAPI(logger func(string)) (*steamAPI, error) {
-	dllPath := findSteamAPI64()
+func (a *App) newSteamAPI(logger func(string)) (*steamAPI, error) {
+	dllPath := a.findSteamAPI64()
 	if dllPath == "" {
-		return nil, fmt.Errorf("缺少核心组件 steam_api64.dll！请确保该文件存在于程序目录下")
+		return nil, fmt.Errorf("缺少核心组件 steam_api64.dll！内嵌资源解压失败，请检查临时目录写入权限")
 	}
 	d, err := windows.LoadDLL(dllPath)
 	if err != nil {
@@ -40,7 +47,9 @@ func newSteamAPI(logger func(string)) (*steamAPI, error) {
 	return &steamAPI{dll: d, log: logger}, nil
 }
 
-func findSteamAPI64() string {
+// findSteamAPI64 依次在程序目录、上级 resources 目录寻找 steam_api64.dll，
+// 若均不存在则解压内嵌的 steam_api64.dll 到临时文件并返回其路径。
+func (a *App) findSteamAPI64() string {
 	base := ""
 	if exe, err := os.Executable(); err == nil {
 		base = filepath.Dir(exe)
@@ -55,7 +64,24 @@ func findSteamAPI64() string {
 			return c
 		}
 	}
-	return ""
+	// 回退：解压内嵌的 steam_api64.dll 到临时目录
+	return a.extractEmbeddedSteamAPI()
+}
+
+// extractEmbeddedSteamAPI 将内嵌的 steam_api64.dll 解压到系统临时目录（固定文件名，避免重复写入），
+// 返回解压后的路径；失败时返回空字符串。
+func (a *App) extractEmbeddedSteamAPI() string {
+	if len(steamAPI64DLL) == 0 {
+		return ""
+	}
+	dst := filepath.Join(os.TempDir(), "fluentinstall_steam_api64.dll")
+	if fi, err := os.Stat(dst); err == nil && fi.Size() == int64(len(steamAPI64DLL)) {
+		return dst
+	}
+	if err := os.WriteFile(dst, steamAPI64DLL, 0644); err != nil {
+		return ""
+	}
+	return dst
 }
 
 func (s *steamAPI) findProc(names ...string) *windows.Proc {

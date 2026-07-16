@@ -26,8 +26,8 @@ type AppConfig struct {
 	AutoCheckUpdate        bool              `json:"auto_check_update"`         // automatically check for updates on startup
 
 	// Version-mode settings (only meaningful for SteamTools / OpenSteamTools).
-	StFixed          bool `json:"st_fixed"`          // new ST/OST files default to fixed version
-	StFixedManifest  bool `json:"st_fixed_manifest"` // auto-repair missing manifests when toggling to fixed version
+	StFixed         bool `json:"st_fixed"`          // new ST/OST files default to fixed version
+	StFixedManifest bool `json:"st_fixed_manifest"` // auto-repair missing manifests when toggling to fixed version
 
 	// Manifest source management.
 	ManifestSource  string   `json:"manifest_source"`  // selected manifest source id
@@ -35,6 +35,19 @@ type AppConfig struct {
 
 	// Manifest source listener (writes/removes the special 9.lua file).
 	ManifestListener bool `json:"manifest_listener"` // 清单源监听 (9.lua) enabled
+
+	// Sidebar items configuration.
+	SidebarItems []SidebarItemConfig `json:"sidebar_items"` // 侧栏项目配置
+
+	// Startup page configuration.
+	StartupPage string `json:"startup_page"` // 启动后打开的页面: home, search
+}
+
+// SidebarItemConfig represents a single sidebar item configuration.
+type SidebarItemConfig struct {
+	ID      string `json:"id"`      // 项目ID
+	Visible bool   `json:"visible"` // 是否显示
+	Order   int    `json:"order"`   // 排序顺序
 }
 
 // DefaultConfig returns the default application configuration.
@@ -61,6 +74,17 @@ func DefaultConfig() AppConfig {
 		ManifestSource:   "",
 		ManifestSources:  []string{},
 		ManifestListener: false,
+
+		SidebarItems: []SidebarItemConfig{
+			{ID: "launcher", Visible: true, Order: 0},
+			{ID: "resources", Visible: true, Order: 1},
+			{ID: "drm", Visible: true, Order: 2},
+			{ID: "steamless", Visible: true, Order: 3},
+			{ID: "uplay", Visible: true, Order: 4},
+			{ID: "donate", Visible: true, Order: 5},
+		},
+
+		StartupPage: "home",
 	}
 }
 
@@ -154,6 +178,8 @@ func (cm *configManager) save() error {
 	all["manifest_source"] = cm.config.ManifestSource
 	all["manifest_sources"] = cm.config.ManifestSources
 	all["manifest_listener"] = cm.config.ManifestListener
+	all["sidebar_items"] = cm.config.SidebarItems
+	all["startup_page"] = cm.config.StartupPage
 
 	data, err := json.MarshalIndent(all, "", "  ")
 	if err != nil {

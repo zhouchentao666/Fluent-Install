@@ -812,7 +812,7 @@ func (a *App) FixE0Error(appid int64, steamid int64) DrmResult {
 // ExtractAuthCode 提取票证并提交到服务器换取 Tools 授权码。
 func (a *App) ExtractAuthCode(appid int64) DrmResult {
 	a.drmLog("extractor", fmt.Sprintf("正在为 AppID %d 提取授权码...", appid))
-	api, err := newSteamAPI(func(m string) { a.drmLog("extractor", m) })
+	api, err := a.newSteamAPI(func(m string) { a.drmLog("extractor", m) })
 	if err != nil {
 		return DrmResult{false, err.Error()}
 	}
@@ -861,7 +861,7 @@ func (a *App) ExtractAuthCode(appid int64) DrmResult {
 // ExtractCwFile 在本地离线生成 CW 文件（CWSQ 格式）。
 func (a *App) ExtractCwFile(appid int64) DrmResult {
 	a.drmLog("extractor", fmt.Sprintf("正在为 AppID %d 本地提取 CW 文件...", appid))
-	api, err := newSteamAPI(func(m string) { a.drmLog("extractor", m) })
+	api, err := a.newSteamAPI(func(m string) { a.drmLog("extractor", m) })
 	if err != nil {
 		return DrmResult{false, err.Error()}
 	}

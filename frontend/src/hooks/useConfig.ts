@@ -3,6 +3,12 @@ import { GetConfig, SetConfig, ApplyWindowEffect, GetLanguage } from "../../bind
 import { Events } from "@wailsio/runtime";
 import { type Language, DEFAULT_LANGUAGE } from "@/i18n";
 
+export interface SidebarItemConfig {
+  id: string;
+  visible: boolean;
+  order: number;
+}
+
 export interface AppConfig {
   theme: "light" | "dark" | "auto";
   accent_color: "black" | "blue" | "purple" | "green" | "orange" | "red" | "pink";
@@ -24,6 +30,10 @@ export interface AppConfig {
   manifest_source: string;
   manifest_sources: string[];
   manifest_listener: boolean;
+  // 侧栏项目配置
+  sidebar_items: SidebarItemConfig[];
+  // 启动页面配置
+  startup_page: "home" | "search";
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -47,6 +57,17 @@ export const DEFAULT_CONFIG: AppConfig = {
   manifest_source: "",
   manifest_sources: [],
   manifest_listener: false,
+  // 侧栏项目默认配置
+  sidebar_items: [
+    { id: "launcher", visible: true, order: 0 },
+    { id: "resources", visible: true, order: 1 },
+    { id: "drm", visible: true, order: 2 },
+    { id: "steamless", visible: true, order: 3 },
+    { id: "uplay", visible: true, order: 4 },
+    { id: "donate", visible: true, order: 5 },
+  ],
+  // 启动页面默认配置
+  startup_page: "home",
 };
 
 const ACCENT_COLORS: Record<string, string> = {
@@ -125,6 +146,8 @@ export function useConfig() {
         manifest_source: cfg.manifest_source ?? DEFAULT_CONFIG.manifest_source,
         manifest_sources: (cfg.manifest_sources as string[]) ?? DEFAULT_CONFIG.manifest_sources,
         manifest_listener: cfg.manifest_listener ?? DEFAULT_CONFIG.manifest_listener,
+        sidebar_items: (cfg.sidebar_items as SidebarItemConfig[]) ?? DEFAULT_CONFIG.sidebar_items,
+        startup_page: (cfg.startup_page as AppConfig["startup_page"]) ?? DEFAULT_CONFIG.startup_page,
       };
       setConfigState(merged);
       setLanguage((resolvedLang as Language) || DEFAULT_LANGUAGE);

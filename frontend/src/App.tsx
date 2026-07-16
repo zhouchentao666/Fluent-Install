@@ -6,13 +6,15 @@ import SearchPage from "./pages/SearchPage";
 import LauncherPage from "./pages/LauncherPage";
 import DrmPage from "./pages/DrmPage";
 import SteamlessPage from "./pages/SteamlessPage";
+import UplayPage from "./pages/UplayPage";
 import ResourcePage from "./pages/ResourcePage";
 import SettingsPage from "./pages/SettingsPage";
+import DonatePage from "./pages/DonatePage";
 import UnlockLogWindow from "./components/UnlockLogWindow";
 import GetManifestLogWindow from "./components/GetManifestLogWindow";
 import KernelSelectWindow from "./components/KernelSelectWindow";
 import { GetConfig } from "../bindings/FluentInstallWails/app";
-import { applyConfig, DEFAULT_CONFIG, type AppConfig } from "./hooks/useConfig";
+import { applyConfig, DEFAULT_CONFIG, type AppConfig, type SidebarItemConfig } from "./hooks/useConfig";
 
 const router = createMemoryRouter([
   {
@@ -25,6 +27,8 @@ const router = createMemoryRouter([
       { path: "resources", element: <ResourcePage /> },
       { path: "drm", element: <DrmPage /> },
       { path: "steamless", element: <SteamlessPage /> },
+      { path: "uplay", element: <UplayPage /> },
+      { path: "donate", element: <DonatePage /> },
       { path: "settings", element: <SettingsPage /> },
     ],
   },
@@ -67,6 +71,8 @@ export default function App() {
         manifest_source: cfg.manifest_source ?? DEFAULT_CONFIG.manifest_source,
         manifest_sources: (cfg.manifest_sources as string[]) ?? DEFAULT_CONFIG.manifest_sources,
         manifest_listener: cfg.manifest_listener ?? DEFAULT_CONFIG.manifest_listener,
+        sidebar_items: (cfg.sidebar_items as SidebarItemConfig[]) ?? DEFAULT_CONFIG.sidebar_items,
+        startup_page: (cfg.startup_page as AppConfig["startup_page"]) ?? DEFAULT_CONFIG.startup_page,
       };
       applyConfig(merged);
     });

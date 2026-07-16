@@ -29,23 +29,23 @@ import (
 // ── 常量（与 steamless.py 保持一致） ────────────────────────────────────────
 
 const (
-	imageDosHeaderSize         = 64
-	imageFileHeaderSize        = 20
-	imageOptionalHeader32Size  = 224
-	imageOptionalHeader64Size  = 240
-	imageNtHeaders32Size       = 4 + imageFileHeaderSize + imageOptionalHeader32Size
-	imageNtHeaders64Size       = 4 + imageFileHeaderSize + imageOptionalHeader64Size
-	imageSectionHeaderSize     = 40
-	imageTlsDirectory32Size    = 24
-	imageTlsDirectory64Size    = 40
-	imageFileMachineI386       = 332
-	imageFileMachineAmd64       = 34404
-	imageNtOptionalHdr32Magic  = 267
-	imageNtOptionalHdr64Magic  = 523
-	imageDirectoryEntryTLS     = 9
-	steamStubV3_0Signature     = 3235823838
-	steamStubV3_1Signature     = 3235823839
-	stubFlagNoEncryption       = 4
+	imageDosHeaderSize        = 64
+	imageFileHeaderSize       = 20
+	imageOptionalHeader32Size = 224
+	imageOptionalHeader64Size = 240
+	imageNtHeaders32Size      = 4 + imageFileHeaderSize + imageOptionalHeader32Size
+	imageNtHeaders64Size      = 4 + imageFileHeaderSize + imageOptionalHeader64Size
+	imageSectionHeaderSize    = 40
+	imageTlsDirectory32Size   = 24
+	imageTlsDirectory64Size   = 40
+	imageFileMachineI386      = 332
+	imageFileMachineAmd64     = 34404
+	imageNtOptionalHdr32Magic = 267
+	imageNtOptionalHdr64Magic = 523
+	imageDirectoryEntryTLS    = 9
+	steamStubV3_0Signature    = 3235823838
+	steamStubV3_1Signature    = 3235823839
+	stubFlagNoEncryption      = 4
 )
 
 func alignUp(value, alignment uint32) uint32 {
@@ -132,7 +132,7 @@ func xteaDecryptPass2(keys []uint32, v1, v2 uint32, rounds int) (uint32, uint32)
 		v2 = (v2 - (t ^ s + keys[s>>11&3]&mask)) & mask
 		s = (s - delta) & mask
 		t = ((v2<<4)&mask ^ v2>>5) + v2
-		v1 = (v1 - (t^s + keys[s&3]&mask)) & mask
+		v1 = (v1 - (t ^ s + keys[s&3]&mask)) & mask
 	}
 	return v1, v2
 }
@@ -898,7 +898,7 @@ opcode:
 		_, p = parseModRM(code, p)
 		return p - off, nil
 	case op >= 0x00 && op <= 0x3D: // add/or/adc/sbb/and/sub/xor/cmp
-		if (op & 0x07) == 0x04 || (op&0x07) == 0x05 {
+		if (op&0x07) == 0x04 || (op&0x07) == 0x05 {
 			// 累加器立即数形式（al/eax, imm）
 			if op == 0x05 || op == 0x0D || op == 0x15 || op == 0x1D ||
 				op == 0x25 || op == 0x2D || op == 0x35 || op == 0x3D {
@@ -1325,11 +1325,11 @@ func (variant21x86) process(pe *peFile, opts steamlessOptions, logFn func(string
 // ── DSS Protector ───────────────────────────────────────────────────────────
 
 type dssInfo struct {
-	dosKey      uint32
-	xorConst    uint32
-	headerVA    uint64
-	dsstext     *peSection
-	bind        *peSection
+	dosKey   uint32
+	xorConst uint32
+	headerVA uint64
+	dsstext  *peSection
+	bind     *peSection
 }
 
 func detectDSS(pe *peFile) *dssInfo {
@@ -1413,8 +1413,8 @@ func tryUnwrapDSS(pe *peFile, info *dssInfo, opts steamlessOptions, logFn func(s
 	steamstubEPRVA := bind.virtualAddress + uint32(stubOff)
 	logFn(fmt.Sprintf("[DSS] SteamStub EP located at RVA 0x%X (bind offset 0x%X)", steamstubEPRVA, stubOff))
 	var patterns []struct {
-		pat     string
-		immOff  int
+		pat    string
+		immOff int
 	}
 	if pe.is64 {
 		patterns = []struct {
@@ -2085,4 +2085,233 @@ func (a *App) SteamlessLaunch(path string) SteamlessResult {
 // logFnSafe 供 rebuildImportDirectory 在脱壳流程内安全输出（忽略 app 事件）。
 func logFnSafe(m string) {
 	fmt.Printf("%s\n", m)
+}
+
+// ── Goldberg Emulator (GBE) 支持 ───────────────────────────────────────────
+
+// GoldbergRequest GBE模式请求参数
+type GoldbergRequest struct {
+	GamePath           string `json:"game_path"`
+	AppID              string `json:"app_id"`
+	UseExperimental    bool   `json:"use_experimental"`
+	UseLocalSave       bool   `json:"use_local_save"`
+	LocalSavePath      string `json:"local_save_path"`
+	GenerateInterfaces bool   `json:"generate_interfaces"`
+}
+
+// GoldbergResult GBE模式返回结果
+type GoldbergResult struct {
+	Success bool   `json:"success"`
+	Message string `json:"message"`
+}
+
+// GoldbergAvailable 检查Goldberg模拟器是否可用（内嵌DLL）
+func (a *App) GoldbergAvailable() bool {
+	// 检查是否有任何内嵌的Goldberg DLL可用
+	return len(goldbergRegularX64) > 0 || len(goldbergRegularX86) > 0
+}
+
+// DetectSteamApiDll 检测游戏目录中的steam_api DLL
+func (a *App) DetectSteamApiDll(gamePath string) []string {
+	var results []string
+	if gamePath == "" {
+		return results
+	}
+
+	var searchDir string
+	if info, err := os.Stat(gamePath); err == nil && !info.IsDir() {
+		searchDir = filepath.Dir(gamePath)
+	} else {
+		searchDir = gamePath
+	}
+
+	// 检测steam_api.dll和steam_api64.dll
+	apiFiles := []string{"steam_api.dll", "steam_api64.dll"}
+	for _, api := range apiFiles {
+		apiPath := filepath.Join(searchDir, api)
+		if fileExists(apiPath) {
+			results = append(results, api)
+		}
+	}
+
+	return results
+}
+
+// ApplyGoldbergBypass 应用Goldberg模拟器绕过
+func (a *App) ApplyGoldbergBypass(req GoldbergRequest) GoldbergResult {
+	logFn := func(m string) {
+		if a.app != nil {
+			a.app.Event.Emit("gbe:log", m)
+		}
+	}
+
+	if req.GamePath == "" {
+		return GoldbergResult{Success: false, Message: "未选择游戏文件"}
+	}
+
+	// 确定目标目录
+	var targetDir string
+	if info, err := os.Stat(req.GamePath); err == nil && !info.IsDir() {
+		targetDir = filepath.Dir(req.GamePath)
+	} else {
+		targetDir = req.GamePath
+	}
+
+	// 检测steam_api文件
+	steamApis := a.DetectSteamApiDll(req.GamePath)
+	if len(steamApis) == 0 {
+		return GoldbergResult{Success: false, Message: "未检测到steam_api(64).dll"}
+	}
+
+	for _, apiName := range steamApis {
+		apiPath := filepath.Join(targetDir, apiName)
+		backupPath := apiPath + ".bak"
+
+		// 备份原始DLL
+		if !fileExists(backupPath) {
+			if err := copyFile(apiPath, backupPath); err != nil {
+				logFn(fmt.Sprintf("[!] 备份 %s 失败: %v", apiName, err))
+				continue
+			}
+			logFn(fmt.Sprintf("[+] 已备份 %s -> %s.bak", apiName, apiName))
+		}
+
+		// 获取内嵌的Goldberg DLL数据
+		var goldbergData []byte
+		if apiName == "steam_api64.dll" {
+			if req.UseExperimental {
+				goldbergData = goldbergExperimentalX64
+			} else {
+				goldbergData = goldbergRegularX64
+			}
+		} else {
+			if req.UseExperimental {
+				goldbergData = goldbergExperimentalX86
+			} else {
+				goldbergData = goldbergRegularX86
+			}
+		}
+
+		if len(goldbergData) == 0 {
+			logFn(fmt.Sprintf("[!] 内嵌的 Goldberg DLL 不可用: %s", apiName))
+			continue
+		}
+
+		// 写入Goldberg DLL
+		if err := os.WriteFile(apiPath, goldbergData, 0644); err != nil {
+			logFn(fmt.Sprintf("[!] 写入 %s 失败: %v", apiName, err))
+			continue
+		}
+		logFn(fmt.Sprintf("[+] 已替换 %s 为 Goldberg 模拟器", apiName))
+	}
+
+	// 创建steam_settings目录
+	settingsDir := filepath.Join(targetDir, "steam_settings")
+	if !fileExists(settingsDir) {
+		if err := os.MkdirAll(settingsDir, 0755); err != nil {
+			logFn(fmt.Sprintf("[!] 创建 steam_settings 目录失败: %v", err))
+		} else {
+			logFn("[+] 已创建 steam_settings 目录")
+		}
+	}
+
+	// 写入steam_appid.txt
+	if req.AppID != "" {
+		appIdPath := filepath.Join(settingsDir, "steam_appid.txt")
+		if err := os.WriteFile(appIdPath, []byte(req.AppID), 0644); err != nil {
+			logFn(fmt.Sprintf("[!] 写入 steam_appid.txt 失败: %v", err))
+		} else {
+			logFn(fmt.Sprintf("[+] 已写入 steam_appid.txt: %s", req.AppID))
+		}
+	}
+
+	// 写入configs.user.ini（本地存档配置）
+	if req.UseLocalSave && req.LocalSavePath != "" {
+		configPath := filepath.Join(settingsDir, "configs.user.ini")
+		configContent := fmt.Sprintf(`[user::saves]
+local_save_path = %s
+`, req.LocalSavePath)
+		if err := os.WriteFile(configPath, []byte(configContent), 0644); err != nil {
+			logFn(fmt.Sprintf("[!] 写入 configs.user.ini 失败: %v", err))
+		} else {
+			logFn(fmt.Sprintf("[+] 已配置本地存档路径: %s", req.LocalSavePath))
+		}
+	}
+
+	// 生成steam_interfaces.txt（如果需要）
+	if req.GenerateInterfaces {
+		logFn("[*] 生成 steam_interfaces.txt...")
+		// 从备份的原始DLL中提取接口信息
+		for _, apiName := range steamApis {
+			backupPath := filepath.Join(targetDir, apiName+".bak")
+			if fileExists(backupPath) {
+				interfaces := extractSteamInterfaces(backupPath)
+				if len(interfaces) > 0 {
+					interfacesPath := filepath.Join(settingsDir, "steam_interfaces.txt")
+					content := strings.Join(interfaces, "\n") + "\n"
+					if err := os.WriteFile(interfacesPath, []byte(content), 0644); err != nil {
+						logFn(fmt.Sprintf("[!] 写入 steam_interfaces.txt 失败: %v", err))
+					} else {
+						logFn(fmt.Sprintf("[+] 已生成 steam_interfaces.txt (%d 个接口)", len(interfaces)))
+					}
+				}
+			}
+		}
+	}
+
+	logFn("[+] Goldberg 模拟器应用完成")
+	return GoldbergResult{Success: true, Message: "Goldberg 模拟器已成功应用"}
+}
+
+// extractSteamInterfaces 从原始DLL中提取Steam接口信息
+func extractSteamInterfaces(dllPath string) []string {
+	// 常见的Steam接口名称列表
+	interfaceNames := []string{
+		"SteamClient",
+		"SteamGameServer",
+		"SteamGameServerStats",
+		"SteamUser",
+		"SteamFriends",
+		"SteamUtils",
+		"SteamMatchMaking",
+		"SteamMatchMakingServers",
+		"STEAMUSERSTATS_INTERFACE_VERSION",
+		"STEAMAPPS_INTERFACE_VERSION",
+		"SteamNetworking",
+		"STEAMREMOTESTORAGE_INTERFACE_VERSION",
+		"STEAMSCREENSHOTS_INTERFACE_VERSION",
+		"STEAMHTTP_INTERFACE_VERSION",
+		"STEAMUNIFIEDMESSAGES_INTERFACE_VERSION",
+		"STEAMUGC_INTERFACE_VERSION",
+		"STEAMAPPLIST_INTERFACE_VERSION",
+		"STEAMMUSIC_INTERFACE_VERSION",
+		"STEAMMUSICREMOTE_INTERFACE_VERSION",
+		"STEAMHTMLSURFACE_INTERFACE_VERSION_",
+		"STEAMINVENTORY_INTERFACE_V",
+		"SteamController",
+		"SteamMasterServerUpdater",
+		"STEAMVIDEO_INTERFACE_V",
+	}
+
+	data, err := os.ReadFile(dllPath)
+	if err != nil {
+		return nil
+	}
+
+	var found []string
+	for _, name := range interfaceNames {
+		if bytes.Contains(data, []byte(name)) {
+			found = append(found, name)
+		}
+	}
+	return found
+}
+
+// getExecutableDir 获取可执行文件所在目录
+func getExecutableDir() string {
+	ex, err := os.Executable()
+	if err != nil {
+		return "."
+	}
+	return filepath.Dir(ex)
 }

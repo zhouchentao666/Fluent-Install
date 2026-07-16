@@ -31,9 +31,19 @@ export default function RootLayout() {
   const [dropToast, setDropToast] = useState<{ type: "success" | "error" | "info"; message: string } | null>(null);
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
   const autoCheckedRef = useRef(false);
+  const startupRedirectedRef = useRef(false);
 
   const showCustomBg = loaded && config.window_effect === "custom";
   const isNone = loaded && config.window_effect === "none";
+
+  useEffect(() => {
+    if (loaded && !startupRedirectedRef.current && location.pathname === "/") {
+      startupRedirectedRef.current = true;
+      if (config.startup_page === "search") {
+        navigate("/search", { replace: true });
+      }
+    }
+  }, [loaded, config.startup_page, location.pathname, navigate]);
 
   useEffect(() => {
     if (!showCustomBg) {

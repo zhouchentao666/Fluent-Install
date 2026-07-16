@@ -6,7 +6,7 @@ import {
   GetConfig,
 } from "../../bindings/FluentInstallWails/app";
 import { UnlockTask } from "../../bindings/FluentInstallWails/models";
-import { applyConfig, DEFAULT_CONFIG, type AppConfig } from "@/hooks/useConfig";
+import { applyConfig, DEFAULT_CONFIG, type AppConfig, type SidebarItemConfig } from "@/hooks/useConfig";
 import {
   Dismiss20Regular,
   ErrorCircle20Regular,
@@ -59,6 +59,8 @@ function useTheme() {
           manifest_source: cfg.manifest_source ?? DEFAULT_CONFIG.manifest_source,
           manifest_sources: (cfg.manifest_sources as string[]) ?? DEFAULT_CONFIG.manifest_sources,
           manifest_listener: cfg.manifest_listener ?? DEFAULT_CONFIG.manifest_listener,
+          sidebar_items: (cfg.sidebar_items as SidebarItemConfig[]) ?? DEFAULT_CONFIG.sidebar_items,
+          startup_page: (cfg.startup_page as AppConfig["startup_page"]) ?? DEFAULT_CONFIG.startup_page,
         };
         applyConfig(merged);
       })

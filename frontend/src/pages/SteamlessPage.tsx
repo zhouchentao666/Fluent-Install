@@ -3,6 +3,9 @@ import {
   SteamlessUnpack,
   SteamlessLaunch,
   SelectGameExecutable,
+  ApplyGoldbergBypass,
+  DetectSteamApiDll,
+  GoldbergAvailable,
 } from "../../bindings/FluentInstallWails/app";
 import { Events } from "@wailsio/runtime";
 import { useConfig } from "@/hooks/useConfig";
@@ -14,6 +17,8 @@ import {
   Trash2,
   ShieldOff,
   Save,
+  Gamepad2,
+  Package,
 } from "lucide-react";
 
 interface SteamlessResult {
@@ -23,10 +28,17 @@ interface SteamlessResult {
   output_path: string;
 }
 
+interface GoldbergResult {
+  success: boolean;
+  message: string;
+}
+
 interface LogLine {
   time: string;
   message: string;
 }
+
+type BypassMode = "steamless" | "gbe";
 
 // ── 通用组件 ────────────────────────────────────────────────────────────────
 
@@ -129,19 +141,48 @@ function CheckOption({
   );
 }
 
+function ModeTab({
+  mode,
+  active,
+  onClick,
+  icon: Icon,
+  label,
+}: {
+  mode: BypassMode;
+  active: boolean;
+  onClick: (mode: BypassMode) => void;
+  icon: React.ElementType;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onClick(mode)}
+      className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+        active
+          ? "bg-primary text-primary-foreground"
+          : "bg-black/5 dark:bg-white/5 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
+      }`}
+    >
+      <Icon className="w-4 h-4" />
+      {label}
+    </button>
+  );
+}
+
 // ── 主页面 ───────────────────────────────────────────────────────────────────
 
 export default function SteamlessPage() {
   const { language: lang } = useConfig();
 
+  const [mode, setMode] = useState<BypassMode>("steamless");
+
+  // Steamless 状态
   const [exePath, setExePath] = useState("");
   const [outputPath, setOutputPath] = useState("");
   const [launchPath, setLaunchPath] = useState("");
-
   const [busy, setBusy] = useState(false);
   const [launching, setLaunching] = useState(false);
-
-  // 脱壳选项
   const [keepBind, setKeepBind] = useState(false);
   const [zeroDosStub, setZeroDosStub] = useState(false);
   const [noRealign, setNoRealign] = useState(false);
@@ -150,6 +191,17 @@ export default function SteamlessPage() {
   const [dumpDrmp, setDumpDrmp] = useState(false);
   const [experimental, setExperimental] = useState(false);
   const [stripDsstext, setStripDsstext] = useState(false);
+
+  // GBE 状态
+  const [gbePath, setGbePath] = useState("");
+  const [gbeBusy, setGbeBusy] = useState(false);
+  const [goldbergAvailable, setGoldbergAvailable] = useState(false);
+  const [appId, setAppId] = useState("");
+  const [useExperimental, setUseExperimental] = useState(false);
+  const [useLocalSave, setUseLocalSave] = useState(false);
+  const [localSavePath, setLocalSavePath] = useState("steam_settings/saves");
+  const [generateInterfaces, setGenerateInterfaces] = useState(false);
+  const [detectedApis, setDetectedApis] = useState<string[]>([]);
 
   const [logs, setLogs] = useState<LogLine[]>([]);
   const logRef = useRef<HTMLDivElement>(null);
@@ -161,16 +213,41 @@ export default function SteamlessPage() {
   };
 
   useEffect(() => {
-    const unsub = Events.On("steamless:log", (event: { data: string }) => {
+    const unsubSteamless = Events.On("steamless:log", (event: { data: string }) => {
       log(String(event.data));
     });
-    return () => unsub();
+    const unsubGbe = Events.On("gbe:log", (event: { data: string }) => {
+      log(String(event.data));
+    });
+    return () => {
+      unsubSteamless();
+      unsubGbe();
+    };
   }, []);
 
   useEffect(() => {
     const ref = logRef.current;
     if (ref) ref.scrollTop = ref.scrollHeight;
   }, [logs]);
+
+  // 检查Goldberg是否可用
+  useEffect(() => {
+    GoldbergAvailable().then((available) => {
+      setGoldbergAvailable(available);
+    });
+  }, []);
+
+  // GBE: 检测steam_api dll
+  useEffect(() => {
+    if (gbePath) {
+      DetectSteamApiDll(gbePath).then((apis) => {
+        setDetectedApis(apis || []);
+        if (apis && apis.length > 0) {
+          log(t("gbe_detected_apis", lang) + ": " + apis.join(", "));
+        }
+      });
+    }
+  }, [gbePath, lang]);
 
   const browseExe = async () => {
     const path = await SelectGameExecutable();
@@ -185,7 +262,14 @@ export default function SteamlessPage() {
     if (path) setLaunchPath(path);
   };
 
-  const doUnpack = async () => {
+  const browseGbe = async () => {
+    const path = await SelectGameExecutable();
+    if (path) {
+      setGbePath(path);
+    }
+  };
+
+  const doSteamlessUnpack = async () => {
     if (!exePath) {
       log(`⚠ ${t("steamless_tip_select_exe", lang)}`);
       return;
@@ -219,7 +303,7 @@ export default function SteamlessPage() {
     }
   };
 
-  const doLaunch = async () => {
+  const doSteamlessLaunch = async () => {
     if (!launchPath) {
       log(`⚠ ${t("steamless_tip_unpack_first", lang)}`);
       return;
@@ -239,6 +323,39 @@ export default function SteamlessPage() {
     }
   };
 
+  const doGbeApply = async () => {
+    if (!gbePath) {
+      log(`⚠ ${t("gbe_tip_select_exe", lang)}`);
+      return;
+    }
+    if (!goldbergAvailable) {
+      log(`❌ ${t("gbe_not_available", lang)}`);
+      return;
+    }
+    setGbeBusy(true);
+    log(`🔄 ${t("gbe_applying", lang)}...`);
+    try {
+      const res = (await ApplyGoldbergBypass({
+        game_path: gbePath,
+        app_id: appId.trim(),
+        use_experimental: useExperimental,
+        use_local_save: useLocalSave,
+        local_save_path: localSavePath.trim(),
+        generate_interfaces: generateInterfaces,
+      })) as GoldbergResult;
+      if (res.success) {
+        log(`✅ ${t("gbe_success", lang)}`);
+        log(res.message);
+      } else {
+        log(`❌ ${t("gbe_failed", lang)}: ${res.message}`);
+      }
+    } catch (err) {
+      log(`❌ ${t("gbe_failed", lang)}: ${String(err)}`);
+    } finally {
+      setGbeBusy(false);
+    }
+  };
+
   return (
     <div className="w-full h-full px-8 py-6 flex flex-col gap-5 overflow-y-auto custom-scrollbar">
       <div>
@@ -246,92 +363,201 @@ export default function SteamlessPage() {
         <p className="text-xs text-muted-foreground mt-1.5 max-w-3xl">{t("steamless_desc", lang)}</p>
       </div>
 
-      {/* 步骤 1：选择文件 */}
-      <Card title={t("steamless_step1", lang)}>
-        <GroupRow icon={<FolderOpen className="w-4 h-4" />} title={t("steamless_exe", lang)} desc={t("steamless_exe_hint", lang)}>
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              readOnly
-              value={exePath}
-              placeholder={t("steamless_exe_placeholder", lang)}
-              className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
-            />
+      {/* 模式切换 */}
+      <div className="flex items-center gap-2 p-1 rounded-xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 w-fit">
+        <ModeTab
+          mode="steamless"
+          active={mode === "steamless"}
+          onClick={setMode}
+          icon={ShieldOff}
+          label={t("mode_steamless", lang)}
+        />
+        <ModeTab
+          mode="gbe"
+          active={mode === "gbe"}
+          onClick={setMode}
+          icon={Gamepad2}
+          label={t("mode_gbe", lang)}
+        />
+      </div>
+
+      {mode === "steamless" ? (
+        <>
+          {/* Steamless 模式 */}
+          <Card title={t("steamless_step1", lang)}>
+            <GroupRow icon={<FolderOpen className="w-4 h-4" />} title={t("steamless_exe", lang)} desc={t("steamless_exe_hint", lang)}>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={exePath}
+                  placeholder={t("steamless_exe_placeholder", lang)}
+                  className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+                />
+                <button
+                  type="button"
+                  onClick={browseExe}
+                  className="h-9 px-3 rounded-lg text-sm font-medium bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+                >
+                  {t("browse", lang)}
+                </button>
+              </div>
+            </GroupRow>
+            <GroupRow icon={<Save className="w-4 h-4" />} title={t("steamless_output", lang)} desc={t("steamless_output_hint", lang)}>
+              <input
+                type="text"
+                value={outputPath}
+                onChange={(e) => setOutputPath(e.target.value)}
+                placeholder={t("steamless_output_placeholder", lang)}
+                className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+              />
+            </GroupRow>
+          </Card>
+
+          <Card title={t("steamless_step2", lang)}>
+            <p className="text-xs text-muted-foreground -mt-1">{t("steamless_opts_hint", lang)}</p>
+            <div className="grid grid-cols-2 gap-x-6 gap-y-3">
+              <CheckOption label={t("opt_keep_bind", lang)} checked={keepBind} onChange={setKeepBind} />
+              <CheckOption label={t("opt_zero_dosstub", lang)} checked={zeroDosStub} onChange={setZeroDosStub} />
+              <CheckOption label={t("opt_no_realign", lang)} checked={noRealign} onChange={setNoRealign} />
+              <CheckOption label={t("opt_recalc_checksum", lang)} checked={recalcChecksum} onChange={setRecalcChecksum} />
+              <CheckOption label={t("opt_dump_payload", lang)} checked={dumpPayload} onChange={setDumpPayload} />
+              <CheckOption label={t("opt_dump_drmp", lang)} checked={dumpDrmp} onChange={setDumpDrmp} />
+              <CheckOption label={t("opt_experimental", lang)} checked={experimental} onChange={setExperimental} />
+              <CheckOption label={t("opt_strip_dsstext", lang)} checked={stripDsstext} onChange={setStripDsstext} />
+            </div>
+          </Card>
+
+          <button
+            type="button"
+            onClick={doSteamlessUnpack}
+            disabled={!exePath || busy}
+            className="flex items-center justify-center gap-2 h-11 rounded-xl text-base font-medium bg-primary hover:bg-primary/90 text-primary-foreground transition-all shadow-sm disabled:opacity-50"
+          >
+            <ShieldOff className="w-5 h-5" />
+            {busy ? t("steamless_unpacking", lang) : t("steamless_unpack_btn", lang)}
+          </button>
+
+          <Card title={t("steamless_step3", lang)}>
+            <GroupRow icon={<FileArchive className="w-4 h-4" />} title={t("steamless_launch_file", lang)} desc={t("steamless_launch_hint", lang)}>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={launchPath}
+                  onChange={(e) => setLaunchPath(e.target.value)}
+                  placeholder={t("steamless_exe_placeholder", lang)}
+                  className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+                />
+                <button
+                  type="button"
+                  onClick={browseLaunch}
+                  className="h-9 px-3 rounded-lg text-sm font-medium bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+                >
+                  {t("browse", lang)}
+                </button>
+              </div>
+            </GroupRow>
             <button
               type="button"
-              onClick={browseExe}
-              className="h-9 px-3 rounded-lg text-sm font-medium bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+              onClick={doSteamlessLaunch}
+              disabled={!launchPath || launching}
+              className="flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-medium bg-emerald-600 hover:bg-emerald-600/90 text-white transition-all shadow-sm disabled:opacity-50"
             >
-              {t("browse", lang)}
+              <Play className="w-4 h-4" />
+              {launching ? t("steamless_launching", lang) : t("steamless_launch_btn", lang)}
             </button>
-          </div>
-        </GroupRow>
-        <GroupRow icon={<Save className="w-4 h-4" />} title={t("steamless_output", lang)} desc={t("steamless_output_hint", lang)}>
-          <input
-            type="text"
-            value={outputPath}
-            onChange={(e) => setOutputPath(e.target.value)}
-            placeholder={t("steamless_output_placeholder", lang)}
-            className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
-          />
-        </GroupRow>
-      </Card>
+          </Card>
+        </>
+      ) : (
+        <>
+          {/* GBE 模式 */}
+          <Card title={t("gbe_step1", lang)}>
+            <GroupRow icon={<FolderOpen className="w-4 h-4" />} title={t("gbe_game_path", lang)} desc={t("gbe_game_path_hint", lang)}>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={gbePath}
+                  placeholder={t("gbe_game_path_placeholder", lang)}
+                  className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+                />
+                <button
+                  type="button"
+                  onClick={browseGbe}
+                  className="h-9 px-3 rounded-lg text-sm font-medium bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+                >
+                  {t("browse", lang)}
+                </button>
+              </div>
+            </GroupRow>
+            {detectedApis.length > 0 && (
+              <div className="flex flex-wrap gap-1 mt-2">
+                <span className="text-xs text-muted-foreground">{t("gbe_detected", lang)}:</span>
+                {detectedApis.map((api) => (
+                  <span key={api} className="text-xs px-2 py-0.5 rounded bg-primary/10 text-primary">
+                    {api}
+                  </span>
+                ))}
+              </div>
+            )}
+          </Card>
 
-      {/* 步骤 2：脱壳选项 */}
-      <Card title={t("steamless_step2", lang)}>
-        <p className="text-xs text-muted-foreground -mt-1">{t("steamless_opts_hint", lang)}</p>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-3">
-          <CheckOption label={t("opt_keep_bind", lang)} checked={keepBind} onChange={setKeepBind} />
-          <CheckOption label={t("opt_zero_dosstub", lang)} checked={zeroDosStub} onChange={setZeroDosStub} />
-          <CheckOption label={t("opt_no_realign", lang)} checked={noRealign} onChange={setNoRealign} />
-          <CheckOption label={t("opt_recalc_checksum", lang)} checked={recalcChecksum} onChange={setRecalcChecksum} />
-          <CheckOption label={t("opt_dump_payload", lang)} checked={dumpPayload} onChange={setDumpPayload} />
-          <CheckOption label={t("opt_dump_drmp", lang)} checked={dumpDrmp} onChange={setDumpDrmp} />
-          <CheckOption label={t("opt_experimental", lang)} checked={experimental} onChange={setExperimental} />
-          <CheckOption label={t("opt_strip_dsstext", lang)} checked={stripDsstext} onChange={setStripDsstext} />
-        </div>
-      </Card>
+          <Card title={t("gbe_step2", lang)}>
+            <GroupRow icon={<Package className="w-4 h-4" />} title={t("gbe_appid", lang)} desc={t("gbe_appid_hint", lang)}>
+              <input
+                type="text"
+                value={appId}
+                onChange={(e) => setAppId(e.target.value)}
+                placeholder={t("gbe_appid_placeholder", lang)}
+                className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+              />
+            </GroupRow>
 
-      <button
-        type="button"
-        onClick={doUnpack}
-        disabled={!exePath || busy}
-        className="flex items-center justify-center gap-2 h-11 rounded-xl text-base font-medium bg-primary hover:bg-primary/90 text-primary-foreground transition-all shadow-sm disabled:opacity-50"
-      >
-        <ShieldOff className="w-5 h-5" />
-        {busy ? t("steamless_unpacking", lang) : t("steamless_unpack_btn", lang)}
-      </button>
+            <div className="h-px bg-black/5 dark:bg-white/10 my-2" />
 
-      {/* 步骤 3：免 Steam 启动 */}
-      <Card title={t("steamless_step3", lang)}>
-        <GroupRow icon={<FileArchive className="w-4 h-4" />} title={t("steamless_launch_file", lang)} desc={t("steamless_launch_hint", lang)}>
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              value={launchPath}
-              onChange={(e) => setLaunchPath(e.target.value)}
-              placeholder={t("steamless_exe_placeholder", lang)}
-              className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
-            />
-            <button
-              type="button"
-              onClick={browseLaunch}
-              className="h-9 px-3 rounded-lg text-sm font-medium bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-            >
-              {t("browse", lang)}
-            </button>
-          </div>
-        </GroupRow>
-        <button
-          type="button"
-          onClick={doLaunch}
-          disabled={!launchPath || launching}
-          className="flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-medium bg-emerald-600 hover:bg-emerald-600/90 text-white transition-all shadow-sm disabled:opacity-50"
-        >
-          <Play className="w-4 h-4" />
-          {launching ? t("steamless_launching", lang) : t("steamless_launch_btn", lang)}
-        </button>
-      </Card>
+            <div className="grid grid-cols-2 gap-x-6 gap-y-3">
+              <CheckOption label={t("gbe_use_experimental", lang)} checked={useExperimental} onChange={setUseExperimental} />
+              <CheckOption label={t("gbe_generate_interfaces", lang)} checked={generateInterfaces} onChange={setGenerateInterfaces} />
+              <CheckOption label={t("gbe_use_local_save", lang)} checked={useLocalSave} onChange={setUseLocalSave} />
+            </div>
+
+            {useLocalSave && (
+              <GroupRow icon={<Save className="w-4 h-4" />} title={t("gbe_local_save_path", lang)} desc={t("gbe_local_save_path_hint", lang)}>
+                <input
+                  type="text"
+                  value={localSavePath}
+                  onChange={(e) => setLocalSavePath(e.target.value)}
+                  placeholder="steam_settings/saves"
+                  className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+                />
+              </GroupRow>
+            )}
+          </Card>
+
+          <button
+            type="button"
+            onClick={doGbeApply}
+            disabled={!gbePath || gbeBusy}
+            className="flex items-center justify-center gap-2 h-11 rounded-xl text-base font-medium bg-primary hover:bg-primary/90 text-primary-foreground transition-all shadow-sm disabled:opacity-50"
+          >
+            <Gamepad2 className="w-5 h-5" />
+            {gbeBusy ? t("gbe_applying", lang) : t("gbe_apply_btn", lang)}
+          </button>
+          {!goldbergAvailable && (
+            <div className="text-xs text-amber-600 dark:text-amber-400 -mt-2">
+              ⚠ {t("gbe_not_available", lang)} - 请将 Goldberg DLL 放入 resources/goldberg/ 目录
+            </div>
+          )}
+
+          <Card title={t("gbe_info", lang)}>
+            <div className="text-xs text-muted-foreground space-y-2">
+              <p>{t("gbe_info_desc1", lang)}</p>
+              <p>{t("gbe_info_desc2", lang)}</p>
+              <p>{t("gbe_info_desc3", lang)}</p>
+            </div>
+          </Card>
+        </>
+      )}
 
       <LogCard logs={logs} onClear={() => setLogs([])} innerRef={logRef} />
     </div>

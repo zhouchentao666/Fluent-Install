@@ -2,19 +2,49 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Dismiss20Regular, Copy20Regular, Checkmark20Regular } from "@fluentui/react-icons";
+import { GetDonateImageBase64 } from "../../bindings/FluentInstallWails/app";
 
 interface SponsorDialogProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-const WECHAT_PAY_URL = "assets/wechat.jpg";
-const ALIPAY_URL = "assets/alipay.jpg";
-const DONATE_URL = "assets/donate.jpg";
-
 export default function SponsorDialog({ isOpen, onClose }: SponsorDialogProps) {
   const [activeTab, setActiveTab] = useState<"wechat" | "alipay" | "donate">("wechat");
   const [copied, setCopied] = useState(false);
+  const [images, setImages] = useState<{
+    wechat: string;
+    alipay: string;
+  }>({
+    wechat: "",
+    alipay: "",
+  });
+  const [loading, setLoading] = useState(true);
+
+  // 加载捐赠图片
+  useEffect(() => {
+    const loadImages = async () => {
+      setLoading(true);
+      try {
+        const [wechatResult, alipayResult] = await Promise.all([
+          GetDonateImageBase64("wechat"),
+          GetDonateImageBase64("alipay"),
+        ]);
+        setImages({
+          wechat: wechatResult.success ? wechatResult.data : "",
+          alipay: alipayResult.success ? alipayResult.data : "",
+        });
+      } catch {
+        // ignore
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (isOpen) {
+      loadImages();
+    }
+  }, [isOpen]);
 
   // 重置状态当对话框打开时
   useEffect(() => {
@@ -38,7 +68,7 @@ export default function SponsorDialog({ isOpen, onClose }: SponsorDialogProps) {
     wechat: {
       title: "微信支付",
       description: "打开微信扫一扫，支持开发者继续维护项目",
-      image: WECHAT_PAY_URL,
+      image: images.wechat,
       bgColor: "bg-green-50 dark:bg-green-950/20",
       borderColor: "border-green-200 dark:border-green-800",
       textColor: "text-green-700 dark:text-green-400",
@@ -46,7 +76,7 @@ export default function SponsorDialog({ isOpen, onClose }: SponsorDialogProps) {
     alipay: {
       title: "支付宝",
       description: "打开支付宝扫一扫，支持开发者继续维护项目",
-      image: ALIPAY_URL,
+      image: images.alipay,
       bgColor: "bg-blue-50 dark:bg-blue-950/20",
       borderColor: "border-blue-200 dark:border-blue-800",
       textColor: "text-blue-700 dark:text-blue-400",
@@ -54,7 +84,7 @@ export default function SponsorDialog({ isOpen, onClose }: SponsorDialogProps) {
     donate: {
       title: "赞赏码",
       description: "微信/支付宝通用赞赏码",
-      image: DONATE_URL,
+      image: images.wechat,
       bgColor: "bg-amber-50 dark:bg-amber-950/20",
       borderColor: "border-amber-200 dark:border-amber-800",
       textColor: "text-amber-700 dark:text-amber-400",
@@ -144,23 +174,23 @@ export default function SponsorDialog({ isOpen, onClose }: SponsorDialogProps) {
                     "border-2"
                   )}
                 >
-                  <img
-                    src={currentTab.image}
-                    alt={`${currentTab.title}二维码`}
-                    className="w-40 h-40 object-contain"
-                    onError={(e) => {
-                      // 如果图片加载失败，显示备用图标
-                      const target = e.target as HTMLImageElement;
-                      target.style.display = "none";
-                      target.parentElement!.innerHTML = `
-                        <div class="w-40 h-40 flex items-center justify-center text-gray-400">
-                          <svg class="w-16 h-16" fill="currentColor" viewBox="0 0 20 20">
-                            <path fill-rule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clip-rule="evenodd"/>
-                          </svg>
-                        </div>
-                      `;
-                    }}
-                  />
+                  {loading ? (
+                    <div className="w-40 h-40 flex items-center justify-center">
+                      <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                    </div>
+                  ) : currentTab.image ? (
+                    <img
+                      src={currentTab.image}
+                      alt={`${currentTab.title}二维码`}
+                      className="w-40 h-40 object-contain"
+                    />
+                  ) : (
+                    <div className="w-40 h-40 flex items-center justify-center text-gray-400">
+                      <svg className="w-16 h-16" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clipRule="evenodd"/>
+                      </svg>
+                    </div>
+                  )}
                 </div>
 
                 <p className="text-xs text-muted-foreground">
