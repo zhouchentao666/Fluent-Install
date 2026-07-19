@@ -41,6 +41,27 @@ func resolveLanguage(lang string) string {
 	}
 }
 
+// getSteamLanguage converts app language code to Steam API language parameter.
+// Matches the Python version's LANG_TO_STEAM mapping.
+func getSteamLanguage(langCode string) string {
+	langMap := map[string]string{
+		"zh_CN": "schinese",
+		"zh_TW": "tchinese",
+		"en_US": "english",
+		"ja_JP": "japanese",
+		"ko_KR": "koreana",
+		"es_ES": "spanish",
+		"pt_BR": "brazilian",
+		"ru_RU": "russian",
+		"de_DE": "german",
+	}
+
+	if steamLang, ok := langMap[langCode]; ok {
+		return steamLang
+	}
+	return "english"
+}
+
 // getUserDefaultLocaleName wraps the Windows GetUserDefaultLocaleName API.
 func getUserDefaultLocaleName() (string, error) {
 	buf := make([]uint16, 85)

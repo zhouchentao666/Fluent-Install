@@ -9,6 +9,7 @@ import {
   OpenUnlockLogWindow,
   GetRunningUnlockTasks,
   GetUnlockTask,
+  GetFeaturedGames,
 } from "../../bindings/FluentInstallWails/app";
 import { UnlockTask } from "../../bindings/FluentInstallWails/models";
 import { Browser, Events } from "@wailsio/runtime";
@@ -67,10 +68,31 @@ export default function SearchPage() {
   const [tasks, setTasks] = useState<Record<string, UnlockTask>>({});
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
   const [status, setStatus] = useState<{ steam_path: string; unlocker_type: string; force_unlocker: string } | null>(null);
+  
+  // Featured games recommendations
+  const [featuredGames, setFeaturedGames] = useState<SearchResult[]>([]);
+  const [featuredLoading, setFeaturedLoading] = useState(false);
 
   useEffect(() => {
     GetUnlockerStatus().then(setStatus).catch(() => setStatus(null));
   }, []);
+  
+  // Load featured games on mount
+  useEffect(() => {
+    if (featuredGames.length === 0 && !featuredLoading) {
+      setFeaturedLoading(true);
+      GetFeaturedGames()
+        .then((games) => {
+          setFeaturedGames(games || []);
+        })
+        .catch((err) => {
+          console.error("Failed to load featured games:", err);
+        })
+        .finally(() => {
+          setFeaturedLoading(false);
+        });
+    }
+  }, [featuredGames.length, featuredLoading]);
 
   // Restore any in-progress imports and keep the task map in sync.
   useEffect(() => {
@@ -156,7 +178,11 @@ export default function SearchPage() {
 
   const doSearch = async (override?: string) => {
     const q = (override ?? query).trim();
-    if (!q) return;
+    if (!q) {
+      // Clear search results to show featured games
+      setResults([]);
+      return;
+    }
     setLoading(true);
     setResults([]);
     try {
@@ -296,6 +322,77 @@ export default function SearchPage() {
           <ArrowClockwise20Regular className="size-5 animate-spin mr-2" />
           {t("resource_searching", lang)}
         </div>
+      ) : results.length === 0 && query.trim() === "" ? (
+        // Show featured games when no search query
+        <div className="flex-1 flex flex-col gap-4 overflow-hidden">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold">{t("recommended_games", lang)}</h2>
+            {featuredLoading && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <ArrowClockwise20Regular className="size-4 animate-spin" />
+                {t("loading_recommendations", lang)}
+              </div>
+            )}
+          </div>
+          {featuredGames.length > 0 ? (
+            <div className="flex-1 overflow-y-auto custom-scrollbar">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4">
+                {featuredGames.map((game) => {
+                  const task = tasks[game.appid];
+                  return (
+                    <div
+                      key={game.appid}
+                      className="flex flex-col p-3 rounded-lg bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 backdrop-blur-md hover:bg-white/50 dark:hover:bg-black/50 transition-colors"
+                    >
+                      <CoverImage appid={game.appid} className="w-full aspect-[460/215]" />
+                      <div className="mt-3 flex flex-col gap-1 flex-1">
+                        <p className="text-sm font-medium line-clamp-2 min-h-[2.5rem]">{game.name}</p>
+                        <p className="text-[11px] text-muted-foreground">{t("appid", lang)}: {game.appid}</p>
+                      </div>
+                      <div className="mt-3 flex items-center gap-2">
+                        {task ? (
+                          <>
+                            <button
+                              onClick={() => viewLog(game.appid)}
+                              className="flex-1 flex items-center justify-center gap-1.5 h-8 rounded-md bg-primary text-primary-foreground text-xs hover:bg-primary/90 transition-colors"
+                            >
+                              {t("view_log", lang)}
+                            </button>
+                            <button
+                              onClick={() => cancelTask(game.appid)}
+                              className="flex items-center justify-center h-8 px-3 rounded-md bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 hover:bg-white/60 dark:hover:bg-black/60 transition-colors text-xs"
+                            >
+                              {t("import_cancel", lang)}
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            onClick={() => startUnlock(game)}
+                            className="flex-1 flex items-center justify-center gap-1.5 h-8 rounded-md bg-primary text-primary-foreground text-xs hover:bg-primary/90 transition-colors"
+                          >
+                            <CloudArrowDown20Filled className="size-4" />
+                            {t("add_to_library", lang)}
+                          </button>
+                        )}
+                        <button
+                          onClick={() => Browser.OpenURL(`https://store.steampowered.com/app/${game.appid}`)}
+                          className="flex items-center justify-center h-8 w-8 rounded-md bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 hover:bg-white/50 dark:hover:bg-black/50 transition-colors"
+                          title={t("view_store_page", lang)}
+                        >
+                          <Globe20Regular className="size-4" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : featuredLoading ? null : (
+            <div className="flex-1 flex items-center justify-center text-muted-foreground">
+              {t("recommendations_failed", lang)}
+            </div>
+          )}
+        </div>
       ) : results.length === 0 ? (
         <div className="flex-1 flex items-center justify-center text-muted-foreground">
           {t("start_search", lang)}
@@ -378,4 +475,3 @@ export default function SearchPage() {
     </div>
   );
 }
-

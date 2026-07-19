@@ -5,9 +5,9 @@ import { GetWechatPayImage, GetAlipayImage } from "../../bindings/FluentInstallW
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-black/5 dark:border-white/10 bg-white dark:bg-[#1e1e1e] p-5 shadow-sm">
+    <div className="rounded-xl border border-black/5 dark:border-white/10 bg-white dark:bg-[#1e1e1e] p-5 shadow-sm overflow-visible">
       <h2 className="text-sm font-medium text-foreground mb-3">{title}</h2>
-      <div className="flex flex-col gap-3">{children}</div>
+      <div className="flex flex-col gap-3 overflow-visible">{children}</div>
     </div>
   );
 }
@@ -32,12 +32,15 @@ export default function DonatePage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card title={t("donate_wechat", lang)}>
           <div className="flex flex-col items-center gap-4">
-            <div className="w-48 h-48 rounded-lg overflow-hidden border-2 border-white/50 dark:border-white/20 bg-white">
+            <div className="w-48 h-48 rounded-lg overflow-visible border-2 border-white/50 dark:border-white/20 bg-white relative">
               {wechatImg && (
                 <img
                   src={wechatImg}
                   alt={t("donate_wechat", lang)}
-                  className="w-full h-full object-contain"
+                  className="w-full h-full object-contain cursor-zoom-in transition-transform duration-300 hover:scale-[3] relative z-10"
+                  draggable={false}
+                  onDragStart={(e) => e.preventDefault()}
+                  title={t("hover_to_zoom", lang)}
                 />
               )}
             </div>
@@ -49,12 +52,15 @@ export default function DonatePage() {
 
         <Card title={t("donate_alipay", lang)}>
           <div className="flex flex-col items-center gap-4">
-            <div className="w-48 h-48 rounded-lg overflow-hidden border-2 border-white/50 dark:border-white/20 bg-white">
+            <div className="w-48 h-48 rounded-lg overflow-visible border-2 border-white/50 dark:border-white/20 bg-white relative">
               {alipayImg && (
                 <img
                   src={alipayImg}
                   alt={t("donate_alipay", lang)}
-                  className="w-full h-full object-contain"
+                  className="w-full h-full object-contain cursor-zoom-in transition-transform duration-300 hover:scale-[3] relative z-10"
+                  draggable={false}
+                  onDragStart={(e) => e.preventDefault()}
+                  title={t("hover_to_zoom", lang)}
                 />
               )}
             </div>

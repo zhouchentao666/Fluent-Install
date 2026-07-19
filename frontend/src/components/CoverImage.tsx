@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
+import { GetGameCoverBase64 } from "../../bindings/FluentInstallWails/app";
 
 interface CoverImageProps {
   appid: string;
@@ -17,8 +18,25 @@ export default function CoverImage({ appid, className }: CoverImageProps) {
   );
   const [index, setIndex] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);
 
-  if (failed) {
+  // Try to get cover from local cache as fallback
+  useEffect(() => {
+    if (failed && !fallbackUrl) {
+      GetGameCoverBase64(appid)
+        .then((dataUrl) => {
+          if (dataUrl) {
+            setFallbackUrl(dataUrl);
+            setFailed(false);
+          }
+        })
+        .catch(() => {
+          // Ignore errors
+        });
+    }
+  }, [appid, failed, fallbackUrl]);
+
+  if (failed && !fallbackUrl) {
     return (
       <div
         className={cn(
@@ -33,15 +51,23 @@ export default function CoverImage({ appid, className }: CoverImageProps) {
 
   return (
     <img
-      src={urls[index]}
+      src={fallbackUrl || urls[index]}
       alt=""
       className={cn("object-cover rounded bg-black/5", className)}
       loading="lazy"
       onError={() => {
+        if (fallbackUrl) {
+          // Fallback also failed
+          setFallbackUrl(null);
+          setFailed(true);
+          return;
+        }
+        
         const next = index + 1;
         if (next < urls.length) {
           setIndex(next);
         } else {
+          // All CDN URLs failed, try local cache fallback
           setFailed(true);
         }
       }}

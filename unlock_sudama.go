@@ -136,6 +136,7 @@ func manifestLine(depotID, manifestID string, stFixed bool) string {
 }
 
 // getCachedSudamaKeys downloads and caches the Sudama depot key database.
+// Implements retry logic and logging matching the Python version.
 func (ctx *unlockContext) getCachedSudamaKeys() (map[string]string, error) {
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -143,50 +144,108 @@ func (ctx *unlockContext) getCachedSudamaKeys() (map[string]string, error) {
 	}
 	cachePath := filepath.Join(cwd, "config", "sudama_cache.json")
 
+	// Check if cache exists and is fresh (less than 24 hours old)
 	if data, err := os.ReadFile(cachePath); err == nil {
 		var cache struct {
 			Timestamp float64                `json:"timestamp"`
 			Data      map[string]interface{} `json:"data"`
 		}
 		if err := json.Unmarshal(data, &cache); err == nil {
-			if time.Since(time.Unix(int64(cache.Timestamp), 0)) < 24*time.Hour {
+			cacheTime := time.Unix(int64(cache.Timestamp), 0)
+			if time.Since(cacheTime) < 24*time.Hour {
+				ctx.logf("使用本地缓存的密钥库 (上次更新: %s)", cacheTime.Format("2006-01-02 15:04:05"))
 				return normalizeStringMap(cache.Data), nil
 			}
+			ctx.logf("本地密钥缓存已超过24小时，准备从服务器同步最新数据...")
 		}
 	}
 
-	resp, err := ctx.client.Get("https://api.993499094.xyz/depotkeys.json")
-	if err != nil {
-		return fallbackSudamaCache(cachePath)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fallbackSudamaCache(cachePath)
+	// Download with retry logic
+	url := "https://api.993499094.xyz/depotkeys.json"
+	maxRetries := 3
+	retryDelay := 5 * time.Second
+
+	for attempt := 1; attempt <= maxRetries; attempt++ {
+		ctx.logf("正在从 Sudama API (`%s`) 下载全量密钥库... (尝试 %d/%d)", url, attempt, maxRetries)
+
+		client := &http.Client{Timeout: 60 * time.Second}
+		resp, err := client.Get(url)
+
+		if err != nil {
+			ctx.logf("第 %d 次下载 Sudama 数据失败: %s...", attempt, err.Error()[:min(200, len(err.Error()))])
+
+			if attempt < maxRetries {
+				ctx.logf("等待 %d 秒后重试...", retryDelay/time.Second)
+				time.Sleep(retryDelay)
+				retryDelay *= 2 // Exponential backoff
+			}
+			continue
+		}
+
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusOK {
+			ctx.logf("第 %d 次下载 Sudama 数据失败: HTTP %d", attempt, resp.StatusCode)
+
+			if attempt < maxRetries {
+				ctx.logf("等待 %d 秒后重试...", retryDelay/time.Second)
+				time.Sleep(retryDelay)
+				retryDelay *= 2
+			}
+			continue
+		}
+
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			ctx.logf("第 %d 次下载 Sudama 数据失败: %s...", attempt, err.Error()[:min(200, len(err.Error()))])
+
+			if attempt < maxRetries {
+				ctx.logf("等待 %d 秒后重试...", retryDelay/time.Second)
+				time.Sleep(retryDelay)
+				retryDelay *= 2
+			}
+			continue
+		}
+
+		var raw map[string]interface{}
+		if err := json.Unmarshal(body, &raw); err != nil {
+			ctx.logf("第 %d 次下载 Sudama 数据失败: JSON解析错误", attempt)
+
+			if attempt < maxRetries {
+				ctx.logf("等待 %d 秒后重试...", retryDelay/time.Second)
+				time.Sleep(retryDelay)
+				retryDelay *= 2
+			}
+			continue
+		}
+
+		// Success - save to cache
+		cacheData := struct {
+			Timestamp float64                `json:"timestamp"`
+			Data      map[string]interface{} `json:"data"`
+		}{
+			Timestamp: float64(time.Now().Unix()),
+			Data:      raw,
+		}
+		if cached, err := json.Marshal(cacheData); err == nil {
+			_ = os.MkdirAll(filepath.Dir(cachePath), 0755)
+			_ = os.WriteFile(cachePath, cached, 0644)
+		}
+
+		ctx.logf("密钥库下载完成并缓存，共 %d 条数据。", len(raw))
+		return normalizeStringMap(raw), nil
 	}
 
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return fallbackSudamaCache(cachePath)
-	}
+	// All retries failed - try fallback
+	ctx.logf("所有下载尝试失败，尝试使用本地缓存...")
+	return fallbackSudamaCache(cachePath)
+}
 
-	var raw map[string]interface{}
-	if err := json.Unmarshal(body, &raw); err != nil {
-		return fallbackSudamaCache(cachePath)
+func min(a, b int) int {
+	if a < b {
+		return a
 	}
-
-	cacheData := struct {
-		Timestamp float64                `json:"timestamp"`
-		Data      map[string]interface{} `json:"data"`
-	}{
-		Timestamp: float64(time.Now().Unix()),
-		Data:      raw,
-	}
-	if cached, err := json.Marshal(cacheData); err == nil {
-		_ = os.MkdirAll(filepath.Dir(cachePath), 0755)
-		_ = os.WriteFile(cachePath, cached, 0644)
-	}
-
-	return normalizeStringMap(raw), nil
+	return b
 }
 
 func fallbackSudamaCache(cachePath string) (map[string]string, error) {

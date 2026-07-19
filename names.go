@@ -10,11 +10,22 @@ import (
 	"strings"
 )
 
-// getGameName returns the cached Chinese name for an AppID, falling back to "AppID {appid}".
+// getGameName returns the cached name for an AppID using the app's configured language.
 func (gb *gameBackend) getGameName(appid string) string {
+	// Get app language
+	appLang := resolveLanguage(gb.config.Get().Language)
+	steamLang := getSteamLanguage(appLang)
+
+	cacheKey := fmt.Sprintf("%s_%s", appid, steamLang)
+	if name, ok := gb.nameCache[cacheKey]; ok {
+		return name
+	}
+
+	// Fallback to schinese cache for backward compatibility
 	if name, ok := gb.nameCache[fmt.Sprintf("%s_schinese", appid)]; ok {
 		return name
 	}
+
 	return fmt.Sprintf("AppID %s", appid)
 }
 
@@ -39,8 +50,8 @@ func (gb *gameBackend) fetchGameNameFromAPI(appid string, lang string) string {
 
 	client := gb.newHTTPClient()
 
-	// 1. 小黑盒API，优先获取中文名
-	if lang == "schinese" {
+	// 1. 小黑盒API，优先获取中文名（仅当语言为中文时）
+	if lang == "schinese" || lang == "tchinese" {
 		if name := gb.fetchNameFromXiaoheihe(client, appid); name != "" {
 			gb.logf("Got name from xiaoheihe: %s", name)
 			return name

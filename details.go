@@ -57,7 +57,11 @@ func (a *App) GetGameDetails(appid string) GameDetails {
 	client := a.games.newHTTPClient()
 	client.Timeout = 15 * time.Second
 
-	url := fmt.Sprintf("https://store.steampowered.com/api/appdetails?appids=%s&l=schinese", appid)
+	// Get app language for API request
+	appLang := resolveLanguage(a.config.Get().Language)
+	steamLang := getSteamLanguage(appLang)
+
+	url := fmt.Sprintf("https://store.steampowered.com/api/appdetails?appids=%s&l=%s", appid, steamLang)
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return GameDetails{AppID: appid}

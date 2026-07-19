@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"log"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
@@ -49,7 +49,7 @@ func (gb *gameBackend) getProxyURL() string {
 	return strings.TrimSpace(val)
 }
 
-// logf writes a message to the application log file.
+// logf writes a message to the application log file with Python-style format.
 func (gb *gameBackend) logf(format string, v ...interface{}) {
 	dir, err := os.Getwd()
 	if err != nil {
@@ -64,6 +64,25 @@ func (gb *gameBackend) logf(format string, v ...interface{}) {
 		return
 	}
 	defer f.Close()
-	logger := log.New(f, "", log.LstdFlags)
-	logger.Printf(format, v...)
+
+	now := time.Now()
+	timestamp := now.Format("15:04:05")
+	msg := fmt.Sprintf(format, v...)
+	level := gb.detectLogLevel(msg)
+	logLine := fmt.Sprintf("%s [%s] %s", timestamp, level, msg)
+	fmt.Fprintln(f, logLine)
+}
+
+// detectLogLevel determines the log level based on message content (matching Python version).
+func (gb *gameBackend) detectLogLevel(msg string) string {
+	msgLower := strings.ToLower(msg)
+	if strings.Contains(msgLower, "error") || strings.Contains(msgLower, "失败") ||
+		strings.Contains(msgLower, "exception") || strings.Contains(msgLower, "异常") {
+		return "ERROR"
+	}
+	if strings.Contains(msgLower, "warning") || strings.Contains(msgLower, "警告") ||
+		strings.Contains(msgLower, "skip") || strings.Contains(msgLower, "跳过") {
+		return "WARNING"
+	}
+	return "INFO"
 }

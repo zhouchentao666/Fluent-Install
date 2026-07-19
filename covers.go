@@ -155,9 +155,17 @@ func (gb *gameBackend) fetchAppDetailsCover(client *http.Client, appid string) [
 
 	header := item.Data.Common.HeaderImage
 	var imgPath string
+
+	// Get app language for header image selection
+	appLang := resolveLanguage(gb.config.Get().Language)
+	steamLang := getSteamLanguage(appLang)
+
 	switch v := header.(type) {
 	case map[string]interface{}:
-		if val, ok := v["schinese"].(string); ok && val != "" {
+		// Try user's language first
+		if val, ok := v[steamLang].(string); ok && val != "" {
+			imgPath = val
+		} else if val, ok := v["schinese"].(string); ok && val != "" {
 			imgPath = val
 		} else if val, ok := v["english"].(string); ok && val != "" {
 			imgPath = val
@@ -190,7 +198,11 @@ func (gb *gameBackend) fetchAppDetailsCover(client *http.Client, appid string) [
 // AppID and returns a list of candidate cover URLs extracted from the capsule
 // image, mirroring the logic in 1.txt.
 func (gb *gameBackend) fetchSearchPageCovers(client *http.Client, appid string) []string {
-	url := fmt.Sprintf("https://store.steampowered.com/search/?term=%s&supportedlang=schinese&ndl=1", appid)
+	// Get app language for search
+	appLang := resolveLanguage(gb.config.Get().Language)
+	steamLang := getSteamLanguage(appLang)
+
+	url := fmt.Sprintf("https://store.steampowered.com/search/?term=%s&supportedlang=%s&ndl=1", appid, steamLang)
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return nil

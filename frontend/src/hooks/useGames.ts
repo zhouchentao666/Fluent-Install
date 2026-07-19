@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import {
   GetInstalledGames,
   RefreshInstalledGames,
-  FetchGameName,
+  FetchGameNameAuto,
   GetGameCoverBase64,
 } from "../../bindings/FluentInstallWails/app";
 import { Events } from "@wailsio/runtime";
@@ -89,7 +89,7 @@ export function useGames(): UseGamesResult {
     try {
       const updated = [...games];
       for (const game of missing) {
-        const name = await FetchGameName(game.appid, "schinese");
+        const name = await FetchGameNameAuto(game.appid);
         if (name && !name.startsWith("AppID ")) {
           const idx = updated.findIndex((g) => g.appid === game.appid);
           if (idx !== -1) {

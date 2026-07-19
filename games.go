@@ -16,11 +16,13 @@ type gameBackend struct {
 	nameCache   map[string]string
 	gameNameSub func(appid string, name string)      // optional callback when a name is fetched
 	coverSub    func(appid string, localPath string) // optional callback when a cover is fetched
+	config      *configManager                       // config manager for language settings
 }
 
-func newGameBackend() *gameBackend {
+func newGameBackend(cfg *configManager) *gameBackend {
 	return &gameBackend{
 		nameCache: loadNameCache(),
+		config:    cfg,
 	}
 }
 
@@ -59,7 +61,10 @@ func (gb *gameBackend) preloadMissingNamesAndCovers(games []Game) {
 				defer func() { <-sem }()
 				appid := g.AppID
 				if strings.HasPrefix(g.GameName, "AppID ") {
-					name := gb.fetchGameName(appid, "schinese")
+					// Use auto language detection
+					appLang := resolveLanguage(gb.config.Get().Language)
+					steamLang := getSteamLanguage(appLang)
+					name := gb.fetchGameName(appid, steamLang)
 					if name != "" && gb.gameNameSub != nil {
 						gb.gameNameSub(appid, name)
 					}

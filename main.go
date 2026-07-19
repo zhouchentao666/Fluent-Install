@@ -9,7 +9,7 @@ import (
 )
 
 // AppVersion 当前应用版本号
-const AppVersion = "3.0.8"
+const AppVersion = "3.0.9"
 
 //go:embed all:frontend/dist
 var assets embed.FS

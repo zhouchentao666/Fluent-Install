@@ -72,6 +72,13 @@ export const TRANSLATIONS = {
     no_cover: "暂无封面",
     none_detected: "未检测到",
     conflict: "冲突",
+    
+    // Featured games recommendations
+    recommended_games: "热门游戏推荐",
+    recommended_hint: "以下为 Steam 热门游戏，点击可直接入库",
+    loading_recommendations: "正在加载推荐...",
+    recommendations_failed: "加载推荐失败",
+    show_more: "显示更多",
 
     // Search page
     search_title: "搜索入库",
@@ -181,14 +188,14 @@ export const TRANSLATIONS = {
     support_developer: "支持开发者",
     wechat_pay: "微信支付",
     alipay: "支付宝",
-    donate: "赞赏码",
+    donate: "赞助",
     wechat_pay_desc: "打开微信扫一扫，支持开发者继续维护项目",
     alipay_desc: "打开支付宝扫一扫，支持开发者继续维护项目",
-    donate_desc: "微信/支付宝通用赞赏码",
+    donate_desc: "微信/支付宝通用赞助",
     scan_to_support: "扫描二维码即可支持开发者",
     copy_link: "复制链接",
     copied: "已复制",
-    support_power: "您的支持是我继续开发的动力 ♥",
+    support_power: "您的支持是我继续开发的动力 ♥ 鼠标悬停在二维码可以放大",
 
     // Resource page
     resource_title: "资源",
@@ -488,7 +495,7 @@ export const TRANSLATIONS = {
 
     // Donate Page
     donate_page_title: "支持开发者",
-    donate_page_desc: "您的支持是我继续开发的动力 ♥",
+    donate_page_desc: "您的支持是我继续开发的动力 ♥ 鼠标悬停在二维码可以放大",
     donate_wechat: "微信支付",
     donate_alipay: "支付宝",
     donate_scan_wechat: "扫描微信二维码支持",
@@ -498,6 +505,7 @@ export const TRANSLATIONS = {
     donate_btn: "支持",
     donate_short: "捐赠",
     donate_tooltip: "点击支持开发者",
+    hover_to_zoom: "鼠标悬浮可放大查看",
 
     // Sidebar Settings
     sidebar_settings: "侧栏设置",
@@ -589,8 +597,15 @@ export const TRANSLATIONS = {
     source: "Source",
     mode: "Mode",
     no_cover: "No Cover",
-    none_detected: "Not detected",
+    none_detected: "None detected",
     conflict: "Conflict",
+    
+    // Featured games recommendations
+    recommended_games: "Popular Game Recommendations",
+    recommended_hint: "Top Steam games below, click to add to library",
+    loading_recommendations: "Loading recommendations...",
+    recommendations_failed: "Failed to load recommendations",
+    show_more: "Show More",
 
     // Search page
     search_title: "Search",
@@ -1017,6 +1032,7 @@ export const TRANSLATIONS = {
     donate_btn: "Support",
     donate_short: "Donate",
     donate_tooltip: "Click to support developer",
+    hover_to_zoom: "Hover to zoom in",
 
     // Sidebar Settings
     sidebar_settings: "Sidebar Settings",
@@ -1110,6 +1126,13 @@ export const TRANSLATIONS = {
     no_cover: "暫無封面",
     none_detected: "未檢測到",
     conflict: "衝突",
+    
+    // Featured games recommendations
+    recommended_games: "熱門遊戲推薦",
+    recommended_hint: "以下為 Steam 熱門遊戲，點擊可直接入庫",
+    loading_recommendations: "正在加載推薦...",
+    recommendations_failed: "加載推薦失敗",
+    show_more: "顯示更多",
 
     // Search page
     search_title: "搜索入庫",
@@ -1536,6 +1559,7 @@ export const TRANSLATIONS = {
     donate_btn: "支持",
     donate_short: "捐贈",
     donate_tooltip: "點擊支持開發者",
+    hover_to_zoom: "鼠標懸浮可放大查看",
 
     // Sidebar Settings
     sidebar_settings: "側欄設置",

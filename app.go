@@ -36,9 +36,10 @@ type App struct {
 
 // NewApp creates a new App application struct
 func NewApp() *App {
+	cfg := newConfigManager()
 	app := &App{
-		games:     newGameBackend(),
-		config:    newConfigManager(),
+		games:     newGameBackend(cfg),
+		config:    cfg,
 		accounts:  newSteamAccountManager(),
 		launcher:  newLauncherService(),
 		resources: newResourceBackend(),
@@ -213,15 +214,35 @@ func (a *App) RefreshInstalledGames(sortMode string) InstalledGamesResult {
 }
 
 // FetchGameName returns the game name for the given AppID. It queries the Steam
-// Store API and caches the result locally. The lang parameter defaults to schinese.
+// Store API and caches the result locally. The lang parameter defaults to the app's configured language.
 func (a *App) FetchGameName(appid string, lang string) string {
 	if appid == "" {
 		return ""
 	}
 	if lang == "" {
-		lang = "schinese"
+		// Use app's configured language as default
+		appLang := resolveLanguage(a.config.Get().Language)
+		lang = getSteamLanguage(appLang)
 	}
 	name := a.games.fetchGameName(appid, lang)
+	if name == "" {
+		name = fmt.Sprintf("AppID %s", appid)
+	}
+	return name
+}
+
+// FetchGameNameAuto returns the game name for the given AppID using the app's configured language.
+// This is the preferred method for getting game names in the UI.
+func (a *App) FetchGameNameAuto(appid string) string {
+	if appid == "" {
+		return ""
+	}
+
+	// Get app language and convert to Steam API language
+	appLang := resolveLanguage(a.config.Get().Language)
+	steamLang := getSteamLanguage(appLang)
+
+	name := a.games.fetchGameName(appid, steamLang)
 	if name == "" {
 		name = fmt.Sprintf("AppID %s", appid)
 	}

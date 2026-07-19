@@ -47,11 +47,15 @@ func parseListOfDLC(dlcStr string) []string {
 }
 
 func (ctx *unlockContext) fetchDLCIDs(appid string) ([]string, error) {
+	// Get app language for API request
+	appLang := resolveLanguage(ctx.a.config.Get().Language)
+	steamLang := getSteamLanguage(appLang)
+
 	// 1. Steam DLC API with a 3-second timeout; fail fast and fall back.
 	ctx.logf("fetchDLCIDs steam appid=%s", appid)
 	steamCtx, cancel := context.WithTimeout(ctx.ctx, 3*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(steamCtx, "GET", fmt.Sprintf("https://store.steampowered.com/dlc/%s/ajaxgetdlclist/?l=schinese&cc=us&start=0", appid), nil)
+	req, err := http.NewRequestWithContext(steamCtx, "GET", fmt.Sprintf("https://store.steampowered.com/dlc/%s/ajaxgetdlclist/?l=%s&cc=us&start=0", appid, steamLang), nil)
 	if err == nil {
 		resp, err := ctx.client.Client.Do(req)
 		if err == nil && resp.StatusCode == http.StatusOK {

@@ -44,10 +44,8 @@ func (a *App) SearchGames(query string) []SearchResult {
 	}
 
 	if isDigits(query) {
-		name := a.FetchGameName(query, "schinese")
-		if name == "" || strings.HasPrefix(name, "AppID ") {
-			name = a.FetchGameName(query, "english")
-		}
+		// Use auto language detection for game name
+		name := a.FetchGameNameAuto(query)
 		return []SearchResult{{
 			AppID:       query,
 			Name:        name,
@@ -101,8 +99,12 @@ func headerImageURL(appid string) string {
 }
 
 func (a *App) searchSteamStore(client *http.Client, gameName string) []SearchResult {
+	// Get app language for search
+	appLang := resolveLanguage(a.config.Get().Language)
+	steamLang := getSteamLanguage(appLang)
+
 	encoded := url.QueryEscape(gameName)
-	reqURL := fmt.Sprintf("https://store.steampowered.com/search/?term=%s&supportedlang=schinese&ndl=1", encoded)
+	reqURL := fmt.Sprintf("https://store.steampowered.com/search/?term=%s&supportedlang=%s&ndl=1", encoded, steamLang)
 	req, err := http.NewRequest("GET", reqURL, nil)
 	if err != nil {
 		return nil
@@ -203,6 +205,119 @@ func (a *App) searchXiaoheihe(client *http.Client, gameName string) []SearchResu
 func stripHTML(s string) string {
 	r := regexp.MustCompile(`<[^>]+>`)
 	return strings.TrimSpace(r.ReplaceAllString(s, ""))
+}
+
+// GetFeaturedGames fetches featured games from Steam's featured categories API.
+// Returns games from top_sellers, new_releases, and specials sections.
+func (a *App) GetFeaturedGames() []SearchResult {
+	client := a.games.newHTTPClient()
+	seen := make(map[string]struct{})
+	var results []SearchResult
+
+	// Get app language and convert to Steam API language
+	appLang := resolveLanguage(a.config.Get().Language)
+	steamLang := getSteamLanguage(appLang)
+
+	// Determine country code based on language
+	cc := "us"
+	switch appLang {
+	case "zh_CN":
+		cc = "cn"
+	case "zh_TW":
+		cc = "tw"
+	}
+
+	// Try multiple regions for better coverage
+	regions := []struct {
+		cc string
+		l  string
+	}{
+		{cc, steamLang},
+		{"us", "english"},
+	}
+
+	for _, region := range regions {
+		reqURL := fmt.Sprintf("https://store.steampowered.com/api/featuredcategories?cc=%s&l=%s", region.cc, region.l)
+		req, err := http.NewRequest("GET", reqURL, nil)
+		if err != nil {
+			continue
+		}
+		req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+		req.Header.Set("Accept-Language", "zh-CN,zh;q=0.9")
+
+		resp, err := client.Do(req)
+		if err != nil {
+			a.games.logf("Steam featured categories error for region %s: %v", region.cc, err)
+			continue
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusOK {
+			continue
+		}
+
+		var data struct {
+			TopSellers struct {
+				Items []struct {
+					ID   int    `json:"id"`
+					Name string `json:"name"`
+				} `json:"items"`
+			} `json:"top_sellers"`
+			NewReleases struct {
+				Items []struct {
+					ID   int    `json:"id"`
+					Name string `json:"name"`
+				} `json:"new_releases"`
+			} `json:"new_releases"`
+			Specials struct {
+				Items []struct {
+					ID   int    `json:"id"`
+					Name string `json:"name"`
+				} `json:"items"`
+			} `json:"specials"`
+		}
+
+		if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+			a.games.logf("Steam featured categories decode error: %v", err)
+			continue
+		}
+
+		// Add games from all sections
+		sections := [][]struct {
+			ID   int    `json:"id"`
+			Name string `json:"name"`
+		}{
+			data.TopSellers.Items,
+			data.NewReleases.Items,
+			data.Specials.Items,
+		}
+
+		for _, section := range sections {
+			for _, item := range section {
+				if item.ID == 0 || item.Name == "" {
+					continue
+				}
+				appid := strconv.Itoa(item.ID)
+				if _, ok := seen[appid]; ok {
+					continue
+				}
+				seen[appid] = struct{}{}
+				results = append(results, SearchResult{
+					AppID:       appid,
+					Name:        strings.TrimSpace(item.Name),
+					HeaderImage: headerImageURL(appid),
+				})
+			}
+		}
+
+		// If we got results from this region, use them
+		if len(results) > 0 {
+			a.games.logf("从 Steam %s 区获取到 %d 个热门推荐游戏", region.cc, len(results))
+			break
+		}
+	}
+
+	return results
 }
 
 func (a *App) searchCaiGames(client *http.Client, gameName string) []SearchResult {

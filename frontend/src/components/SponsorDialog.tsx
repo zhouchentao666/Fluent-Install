@@ -82,8 +82,8 @@ export default function SponsorDialog({ isOpen, onClose }: SponsorDialogProps) {
       textColor: "text-blue-700 dark:text-blue-400",
     },
     donate: {
-      title: "赞赏码",
-      description: "微信/支付宝通用赞赏码",
+      title: "赞助",
+      description: "微信/支付宝通用赞助",
       image: images.wechat,
       bgColor: "bg-amber-50 dark:bg-amber-950/20",
       borderColor: "border-amber-200 dark:border-amber-800",
@@ -114,7 +114,7 @@ export default function SponsorDialog({ isOpen, onClose }: SponsorDialogProps) {
             transition={{ duration: 0.2, ease: "easeOut" }}
             className={cn(
               "fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2",
-              "w-[420px] rounded-xl overflow-hidden",
+              "w-[420px] rounded-xl overflow-visible",
               "bg-white dark:bg-[#1e1e1e]",
               "border border-black/10 dark:border-white/10",
               "shadow-2xl z-[10002]"
@@ -141,7 +141,7 @@ export default function SponsorDialog({ isOpen, onClose }: SponsorDialogProps) {
               {([
                 { id: "wechat", label: "微信支付" },
                 { id: "alipay", label: "支付宝" },
-                { id: "donate", label: "赞赏码" },
+                { id: "donate", label: "赞助" },
               ] as const).map((tab) => (
                 <button
                   key={tab.id}
@@ -159,8 +159,8 @@ export default function SponsorDialog({ isOpen, onClose }: SponsorDialogProps) {
             </div>
 
             {/* Content */}
-            <div className={cn("p-6", currentTab.bgColor)}>
-              <div className="text-center space-y-4">
+            <div className={cn("p-6 overflow-visible", currentTab.bgColor)}>
+              <div className="text-center space-y-4 overflow-visible">
                 <h3 className={cn("text-lg font-semibold", currentTab.textColor)}>
                   {currentTab.title}
                 </h3>
@@ -171,7 +171,7 @@ export default function SponsorDialog({ isOpen, onClose }: SponsorDialogProps) {
                   className={cn(
                     "inline-block p-4 rounded-xl bg-white dark:bg-gray-800 shadow-lg",
                     currentTab.borderColor,
-                    "border-2"
+                    "border-2 overflow-visible"
                   )}
                 >
                   {loading ? (
@@ -182,7 +182,10 @@ export default function SponsorDialog({ isOpen, onClose }: SponsorDialogProps) {
                     <img
                       src={currentTab.image}
                       alt={`${currentTab.title}二维码`}
-                      className="w-40 h-40 object-contain"
+                      className="w-40 h-40 object-contain cursor-zoom-in transition-transform duration-300 hover:scale-[3] relative z-10"
+                      draggable={false}
+                      onDragStart={(e) => e.preventDefault()}
+                      title="鼠标悬浮可放大查看"
                     />
                   ) : (
                     <div className="w-40 h-40 flex items-center justify-center text-gray-400">
@@ -202,7 +205,7 @@ export default function SponsorDialog({ isOpen, onClose }: SponsorDialogProps) {
             {/* Footer */}
             <div className="flex items-center justify-between px-5 py-4 border-t border-black/5 dark:border-white/5 bg-black/[0.02] dark:bg-white/[0.02]">
               <span className="text-xs text-muted-foreground">
-                您的支持是我继续开发的动力 ♥
+                您的支持是我继续开发的动力 ♥ 鼠标悬停在二维码可以放大
               </span>
               <div className="flex items-center gap-2">
                 <button
