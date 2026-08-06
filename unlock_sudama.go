@@ -1,9 +1,12 @@
 package main
 
 import (
+	"archive/zip"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -12,6 +15,34 @@ import (
 	"strings"
 	"time"
 )
+
+// sudamaHTTPClient 是一个全局复用的 HTTP 客户端，用于高速下载 Sudama 密钥库。
+// 关键点：
+//  1. 复用 Transport（连接池），避免每次下载重新握手；
+//  2. 禁用系统代理（浏览器通常直连，Go 默认会读系统代理，慢代理会严重拖慢）；
+//  3. 不手动设置 Accept-Encoding，让 Go 的 Transport 默认协商 gzip 并自动解压，
+//     服务端返回压缩后的 JSON，传输体积可大幅缩小；
+//  4. 仅设置连接层超时，不设置全局总超时（16MB 文件在低速下不应被 30s 总超时中断）。
+var sudamaHTTPClient = &http.Client{
+	Transport: &http.Transport{
+		Proxy:                 nil, // 强制直连，不使用系统/环境变量代理
+		DialContext: (&net.Dialer{
+			Timeout:   10 * time.Second, // TCP 连接超时
+			KeepAlive: 30 * time.Second, // 保持长连接
+		}).DialContext,
+		MaxIdleConns:          100,             // 最大空闲连接数
+		MaxIdleConnsPerHost:   10,              // 每个主机最大空闲连接
+		IdleConnTimeout:       90 * time.Second, // 空闲连接超时
+		TLSHandshakeTimeout:   10 * time.Second, // TLS 握手超时
+		ResponseHeaderTimeout: 15 * time.Second, // 响应头超时
+		ExpectContinueTimeout: 1 * time.Second,
+		TLSClientConfig:       &tls.Config{InsecureSkipVerify: false},
+		// DisableCompression 默认 false，即开启 gzip 协商与自动解压
+	},
+}
+
+// browserUserAgent 模拟浏览器 UA，避免服务端因缺失 UA 而限速/降级。
+const browserUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
 // unlockSudama uses the Sudama depot key database to build an unlock config.
 func (ctx *unlockContext) unlockSudama() UnlockResult {
@@ -160,89 +191,84 @@ func (ctx *unlockContext) getCachedSudamaKeys() (map[string]string, error) {
 		}
 	}
 
-	// Download with retry logic
-	url := "https://api.993499094.xyz/depotkeys.json"
+	// 数据源：GitHub 仓库中的 depotkeys.zip（解压后为 depotkeys.json）。
+	// 主源为 raw.githubusercontent.com，下载失败时依次回退到若干 GitHub 加速镜像。
+	const sudamaRawBase = "https://raw.githubusercontent.com/zhouchentao666/ManifestHubFork/main/depotkeys.zip"
+	sources := []struct {
+		name string
+		url  string
+	}{
+		{"GitHub 原始", sudamaRawBase},
+		{"GitHub 镜像(ghproxy.net)", "https://ghproxy.net/" + sudamaRawBase},
+		{"GitHub 镜像(mirror.ghproxy.com)", "https://mirror.ghproxy.com/" + sudamaRawBase},
+		{"GitHub blob(raw)", "https://github.com/zhouchentao666/ManifestHubFork/raw/main/depotkeys.zip"},
+	}
+
 	maxRetries := 3
 	retryDelay := 5 * time.Second
 
-	for attempt := 1; attempt <= maxRetries; attempt++ {
-		ctx.logf("正在从 Sudama API (`%s`) 下载全量密钥库... (尝试 %d/%d)", url, attempt, maxRetries)
-
-		client := &http.Client{Timeout: 60 * time.Second}
-		resp, err := client.Get(url)
-
-		if err != nil {
-			ctx.logf("第 %d 次下载 Sudama 数据失败: %s...", attempt, err.Error()[:min(200, len(err.Error()))])
-
-			if attempt < maxRetries {
-				ctx.logf("等待 %d 秒后重试...", retryDelay/time.Second)
-				time.Sleep(retryDelay)
-				retryDelay *= 2 // Exponential backoff
-			}
-			continue
-		}
-
-		defer resp.Body.Close()
-
-		if resp.StatusCode != http.StatusOK {
-			ctx.logf("第 %d 次下载 Sudama 数据失败: HTTP %d", attempt, resp.StatusCode)
-
-			if attempt < maxRetries {
-				ctx.logf("等待 %d 秒后重试...", retryDelay/time.Second)
-				time.Sleep(retryDelay)
-				retryDelay *= 2
-			}
-			continue
-		}
-
-		body, err := io.ReadAll(resp.Body)
-		if err != nil {
-			ctx.logf("第 %d 次下载 Sudama 数据失败: %s...", attempt, err.Error()[:min(200, len(err.Error()))])
-
-			if attempt < maxRetries {
-				ctx.logf("等待 %d 秒后重试...", retryDelay/time.Second)
-				time.Sleep(retryDelay)
-				retryDelay *= 2
-			}
-			continue
-		}
-
+	for _, src := range sources {
 		var raw map[string]interface{}
-		if err := json.Unmarshal(body, &raw); err != nil {
-			ctx.logf("第 %d 次下载 Sudama 数据失败: JSON解析错误", attempt)
+		for attempt := 1; attempt <= maxRetries; attempt++ {
+			ctx.logf("正在从 %s (`%s`) 下载密钥库压缩包... (尝试 %d/%d)", src.name, src.url, attempt, maxRetries)
 
-			if attempt < maxRetries {
-				ctx.logf("等待 %d 秒后重试...", retryDelay/time.Second)
-				time.Sleep(retryDelay)
-				retryDelay *= 2
+			data, err := ctx.downloadSudamaZip(src.url)
+			if err != nil {
+				ctx.logf("第 %d 次下载失败: %s...", attempt, err.Error()[:min(200, len(err.Error()))])
+				if attempt < maxRetries {
+					ctx.logf("等待 %d 秒后重试...", retryDelay/time.Second)
+					time.Sleep(retryDelay)
+					retryDelay *= 2 // Exponential backoff
+				}
+				continue
 			}
-			continue
+
+			var parsed map[string]interface{}
+			if err := json.Unmarshal(data, &parsed); err != nil {
+				ctx.logf("第 %d 次下载失败: ZIP 内 JSON 解析错误: %v", attempt, err)
+				if attempt < maxRetries {
+					ctx.logf("等待 %d 秒后重试...", retryDelay/time.Second)
+					time.Sleep(retryDelay)
+					retryDelay *= 2
+				}
+				continue
+			}
+			raw = parsed
+			break
 		}
 
-		// Success - save to cache
-		cacheData := struct {
-			Timestamp float64                `json:"timestamp"`
-			Data      map[string]interface{} `json:"data"`
-		}{
-			Timestamp: float64(time.Now().Unix()),
-			Data:      raw,
+		if raw != nil {
+			// Success - save to cache
+			cacheData := struct {
+				Timestamp float64                `json:"timestamp"`
+				Data      map[string]interface{} `json:"data"`
+			}{
+				Timestamp: float64(time.Now().Unix()),
+				Data:      raw,
+			}
+			if cached, err := json.Marshal(cacheData); err == nil {
+				_ = os.MkdirAll(filepath.Dir(cachePath), 0755)
+				_ = os.WriteFile(cachePath, cached, 0644)
+			}
+			ctx.logf("密钥库下载完成并缓存（来源: %s），共 %d 条数据。", src.name, len(raw))
+			return normalizeStringMap(raw), nil
 		}
-		if cached, err := json.Marshal(cacheData); err == nil {
-			_ = os.MkdirAll(filepath.Dir(cachePath), 0755)
-			_ = os.WriteFile(cachePath, cached, 0644)
-		}
-
-		ctx.logf("密钥库下载完成并缓存，共 %d 条数据。", len(raw))
-		return normalizeStringMap(raw), nil
+		ctx.logf("%s 下载失败，尝试下一个数据源...", src.name)
 	}
 
-	// All retries failed - try fallback
-	ctx.logf("所有下载尝试失败，尝试使用本地缓存...")
-	return fallbackSudamaCache(cachePath)
+	ctx.logf("所有数据源均下载失败。")
+	return nil, fmt.Errorf("无法从任何数据源下载 Sudama 密钥库")
 }
 
 func min(a, b int) int {
 	if a < b {
+		return a
+	}
+	return b
+}
+
+func max(a, b float64) float64 {
+	if a > b {
 		return a
 	}
 	return b
@@ -273,4 +299,150 @@ func normalizeStringMap(in map[string]interface{}) map[string]string {
 		}
 	}
 	return out
+}
+
+// downloadSudamaZip downloads the depotkeys.zip archive from the given URL and
+// returns the decompressed JSON bytes read from the first .json entry inside the
+// archive. It streams the HTTP response to a temp file with a 64KB buffer and
+// reports real-time progress via ctx.reportProgress. The request is bound to
+// ctx.ctx so it can be cancelled, and reuses the shared sudamaHTTPClient
+// (connection pool / direct connection / automatic gzip).
+func (ctx *unlockContext) downloadSudamaZip(url string) ([]byte, error) {
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("构造请求错误: %w", err)
+	}
+	// 模拟浏览器请求头，避免被服务端按非浏览器 UA 限速/降级。
+	// 不手动设置 Accept-Encoding：http.Transport 会自动协商 gzip 并透明解压，
+	// resp.Body 已是解压后的明文数据（此处为 zip 字节流，再由 archive/zip 解包）。
+	req.Header.Set("User-Agent", browserUserAgent)
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+	req.Header.Set("Accept-Language", "zh-CN,zh;q=0.9")
+
+	ctx.logf("正在连接数据源...")
+	startTime := time.Now()
+	reqCancellable := req.WithContext(ctx.ctx)
+	resp, err := sudamaHTTPClient.Do(reqCancellable)
+	elapsed := time.Since(startTime)
+
+	if err == nil {
+		ctx.logf("连接成功，耗时: %.2f秒", elapsed.Seconds())
+		ctx.logf("响应头 Content-Encoding=%q Transfer-Encoding=%q Content-Length=%d",
+			resp.Header.Get("Content-Encoding"),
+			resp.Header.Get("Transfer-Encoding"),
+			resp.ContentLength)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("连接失败: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+
+	// 流式写入临时文件，边写边上报进度（支持取消）。
+	tmpFile, err := os.CreateTemp("", "sudama_*.zip.tmp")
+	if err != nil {
+		return nil, fmt.Errorf("创建临时文件错误: %w", err)
+	}
+	tmpName := tmpFile.Name()
+
+	readStart := time.Now()
+	buf := make([]byte, 65536) // 64KB 缓冲
+	var written int64
+	total := resp.ContentLength // 服务端可能返回 -1（未知大小）
+	lastReport := readStart
+	lastWritten := int64(0)
+	reportPending := false
+
+	for {
+		if ctx.isCancelled() {
+			tmpFile.Close()
+			_ = os.Remove(tmpName)
+			return nil, fmt.Errorf("已取消")
+		}
+		n, readErr := resp.Body.Read(buf)
+		if n > 0 {
+			if _, werr := tmpFile.Write(buf[:n]); werr != nil {
+				tmpFile.Close()
+				_ = os.Remove(tmpName)
+				return nil, fmt.Errorf("写入临时文件错误: %w", werr)
+			}
+			written += int64(n)
+			if written-lastWritten >= 1024*1024 {
+				reportPending = true
+			}
+		}
+		if readErr == io.EOF {
+			break
+		}
+		if readErr != nil {
+			tmpFile.Close()
+			_ = os.Remove(tmpName)
+			return nil, fmt.Errorf("读取响应错误: %w", readErr)
+		}
+		now := time.Now()
+		if reportPending || now.Sub(lastReport) >= 500*time.Millisecond {
+			avgSpeed := float64(written) / 1024 / max(now.Sub(readStart).Seconds(), 0.001)
+			pct := -1.0
+			if total > 0 {
+				pct = float64(written) / float64(total) * 100
+			}
+			ctx.reportProgress(written, total, avgSpeed, pct)
+			lastReport = now
+			lastWritten = written
+			reportPending = false
+		}
+	}
+	tmpFile.Close()
+	readElapsed := time.Since(readStart)
+	ctx.logf("压缩包下载完成，大小: %.2f MB，耗时: %.2f秒 (%.2f KB/s)",
+		float64(written)/(1024*1024), readElapsed.Seconds(),
+		float64(written)/1024/max(readElapsed.Seconds(), 0.001))
+
+	// 解压并读取其中的 JSON
+	data, err := extractJSONFromZip(tmpName)
+	_ = os.Remove(tmpName)
+	if err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
+// extractJSONFromZip opens a zip archive and returns the bytes of the first
+// .json entry. It prefers a file named exactly "depotkeys.json" when present.
+func extractJSONFromZip(zipPath string) ([]byte, error) {
+	zr, err := zip.OpenReader(zipPath)
+	if err != nil {
+		return nil, fmt.Errorf("打开 zip 错误: %w", err)
+	}
+	defer zr.Close()
+
+	var target *zip.File
+	for i := range zr.File {
+		name := strings.ToLower(zr.File[i].Name)
+		if name == "depotkeys.json" {
+			target = zr.File[i]
+			break
+		}
+		if strings.HasSuffix(name, ".json") && target == nil {
+			target = zr.File[i]
+		}
+	}
+	if target == nil {
+		return nil, fmt.Errorf("zip 中未找到 json 文件")
+	}
+
+	rc, err := target.Open()
+	if err != nil {
+		return nil, fmt.Errorf("读取 zip 内文件错误: %w", err)
+	}
+	defer rc.Close()
+
+	data, err := io.ReadAll(rc)
+	if err != nil {
+		return nil, fmt.Errorf("读取 zip 内文件错误: %w", err)
+	}
+	return data, nil
 }

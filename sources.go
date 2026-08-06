@@ -49,10 +49,43 @@ type unlockContext struct {
 	unlockerType string
 	req          UnlockRequest
 	tempDir      string
+	// unlockTaskRef is the optional unlock task bound to this context. When set,
+	// real-time progress is pushed to the frontend unlock task card.
+	unlockTaskRef *unlockTask
+	// manifestTaskRef is the optional manifest task bound to this context. When
+	// set, real-time progress is pushed to the frontend manifest task card.
+	manifestTaskRef *manifestTask
 	// manifestOnly, when true, downloads the game's .manifest files into the
 	// Steam depotcache without generating the lua/txt unlock configuration.
 	// This backs the "获取清单" (download manifest only) feature.
 	manifestOnly bool
+}
+
+// reportProgress emits a real-time progress update for a long-running operation
+// (e.g. downloading the Sudama key database). It always writes a log line and,
+// when a task is bound, also updates the task's status message and broadcasts it
+// to the frontend so the task card can show a live progress indicator.
+// pct must be < 0 when the total size is unknown (server returned no
+// Content-Length / chunked encoding) so the log never shows a misleading 0.0%.
+func (uc *unlockContext) reportProgress(downloaded, total int64, speedKBs, pct float64) {
+	var msg string
+	if pct < 0 {
+		// 未知总大小：只显示已下载量与速度，不输出百分比
+		msg = fmt.Sprintf("下载中: %.2f MB, %.1f KB/s",
+			float64(downloaded)/1048576, speedKBs)
+	} else {
+		msg = fmt.Sprintf("下载进度: %.1f%% (%.2f / %.2f MB, %.1f KB/s)",
+			pct, float64(downloaded)/1048576, float64(total)/1048576, speedKBs)
+	}
+	uc.logf("%s", msg)
+	if uc.unlockTaskRef != nil {
+		uc.unlockTaskRef.setStatus(TaskStatusRunning, msg)
+		uc.a.emitUnlockUpdate(uc.unlockTaskRef)
+	}
+	if uc.manifestTaskRef != nil {
+		uc.manifestTaskRef.setStatus(TaskStatusRunning, msg)
+		uc.a.emitManifestUpdate(uc.manifestTaskRef)
+	}
 }
 
 // copyManifestFilesToDepotcache copies the given .manifest files into every
@@ -123,7 +156,9 @@ func (uc *unlockContext) cleanup() {
 }
 
 // unlockBySource dispatches to the requested manifest source.
-func (a *App) unlockBySource(parentCtx context.Context, req UnlockRequest, steamPath, unlockerType string) UnlockResult {
+// task may be nil (e.g. the synchronous UnlockGame path); when provided it
+// receives real-time progress updates.
+func (a *App) unlockBySource(parentCtx context.Context, req UnlockRequest, steamPath, unlockerType string, task *unlockTask) UnlockResult {
 	baseClient := a.games.newHTTPClient()
 	baseClient.Timeout = 180 * time.Second
 
@@ -133,14 +168,15 @@ func (a *App) unlockBySource(parentCtx context.Context, req UnlockRequest, steam
 	}
 
 	ctx := &unlockContext{
-		a:            a,
-		appid:        req.AppID,
-		client:       &contextClient{ctx: parentCtx, Client: baseClient},
-		ctx:          parentCtx,
-		steamPath:    steamPath,
-		unlockerType: unlockerType,
-		req:          req,
-		tempDir:      tempDir,
+		a:              a,
+		appid:          req.AppID,
+		client:         &contextClient{ctx: parentCtx, Client: baseClient},
+		ctx:            parentCtx,
+		steamPath:      steamPath,
+		unlockerType:   unlockerType,
+		req:            req,
+		tempDir:        tempDir,
+		unlockTaskRef:  task,
 	}
 	defer ctx.cleanup()
 
@@ -194,7 +230,7 @@ func (ctx *unlockContext) unlockSingle(source string) UnlockResult {
 // source without generating the lua/txt unlock configuration. Sudama is a
 // key-only source and is therefore excluded (it does not provide manifest
 // files). "auto" tries every manifest-capable source in turn.
-func (a *App) getManifestBySource(parentCtx context.Context, appid, source, steamPath string) UnlockResult {
+func (a *App) getManifestBySource(parentCtx context.Context, appid, source, steamPath string, task *manifestTask) UnlockResult {
 	baseClient := a.games.newHTTPClient()
 	baseClient.Timeout = 180 * time.Second
 
@@ -204,15 +240,16 @@ func (a *App) getManifestBySource(parentCtx context.Context, appid, source, stea
 	}
 
 	ctx := &unlockContext{
-		a:            a,
-		appid:        appid,
-		client:       &contextClient{ctx: parentCtx, Client: baseClient},
-		ctx:          parentCtx,
-		steamPath:    steamPath,
-		unlockerType: "steamtools",
-		req:          UnlockRequest{AppID: appid, Source: source},
-		tempDir:      tempDir,
-		manifestOnly: true,
+		a:               a,
+		appid:           appid,
+		client:          &contextClient{ctx: parentCtx, Client: baseClient},
+		ctx:             parentCtx,
+		steamPath:       steamPath,
+		unlockerType:    "steamtools",
+		req:             UnlockRequest{AppID: appid, Source: source},
+		tempDir:         tempDir,
+		manifestTaskRef: task,
+		manifestOnly:    true,
 	}
 	defer ctx.cleanup()
 

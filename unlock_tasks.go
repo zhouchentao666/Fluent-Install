@@ -250,7 +250,7 @@ func (a *App) executeUnlock(req UnlockRequest, steamPath, unlockerType string, t
 				a.emitUnlockUpdate(task)
 			}
 		}()
-		res := a.unlockBySource(ctx, req, steamPath, unlockerType)
+		res := a.unlockBySource(ctx, req, steamPath, unlockerType, task)
 		if ctx.Err() != nil {
 			task.setStatus(TaskStatusCancelled, "已取消")
 		} else if res.Success {

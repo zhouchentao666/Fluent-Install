@@ -44,5 +44,5 @@ func (a *App) UnlockGame(req UnlockRequest) UnlockResult {
 		a.clearUnlockCancel()
 	}()
 
-	return a.unlockBySource(ctx, req, steamPath, unlockerType)
+	return a.unlockBySource(ctx, req, steamPath, unlockerType, nil)
 }

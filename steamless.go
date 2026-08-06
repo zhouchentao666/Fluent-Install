@@ -2093,6 +2093,7 @@ func logFnSafe(m string) {
 type GoldbergRequest struct {
 	GamePath           string `json:"game_path"`
 	AppID              string `json:"app_id"`
+	Mode               string `json:"mode"`
 	UseExperimental    bool   `json:"use_experimental"`
 	UseLocalSave       bool   `json:"use_local_save"`
 	LocalSavePath      string `json:"local_save_path"`
@@ -2149,7 +2150,6 @@ func (a *App) ApplyGoldbergBypass(req GoldbergRequest) GoldbergResult {
 		return GoldbergResult{Success: false, Message: "未选择游戏文件"}
 	}
 
-	// 确定目标目录
 	var targetDir string
 	if info, err := os.Stat(req.GamePath); err == nil && !info.IsDir() {
 		targetDir = filepath.Dir(req.GamePath)
@@ -2157,7 +2157,6 @@ func (a *App) ApplyGoldbergBypass(req GoldbergRequest) GoldbergResult {
 		targetDir = req.GamePath
 	}
 
-	// 检测steam_api文件
 	steamApis := a.DetectSteamApiDll(req.GamePath)
 	if len(steamApis) == 0 {
 		return GoldbergResult{Success: false, Message: "未检测到steam_api(64).dll"}
@@ -2167,7 +2166,6 @@ func (a *App) ApplyGoldbergBypass(req GoldbergRequest) GoldbergResult {
 		apiPath := filepath.Join(targetDir, apiName)
 		backupPath := apiPath + ".bak"
 
-		// 备份原始DLL
 		if !fileExists(backupPath) {
 			if err := copyFile(apiPath, backupPath); err != nil {
 				logFn(fmt.Sprintf("[!] 备份 %s 失败: %v", apiName, err))
@@ -2176,7 +2174,6 @@ func (a *App) ApplyGoldbergBypass(req GoldbergRequest) GoldbergResult {
 			logFn(fmt.Sprintf("[+] 已备份 %s -> %s.bak", apiName, apiName))
 		}
 
-		// 获取内嵌的Goldberg DLL数据
 		var goldbergData []byte
 		if apiName == "steam_api64.dll" {
 			if req.UseExperimental {
@@ -2197,7 +2194,6 @@ func (a *App) ApplyGoldbergBypass(req GoldbergRequest) GoldbergResult {
 			continue
 		}
 
-		// 写入Goldberg DLL
 		if err := os.WriteFile(apiPath, goldbergData, 0644); err != nil {
 			logFn(fmt.Sprintf("[!] 写入 %s 失败: %v", apiName, err))
 			continue
@@ -2205,7 +2201,11 @@ func (a *App) ApplyGoldbergBypass(req GoldbergRequest) GoldbergResult {
 		logFn(fmt.Sprintf("[+] 已替换 %s 为 Goldberg 模拟器", apiName))
 	}
 
-	// 创建steam_settings目录
+	if req.Mode == "lite" {
+		logFn("[+] GBE Lite 模式应用完成（仅替换DLL）")
+		return GoldbergResult{Success: true, Message: "GBE Lite 模式已成功应用"}
+	}
+
 	settingsDir := filepath.Join(targetDir, "steam_settings")
 	if !fileExists(settingsDir) {
 		if err := os.MkdirAll(settingsDir, 0755); err != nil {
@@ -2215,7 +2215,6 @@ func (a *App) ApplyGoldbergBypass(req GoldbergRequest) GoldbergResult {
 		}
 	}
 
-	// 写入steam_appid.txt
 	if req.AppID != "" {
 		appIdPath := filepath.Join(settingsDir, "steam_appid.txt")
 		if err := os.WriteFile(appIdPath, []byte(req.AppID), 0644); err != nil {
@@ -2225,7 +2224,6 @@ func (a *App) ApplyGoldbergBypass(req GoldbergRequest) GoldbergResult {
 		}
 	}
 
-	// 写入configs.user.ini（本地存档配置）
 	if req.UseLocalSave && req.LocalSavePath != "" {
 		configPath := filepath.Join(settingsDir, "configs.user.ini")
 		configContent := fmt.Sprintf(`[user::saves]
@@ -2238,10 +2236,8 @@ local_save_path = %s
 		}
 	}
 
-	// 生成steam_interfaces.txt（如果需要）
 	if req.GenerateInterfaces {
 		logFn("[*] 生成 steam_interfaces.txt...")
-		// 从备份的原始DLL中提取接口信息
 		for _, apiName := range steamApis {
 			backupPath := filepath.Join(targetDir, apiName+".bak")
 			if fileExists(backupPath) {
@@ -2259,8 +2255,8 @@ local_save_path = %s
 		}
 	}
 
-	logFn("[+] Goldberg 模拟器应用完成")
-	return GoldbergResult{Success: true, Message: "Goldberg 模拟器已成功应用"}
+	logFn("[+] GBE Emu 模式应用完成（替换DLL + 配置文件）")
+	return GoldbergResult{Success: true, Message: "GBE Emu 模式已成功应用"}
 }
 
 // extractSteamInterfaces 从原始DLL中提取Steam接口信息

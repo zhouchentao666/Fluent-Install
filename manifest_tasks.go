@@ -215,7 +215,7 @@ func (a *App) executeGetManifest(appid, source, steamPath string, task *manifest
 				a.emitManifestUpdate(task)
 			}
 		}()
-		res := a.getManifestBySource(ctx, appid, source, steamPath)
+		res := a.getManifestBySource(ctx, appid, source, steamPath, task)
 		if ctx.Err() != nil {
 			task.setStatus(TaskStatusCancelled, "已取消")
 		} else if res.Success {
