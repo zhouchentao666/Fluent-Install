@@ -1,7 +1,8 @@
 import SettingsExpandar, {
   SettingsExpandarDetail,
 } from "@/components/settings/SettingsExpandar";
-import { Palette, Type, Info, RefreshCw, Image, Cpu, Sun, Moon, Monitor, Aperture, Globe, Power, Rss, ListPlus, Trash2, Plus, FolderOpen, GripVertical } from "lucide-react";
+import WinUISelect from "@/components/settings/WinUISelect";
+import { Palette, Type, Info, RefreshCw, Image, Cpu, Sun, Moon, Monitor, Aperture, Globe, Power, Rss, ListPlus, Trash2, Plus, FolderOpen, GripVertical, Clock } from "lucide-react";
 import { useConfig, type AppConfig, type SidebarItemConfig } from "@/hooks/useConfig";
 import FluentSwitch from "@/components/FluentSwitch";
 import {
@@ -369,6 +370,10 @@ export default function SettingsPage() {
     } catch (err) {
       setListenerMessage(String(err));
     }
+  };
+
+  const handleManifestSourceUpdateModeChange = async (mode: "auto" | "never") => {
+    await save({ manifest_source_update_mode: mode });
   };
 
   const handleSelectBackground = async () => {
@@ -782,6 +787,23 @@ export default function SettingsPage() {
           >
             {listenerMessage && <div className="text-xs text-red-500 pt-1">{listenerMessage}</div>}
           </SettingsExpandar>
+
+          <SettingsExpandar
+            title={t("manifest_source_update_mode", lang)}
+            subtitle={t("manifest_source_update_mode_hint", lang)}
+            icon={<Clock className="w-5 h-5 text-foreground/70" />}
+            trailing={
+              <WinUISelect
+                value={config.manifest_source_update_mode}
+                onChange={handleManifestSourceUpdateModeChange}
+                options={[
+                  { value: "auto", label: t("manifest_source_update_auto", lang) },
+                  { value: "never", label: t("manifest_source_update_never", lang) },
+                ]}
+                className="w-40"
+              />
+            }
+          />
         </div>
       </div>
 

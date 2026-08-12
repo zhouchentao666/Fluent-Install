@@ -36,6 +36,9 @@ type AppConfig struct {
 	// Manifest source listener (writes/removes the special 9.lua file).
 	ManifestListener bool `json:"manifest_listener"` // 清单源监听 (9.lua) enabled
 
+	// Manifest source update mode: "auto" (24 hours), "never"
+	ManifestSourceUpdateMode string `json:"manifest_source_update_mode"`
+
 	// Sidebar items configuration.
 	SidebarItems []SidebarItemConfig `json:"sidebar_items"` // 侧栏项目配置
 
@@ -69,11 +72,12 @@ func DefaultConfig() AppConfig {
 		CloseToTray:            false,
 		AutoCheckUpdate:        true,
 
-		StFixed:          false,
-		StFixedManifest:  true,
-		ManifestSource:   "",
-		ManifestSources:  []string{},
-		ManifestListener: false,
+		StFixed:                  false,
+		StFixedManifest:          true,
+		ManifestSource:           "",
+		ManifestSources:          []string{},
+		ManifestListener:         false,
+		ManifestSourceUpdateMode: "auto",
 
 		SidebarItems: []SidebarItemConfig{
 			{ID: "launcher", Visible: true, Order: 0},
@@ -178,6 +182,7 @@ func (cm *configManager) save() error {
 	all["manifest_source"] = cm.config.ManifestSource
 	all["manifest_sources"] = cm.config.ManifestSources
 	all["manifest_listener"] = cm.config.ManifestListener
+	all["manifest_source_update_mode"] = cm.config.ManifestSourceUpdateMode
 	all["sidebar_items"] = cm.config.SidebarItems
 	all["startup_page"] = cm.config.StartupPage
 

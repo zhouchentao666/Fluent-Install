@@ -21,8 +21,15 @@ func (ctx *unlockContext) getDepotsAndManifests(appid string) (map[string]string
 
 	ctx.logf("正在获取 AppID %s 的Depot信息...", appid)
 
+	if ctx.isCancelled() {
+		return nil, fmt.Errorf("已取消")
+	}
+
 	// Try CaiGames API first with retry.
 	depots := ctx.fetchDepotsWithRetry("CaiGames源", appid, ctx.fetchDepotsFromCaiGames)
+	if ctx.isCancelled() {
+		return nil, fmt.Errorf("已取消")
+	}
 	if len(depots) > 0 {
 		ctx.logf("从 CaiGames源 成功获取到 %d 个Depot", len(depots))
 		for _, d := range depots {
@@ -33,6 +40,9 @@ func (ctx *unlockContext) getDepotsAndManifests(appid string) (map[string]string
 
 	// Fallback to SteamCMD API with retry.
 	depots = ctx.fetchDepotsWithRetry("SteamCMD API", appid, ctx.fetchDepotsFromSteamCMD)
+	if ctx.isCancelled() {
+		return nil, fmt.Errorf("已取消")
+	}
 	if len(depots) > 0 {
 		ctx.logf("从 SteamCMD API 成功获取到 %d 个Depot", len(depots))
 		for _, d := range depots {
@@ -43,6 +53,9 @@ func (ctx *unlockContext) getDepotsAndManifests(appid string) (map[string]string
 
 	// Final fallback to Steam Official API.
 	depots = ctx.fetchDepotsFromSteamOfficial(appid)
+	if ctx.isCancelled() {
+		return nil, fmt.Errorf("已取消")
+	}
 	if len(depots) > 0 {
 		ctx.logf("从 Steam 官方 API 成功获取到 %d 个Depot", len(depots))
 		for _, d := range depots {
@@ -60,9 +73,16 @@ func (ctx *unlockContext) fetchDepotsWithRetry(sourceName, appid string, fetchFu
 	ctx.logf("尝试从 %s 获取 AppID %s 的Depot...", sourceName, appid)
 
 	for attempt := 1; attempt <= maxRetries; attempt++ {
+		if ctx.isCancelled() {
+			return nil
+		}
 		depots, err := fetchFunc(appid)
 		if err == nil && len(depots) > 0 {
 			return depots
+		}
+
+		if ctx.isCancelled() {
+			return nil
 		}
 
 		if err != nil {
@@ -72,7 +92,11 @@ func (ctx *unlockContext) fetchDepotsWithRetry(sourceName, appid string, fetchFu
 		}
 
 		if attempt < maxRetries {
-			time.Sleep(retryDelay)
+			select {
+			case <-ctx.ctx.Done():
+				return nil
+			case <-time.After(retryDelay):
+			}
 		}
 	}
 
@@ -93,8 +117,7 @@ func (ctx *unlockContext) fetchDepotsFromCaiGames(appid string) ([]depotInfo, er
 	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
 	req.Header.Set("Accept", "application/json")
 
-	client := &http.Client{Timeout: httpTimeout}
-	resp, err := client.Do(req)
+	resp, err := ctx.client.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -146,8 +169,7 @@ func (ctx *unlockContext) fetchDepotsFromCaiGames(appid string) ([]depotInfo, er
 }
 
 func (ctx *unlockContext) fetchDepotsFromSteamCMD(appid string) ([]depotInfo, error) {
-	client := &http.Client{Timeout: httpTimeout}
-	resp, err := client.Get("https://api.steamcmd.net/v1/info/" + appid)
+	resp, err := ctx.client.Get("https://api.steamcmd.net/v1/info/" + appid)
 	if err != nil {
 		return nil, err
 	}
@@ -201,6 +223,10 @@ func (ctx *unlockContext) fetchDepotsFromSteamCMD(appid string) ([]depotInfo, er
 func (ctx *unlockContext) fetchDepotsFromSteamOfficial(appid string) []depotInfo {
 	ctx.logf("尝试从 Steam 官方 API 获取 AppID %s 的Depot...", appid)
 
+	if ctx.isCancelled() {
+		return nil
+	}
+
 	// Get app language for API request
 	appLang := resolveLanguage(ctx.a.config.Get().Language)
 	steamLang := getSteamLanguage(appLang)
@@ -211,16 +237,17 @@ func (ctx *unlockContext) fetchDepotsFromSteamOfficial(appid string) []depotInfo
 		"https://store.steampowered.com/api/appdetails?appids=" + appid,
 	}
 
-	client := &http.Client{Timeout: 25 * time.Second}
-
 	for _, apiURL := range apiVariants {
+		if ctx.isCancelled() {
+			return nil
+		}
 		req, err := http.NewRequest("GET", apiURL, nil)
 		if err != nil {
 			continue
 		}
 		req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
 
-		resp, err := client.Do(req)
+		resp, err := ctx.client.Do(req)
 		if err != nil {
 			ctx.logf("Steam 官方 API 请求失败 (%s): %v", apiURL, err)
 			continue

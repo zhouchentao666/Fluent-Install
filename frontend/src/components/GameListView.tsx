@@ -22,7 +22,6 @@ export function GameListView({ games, viewMode, coverMap, onContextMenu }: GameL
             <tr>
               <th className="px-4 py-2 font-medium">{t("game_name", lang)}</th>
               <th className="px-4 py-2 font-medium">{t("appid", lang)}</th>
-              <th className="px-4 py-2 font-medium">{t("source", lang)}</th>
               <th className="px-4 py-2 font-medium">{t("mode", lang)}</th>
             </tr>
           </thead>
@@ -44,7 +43,6 @@ export function GameListView({ games, viewMode, coverMap, onContextMenu }: GameL
                   <span className="font-medium truncate">{game.game_name}</span>
                 </td>
                 <td className="px-4 py-2.5 text-muted-foreground">{game.appid}</td>
-                <td className="px-4 py-2.5 text-muted-foreground">{sourceLabel(game.source_type, lang)}</td>
                 <td className="px-4 py-2.5">
                   {game.is_listener ? (
                     <span className="text-xs text-primary">{t("manifest_listener", lang)}</span>
@@ -79,7 +77,7 @@ export function GameListView({ games, viewMode, coverMap, onContextMenu }: GameL
             <div className="flex flex-col gap-0.5 min-w-0 flex-1">
               <span className="font-medium truncate">{game.game_name}</span>
               <span className="text-xs text-muted-foreground">
-                {t("appid", lang)}: {game.appid} | {sourceLabel(game.source_type, lang)}
+                {t("appid", lang)}: {game.appid}
               </span>
               {!game.is_listener && game.source_type !== "gl" && (
                 <span className={cn("text-xs", MODE_COLOR[game.mode])}>{modeLabel(game.mode, lang)}</span>
@@ -112,7 +110,7 @@ export function GameListView({ games, viewMode, coverMap, onContextMenu }: GameL
           <div className="mt-3 text-center w-full">
             <p className="text-sm font-medium line-clamp-2 min-h-[2.5rem]">{game.game_name}</p>
             <p className="text-[11px] text-muted-foreground mt-1">
-              {t("appid", lang)}: {game.appid} | {sourceLabel(game.source_type, lang)}
+              {t("appid", lang)}: {game.appid}
             </p>
             {!game.is_listener && game.source_type !== "gl" && (
               <p className={cn("text-[11px] mt-0.5", MODE_COLOR[game.mode])}>{modeLabel(game.mode, lang)}</p>

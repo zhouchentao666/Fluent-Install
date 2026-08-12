@@ -60,10 +60,7 @@ export default function HomePage() {
   }, [games, query]);
 
   const stats = useMemo(() => {
-    const st = games.filter((g) => g.source_type === "st").length;
-    const ost = games.filter((g) => g.source_type === "ost").length;
-    const gl = games.filter((g) => g.source_type === "gl").length;
-    return { total: games.length, st, ost, gl };
+    return { total: games.length };
   }, [games]);
 
   const getCoverUrl = (appid: string) =>
@@ -89,7 +86,7 @@ export default function HomePage() {
             {t("current_kernel", lang)}: {getKernelLabel(unlockerType, lang)}
           </span>
           <span className="text-xs text-muted-foreground">
-            {t("games_total", lang).replace("{total}", String(stats.total))} | {t("steamtools_count", lang).replace("{count}", String(stats.st))} | {t("opensteamtools_count", lang).replace("{count}", String(stats.ost))} | {t("greenluma_count", lang).replace("{count}", String(stats.gl))}
+            {t("games_total", lang).replace("{total}", String(stats.total))}
           </span>
         </div>
         <button

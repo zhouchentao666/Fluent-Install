@@ -16,6 +16,35 @@ import (
 	"time"
 )
 
+func init() {
+	checkChinaRegion()
+}
+
+var isInChina bool
+
+func checkChinaRegion() {
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Get("https://mips.kugou.com/check/iscn?&format=json")
+	if err != nil {
+		isInChina = true
+		return
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		isInChina = true
+		return
+	}
+	var result struct {
+		Flag int `json:"flag"`
+	}
+	if err := json.Unmarshal(body, &result); err != nil {
+		isInChina = true
+		return
+	}
+	isInChina = result.Flag == 1
+}
+
 // sudamaHTTPClient 是一个全局复用的 HTTP 客户端，用于高速下载 Sudama 密钥库。
 // 关键点：
 //  1. 复用 Transport（连接池），避免每次下载重新握手；
@@ -25,13 +54,13 @@ import (
 //  4. 仅设置连接层超时，不设置全局总超时（16MB 文件在低速下不应被 30s 总超时中断）。
 var sudamaHTTPClient = &http.Client{
 	Transport: &http.Transport{
-		Proxy:                 nil, // 强制直连，不使用系统/环境变量代理
+		Proxy: nil, // 强制直连，不使用系统/环境变量代理
 		DialContext: (&net.Dialer{
 			Timeout:   10 * time.Second, // TCP 连接超时
 			KeepAlive: 30 * time.Second, // 保持长连接
 		}).DialContext,
-		MaxIdleConns:          100,             // 最大空闲连接数
-		MaxIdleConnsPerHost:   10,              // 每个主机最大空闲连接
+		MaxIdleConns:          100,              // 最大空闲连接数
+		MaxIdleConnsPerHost:   10,               // 每个主机最大空闲连接
 		IdleConnTimeout:       90 * time.Second, // 空闲连接超时
 		TLSHandshakeTimeout:   10 * time.Second, // TLS 握手超时
 		ResponseHeaderTimeout: 15 * time.Second, // 响应头超时
@@ -183,6 +212,11 @@ func (ctx *unlockContext) getCachedSudamaKeys() (map[string]string, error) {
 		}
 		if err := json.Unmarshal(data, &cache); err == nil {
 			cacheTime := time.Unix(int64(cache.Timestamp), 0)
+			updateMode := ctx.a.config.Get().ManifestSourceUpdateMode
+			if updateMode == "never" {
+				ctx.logf("使用本地缓存的密钥库 (更新模式: 永不更新)", cacheTime.Format("2006-01-02 15:04:05"))
+				return normalizeStringMap(cache.Data), nil
+			}
 			if time.Since(cacheTime) < 24*time.Hour {
 				ctx.logf("使用本地缓存的密钥库 (上次更新: %s)", cacheTime.Format("2006-01-02 15:04:05"))
 				return normalizeStringMap(cache.Data), nil
@@ -192,35 +226,68 @@ func (ctx *unlockContext) getCachedSudamaKeys() (map[string]string, error) {
 	}
 
 	// 数据源：GitHub 仓库中的 depotkeys.zip（解压后为 depotkeys.json）。
-	// 主源为 raw.githubusercontent.com，下载失败时依次回退到若干 GitHub 加速镜像。
+	// 根据是否在中国自动调整源顺序，国内优先使用镜像。
 	const sudamaRawBase = "https://raw.githubusercontent.com/zhouchentao666/ManifestHubFork/main/depotkeys.zip"
-	sources := []struct {
+	var sources []struct {
 		name string
 		url  string
-	}{
-		{"GitHub 原始", sudamaRawBase},
-		{"GitHub 镜像(ghproxy.net)", "https://ghproxy.net/" + sudamaRawBase},
-		{"GitHub 镜像(mirror.ghproxy.com)", "https://mirror.ghproxy.com/" + sudamaRawBase},
-		{"GitHub blob(raw)", "https://github.com/zhouchentao666/ManifestHubFork/raw/main/depotkeys.zip"},
+	}
+	if isInChina {
+		sources = []struct {
+			name string
+			url  string
+		}{
+			{"GitHub 镜像(ghproxy.net)", "https://ghproxy.net/" + sudamaRawBase},
+			{"GitHub 镜像(mirror.ghproxy.com)", "https://mirror.ghproxy.com/" + sudamaRawBase},
+			{"GitHub 原始", sudamaRawBase},
+			{"GitHub blob(raw)", "https://github.com/zhouchentao666/ManifestHubFork/raw/main/depotkeys.zip"},
+		}
+	} else {
+		sources = []struct {
+			name string
+			url  string
+		}{
+			{"GitHub 原始", sudamaRawBase},
+			{"GitHub 镜像(ghproxy.net)", "https://ghproxy.net/" + sudamaRawBase},
+			{"GitHub 镜像(mirror.ghproxy.com)", "https://mirror.ghproxy.com/" + sudamaRawBase},
+			{"GitHub blob(raw)", "https://github.com/zhouchentao666/ManifestHubFork/raw/main/depotkeys.zip"},
+		}
 	}
 
 	maxRetries := 3
 	retryDelay := 5 * time.Second
 
 	for _, src := range sources {
+		if ctx.isCancelled() {
+			return nil, fmt.Errorf("已取消")
+		}
 		var raw map[string]interface{}
 		for attempt := 1; attempt <= maxRetries; attempt++ {
+			if ctx.isCancelled() {
+				return nil, fmt.Errorf("已取消")
+			}
 			ctx.logf("正在从 %s (`%s`) 下载密钥库压缩包... (尝试 %d/%d)", src.name, src.url, attempt, maxRetries)
 
 			data, err := ctx.downloadSudamaZip(src.url)
 			if err != nil {
 				ctx.logf("第 %d 次下载失败: %s...", attempt, err.Error()[:min(200, len(err.Error()))])
+				if ctx.isCancelled() {
+					return nil, fmt.Errorf("已取消")
+				}
 				if attempt < maxRetries {
 					ctx.logf("等待 %d 秒后重试...", retryDelay/time.Second)
-					time.Sleep(retryDelay)
+					select {
+					case <-ctx.ctx.Done():
+						return nil, fmt.Errorf("已取消")
+					case <-time.After(retryDelay):
+					}
 					retryDelay *= 2 // Exponential backoff
 				}
 				continue
+			}
+
+			if ctx.isCancelled() {
+				return nil, fmt.Errorf("已取消")
 			}
 
 			var parsed map[string]interface{}
@@ -228,7 +295,11 @@ func (ctx *unlockContext) getCachedSudamaKeys() (map[string]string, error) {
 				ctx.logf("第 %d 次下载失败: ZIP 内 JSON 解析错误: %v", attempt, err)
 				if attempt < maxRetries {
 					ctx.logf("等待 %d 秒后重试...", retryDelay/time.Second)
-					time.Sleep(retryDelay)
+					select {
+					case <-ctx.ctx.Done():
+						return nil, fmt.Errorf("已取消")
+					case <-time.After(retryDelay):
+					}
 					retryDelay *= 2
 				}
 				continue

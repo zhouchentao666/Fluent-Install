@@ -33,9 +33,55 @@ func (a *App) unlockAppIDOnly(req UnlockRequest, steamPath, unlockerType string)
 // stLuaDir returns the lua directory for SteamTools or OpenSteamTools.
 func stLuaDir(steamPath, unlockerType string) string {
 	if unlockerType == "opensteamtools" {
+		luaPath := getOstLuaPathFromToml(steamPath)
+		if luaPath != "" {
+			return luaPath
+		}
 		return filepath.Join(steamPath, "config", "lua")
 	}
 	return filepath.Join(steamPath, "config", "stplug-in")
+}
+
+func getOstLuaPathFromToml(steamPath string) string {
+	tomlPath := filepath.Join(steamPath, "opensteamtool.toml")
+	if !fileExists(tomlPath) {
+		return ""
+	}
+	content, err := os.ReadFile(tomlPath)
+	if err != nil {
+		return ""
+	}
+	lines := strings.Split(string(content), "\n")
+	inLuaSection := false
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "[lua]" {
+			inLuaSection = true
+			continue
+		}
+		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
+			inLuaSection = false
+			continue
+		}
+		if inLuaSection && strings.HasPrefix(line, "paths") {
+			parts := strings.SplitN(line, "=", 2)
+			if len(parts) == 2 {
+				pathsStr := strings.TrimSpace(parts[1])
+				pathsStr = strings.TrimPrefix(pathsStr, "[")
+				pathsStr = strings.TrimSuffix(pathsStr, "]")
+				paths := strings.Split(pathsStr, ",")
+				if len(paths) > 0 {
+					firstPath := strings.TrimSpace(paths[0])
+					firstPath = strings.Trim(firstPath, "\"")
+					firstPath = strings.Trim(firstPath, "'")
+					if firstPath != "" {
+						return firstPath
+					}
+				}
+			}
+		}
+	}
+	return ""
 }
 
 // greenlumaAddAppIDs adds AppIDs to the GreenLuma AppList directory.

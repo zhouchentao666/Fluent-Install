@@ -75,7 +75,7 @@ func (a *App) installOSTKernel(force bool) OSTKernelResult {
 
 	var missing []string
 	for _, dll := range ostKernelDLLs {
-		src := filepath.Join("resources", "dlls", dll)
+		src := "resources/dlls/" + dll
 		if _, err := ostDLLFS.Open(src); err != nil {
 			missing = append(missing, dll)
 		}
@@ -104,7 +104,7 @@ func (a *App) installOSTKernel(force bool) OSTKernelResult {
 	var installed []string
 	var failed []string
 	for _, dll := range ostKernelDLLs {
-		src := filepath.Join("resources", "dlls", dll)
+		src := "resources/dlls/" + dll
 		dest := filepath.Join(steamPath, dll)
 		data, err := ostDLLFS.ReadFile(src)
 		if err != nil {
@@ -116,6 +116,19 @@ func (a *App) installOSTKernel(force bool) OSTKernelResult {
 			continue
 		}
 		installed = append(installed, dll)
+	}
+
+	tomlSrc := "resources/dlls/opensteamtool.toml"
+	tomlDest := filepath.Join(steamPath, "opensteamtool.toml")
+	tomlData, err := ostDLLFS.ReadFile(tomlSrc)
+	if err != nil {
+		failed = append(failed, "opensteamtool.toml (读取源文件失败: "+err.Error()+")")
+	} else {
+		if err := os.WriteFile(tomlDest, tomlData, 0644); err != nil {
+			failed = append(failed, "opensteamtool.toml (写入失败: "+err.Error()+")")
+		} else {
+			installed = append(installed, "opensteamtool.toml")
+		}
 	}
 
 	if len(installed) == 0 {
@@ -167,6 +180,15 @@ func (a *App) uninstallOSTKernel(force bool) OSTKernelResult {
 			failed = append(failed, dll+" ("+err.Error()+")")
 		} else {
 			deleted = append(deleted, dll)
+		}
+	}
+
+	tomlDest := filepath.Join(steamPath, "opensteamtool.toml")
+	if fileExists(tomlDest) {
+		if err := os.Remove(tomlDest); err != nil {
+			failed = append(failed, "opensteamtool.toml ("+err.Error()+")")
+		} else {
+			deleted = append(deleted, "opensteamtool.toml")
 		}
 	}
 
