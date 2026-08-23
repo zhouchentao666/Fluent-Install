@@ -754,7 +754,7 @@ func (a *App) AuthorizeOstMode(info CwInfo) DrmResult {
 		return DrmResult{false, "部署授权文件失败"}
 	}
 
-	luaDir := filepath.Join(steamPath, "config", "lua")
+	luaDir := stLuaDir(steamPath, "opensteamtools")
 	if err := os.MkdirAll(luaDir, 0755); err != nil {
 		return DrmResult{false, fmt.Sprintf("创建 lua 目录失败: %v", err)}
 	}

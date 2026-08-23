@@ -28,7 +28,7 @@ func (a *App) OpenGameFolder(appid string, sourceType string) error {
 			return exec.Command("explorer", "/select,", luaFile).Start()
 		}
 	case "ost":
-		target = filepath.Join(steamPath, "config", "lua")
+		target = stLuaDir(steamPath, "opensteamtools")
 		luaFile := filepath.Join(target, appid+".lua")
 		if fileExists(luaFile) {
 			return exec.Command("explorer", "/select,", luaFile).Start()
@@ -72,7 +72,7 @@ func (a *App) OpenLuaFile(appid string, sourceType string) error {
 	case "st":
 		luaPath = filepath.Join(steamPath, "config", "stplug-in", appid+".lua")
 	case "ost":
-		luaPath = filepath.Join(steamPath, "config", "lua", appid+".lua")
+		luaPath = filepath.Join(stLuaDir(steamPath, "opensteamtools"), appid+".lua")
 	default:
 		return fmt.Errorf("GreenLuma 没有 Lua 配置文件")
 	}
@@ -95,7 +95,7 @@ func (a *App) RemoveGame(appid string, sourceType string) error {
 	case "st", "ost":
 		luaDir := filepath.Join(steamPath, "config", "stplug-in")
 		if sourceType == "ost" {
-			luaDir = filepath.Join(steamPath, "config", "lua")
+			luaDir = stLuaDir(steamPath, "opensteamtools")
 		}
 
 		luaPath := filepath.Join(luaDir, appid+".lua")

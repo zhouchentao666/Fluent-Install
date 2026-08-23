@@ -114,6 +114,8 @@ export const TRANSLATIONS = {
     view_log: "查看日志",
     import_started: "已开始入库",
     import_completed: "入库完成",
+    click_to_copy_appid: "点击复制 AppID",
+    copy_failed: "复制失败",
 
     // Launcher page
     launcher_title: "联机游戏",
@@ -568,6 +570,20 @@ export const TRANSLATIONS = {
     apply_changes: "应用更改",
     apply_success: "应用成功",
     apply_failed: "应用失败",
+
+    // Steam Purge
+    steam_purge: "净化 Steam",
+    steam_purge_hint: "清理 Steam 目录，只保留核心文件并重新启动",
+    steam_purge_btn: "净化",
+    steam_purge_dialog_title: "净化 Steam",
+    steam_purge_warning: "是否净化 Steam？",
+    steam_purge_accelerator_hint: "建议提前开启加速器，净化后 Steam 将重新下载必要文件",
+    steam_purge_path: "Steam 路径",
+    steam_purge_keep: "保留",
+    steam_purge_remove: "将删除",
+    steam_purge_already_clean: "Steam 目录已是干净状态，无需净化",
+    steam_purge_confirm: "确认净化",
+    steam_purge_preview_failed: "获取预览失败",
   },
   en_US: {
     // Common
@@ -673,6 +689,8 @@ export const TRANSLATIONS = {
     view_log: "View Log",
     import_started: "Started adding",
     import_completed: "Added successfully",
+    click_to_copy_appid: "Click to copy AppID",
+    copy_failed: "Copy failed",
 
     // Launcher page
     launcher_title: "Online Game",
@@ -1127,6 +1145,20 @@ export const TRANSLATIONS = {
     apply_changes: "Apply Changes",
     apply_success: "Applied successfully",
     apply_failed: "Apply failed",
+
+    // Steam Purge
+    steam_purge: "Purge Steam",
+    steam_purge_hint: "Clean Steam directory, keep only core files and restart",
+    steam_purge_btn: "Purge",
+    steam_purge_dialog_title: "Purge Steam",
+    steam_purge_warning: "Purge Steam?",
+    steam_purge_accelerator_hint: "It's recommended to enable an accelerator first. Steam will re-download necessary files after purging.",
+    steam_purge_path: "Steam Path",
+    steam_purge_keep: "Keep",
+    steam_purge_remove: "Will Remove",
+    steam_purge_already_clean: "Steam directory is already clean, no purge needed",
+    steam_purge_confirm: "Confirm Purge",
+    steam_purge_preview_failed: "Failed to get preview",
   },
   zh_TW: {
     // Common
@@ -1232,6 +1264,8 @@ export const TRANSLATIONS = {
     view_log: "查看日誌",
     import_started: "已開始入庫",
     import_completed: "入庫完成",
+    click_to_copy_appid: "點擊複製 AppID",
+    copy_failed: "複製失敗",
 
     // Launcher page
     launcher_title: "聯機遊戲",
@@ -1686,6 +1720,20 @@ export const TRANSLATIONS = {
     apply_changes: "應用更改",
     apply_success: "應用成功",
     apply_failed: "應用失敗",
+
+    // Steam Purge
+    steam_purge: "淨化 Steam",
+    steam_purge_hint: "清理 Steam 目錄，只保留核心文件並重新啟動",
+    steam_purge_btn: "淨化",
+    steam_purge_dialog_title: "淨化 Steam",
+    steam_purge_warning: "是否淨化 Steam？",
+    steam_purge_accelerator_hint: "建議提前開啟加速器，淨化後 Steam 將重新下載必要文件",
+    steam_purge_path: "Steam 路徑",
+    steam_purge_keep: "保留",
+    steam_purge_remove: "將刪除",
+    steam_purge_already_clean: "Steam 目錄已是乾淨狀態，無需淨化",
+    steam_purge_confirm: "確認淨化",
+    steam_purge_preview_failed: "獲取預覽失敗",
   },
 } as const;
 

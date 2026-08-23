@@ -219,8 +219,10 @@ func (gb *gameBackend) scanGames(steamPath string) []Game {
 
 	// SteamTools: config/stplug-in/*.lua
 	gb.scanLuaDir(filepath.Join(steamPath, "config", "stplug-in"), SourceSteamTools, gameMap)
-	// OpenSteamTools: config/lua/*.lua
-	gb.scanLuaDir(filepath.Join(steamPath, "config", "lua"), SourceOpenSteamTools, gameMap)
+	// OpenSteamTools: custom lua paths from opensteamtool.toml, falling back to config/lua/*.lua
+	for _, dir := range ostLuaDirs(steamPath) {
+		gb.scanLuaDir(dir, SourceOpenSteamTools, gameMap)
+	}
 	// GreenLuma: AppList/*.txt
 	gb.scanGreenLumaDir(filepath.Join(steamPath, "AppList"), gameMap)
 
@@ -240,18 +242,23 @@ func (gb *gameBackend) scanGames(steamPath string) []Game {
 		}
 	}
 	if _, ok := gameMap["__listener__"]; !ok {
-		if entries, err := os.ReadDir(filepath.Join(steamPath, "config", "lua")); err == nil {
-			for _, e := range entries {
-				if e.Name() == "9.lua" {
-					gameMap["__listener__"] = Game{
-						AppID:      "9",
-						GameName:   "清单源监听",
-						SourceType: SourceOpenSteamTools,
-						Mode:       ModeAuto,
-						IsListener: true,
+		for _, dir := range ostLuaDirs(steamPath) {
+			if entries, err := os.ReadDir(dir); err == nil {
+				for _, e := range entries {
+					if e.Name() == "9.lua" {
+						gameMap["__listener__"] = Game{
+							AppID:      "9",
+							GameName:   "清单源监听",
+							SourceType: SourceOpenSteamTools,
+							Mode:       ModeAuto,
+							IsListener: true,
+						}
+						break
 					}
-					break
 				}
+			}
+			if _, ok := gameMap["__listener__"]; ok {
+				break
 			}
 		}
 	}

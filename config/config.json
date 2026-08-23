@@ -16,9 +16,12 @@
   "language": "system",
   "manifest_listener": false,
   "manifest_source": "",
+  "manifest_source_update_mode": "",
   "manifest_sources": [],
+  "sidebar_items": null,
   "st_fixed": false,
   "st_fixed_manifest": true,
+  "startup_page": "",
   "theme": "auto",
   "tray_enabled": true,
   "window_effect": "acrylic"

@@ -60,7 +60,7 @@ func extractAppIDFromText(text string) string {
 func importTargetDir(steamPath, kernel string) string {
 	switch kernel {
 	case "opensteamtools":
-		return filepath.Join(steamPath, "config", "lua")
+		return stLuaDir(steamPath, "opensteamtools")
 	case "greenluma":
 		return filepath.Join(steamPath, "AppList")
 	default:

@@ -484,7 +484,7 @@ func (a *App) temporarilyDisableUnlocker() (*renamedUnlockerDir, error) {
 	var original string
 	switch unlockerType {
 	case "opensteamtools":
-		original = filepath.Join(steamPath, "config", "lua")
+		original = stLuaDir(steamPath, "opensteamtools")
 	case "steamtools":
 		original = filepath.Join(steamPath, "config", "stplug-in")
 	default:
@@ -532,7 +532,9 @@ func (a *App) restoreAnyLeftoverUnlockerBackups() {
 	if steamPath == "" {
 		return
 	}
+	ostDir := stLuaDir(steamPath, "opensteamtools")
 	pairs := []struct{ original, backup string }{
+		{ostDir, ostDir + "-1"},
 		{filepath.Join(steamPath, "config", "lua"), filepath.Join(steamPath, "config", "lua-1")},
 		{filepath.Join(steamPath, "config", "stplug-in"), filepath.Join(steamPath, "config", "stplug-in-1")},
 	}

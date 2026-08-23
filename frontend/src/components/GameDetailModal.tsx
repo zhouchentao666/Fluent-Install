@@ -119,28 +119,28 @@ export default function GameDetailModal({
                     <span>{data.release_date}</span>
                   </>
                 )}
-                {data.developers.length > 0 && (
+                {data.developers?.length > 0 && (
                   <>
                     <span className="text-muted-foreground">{t("developer", lang)}</span>
-                    <span>{data.developers.join(", ")}</span>
+                    <span>{data.developers!.join(", ")}</span>
                   </>
                 )}
-                {data.publishers.length > 0 && (
+                {data.publishers?.length > 0 && (
                   <>
                     <span className="text-muted-foreground">{t("publisher", lang)}</span>
-                    <span>{data.publishers.join(", ")}</span>
+                    <span>{data.publishers!.join(", ")}</span>
                   </>
                 )}
-                {data.genres.length > 0 && (
+                {data.genres?.length > 0 && (
                   <>
                     <span className="text-muted-foreground">{t("genre", lang)}</span>
-                    <span>{data.genres.join(", ")}</span>
+                    <span>{data.genres!.join(", ")}</span>
                   </>
                 )}
-                {data.categories.length > 0 && (
+                {data.categories?.length > 0 && (
                   <>
                     <span className="text-muted-foreground">{t("tags", lang)}</span>
-                    <span>{data.categories.slice(0, 6).map((c) => c.description).join(", ")}</span>
+                    <span>{data.categories!.slice(0, 6).map((c) => c.description).join(", ")}</span>
                   </>
                 )}
                 <>

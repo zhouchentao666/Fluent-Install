@@ -29,7 +29,7 @@ type ToggleResult struct {
 // luaDirForSource returns the lua directory for a given source type.
 func luaDirForSource(steamPath, sourceType string) string {
 	if sourceType == "ost" {
-		return filepath.Join(steamPath, "config", "lua")
+		return stLuaDir(steamPath, "opensteamtools")
 	}
 	return filepath.Join(steamPath, "config", "stplug-in")
 }

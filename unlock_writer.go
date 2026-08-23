@@ -42,14 +42,17 @@ func stLuaDir(steamPath, unlockerType string) string {
 	return filepath.Join(steamPath, "config", "stplug-in")
 }
 
-func getOstLuaPathFromToml(steamPath string) string {
+// getOstLuaPathsFromToml reads every lua path declared in opensteamtool.toml.
+// OpenSteamTools supports multiple lua folders via [lua] paths = [...], so all
+// of them are returned. An empty slice means the toml declares no path.
+func getOstLuaPathsFromToml(steamPath string) []string {
 	tomlPath := filepath.Join(steamPath, "opensteamtool.toml")
 	if !fileExists(tomlPath) {
-		return ""
+		return nil
 	}
 	content, err := os.ReadFile(tomlPath)
 	if err != nil {
-		return ""
+		return nil
 	}
 	lines := strings.Split(string(content), "\n")
 	inLuaSection := false
@@ -65,23 +68,46 @@ func getOstLuaPathFromToml(steamPath string) string {
 		}
 		if inLuaSection && strings.HasPrefix(line, "paths") {
 			parts := strings.SplitN(line, "=", 2)
-			if len(parts) == 2 {
-				pathsStr := strings.TrimSpace(parts[1])
-				pathsStr = strings.TrimPrefix(pathsStr, "[")
-				pathsStr = strings.TrimSuffix(pathsStr, "]")
-				paths := strings.Split(pathsStr, ",")
-				if len(paths) > 0 {
-					firstPath := strings.TrimSpace(paths[0])
-					firstPath = strings.Trim(firstPath, "\"")
-					firstPath = strings.Trim(firstPath, "'")
-					if firstPath != "" {
-						return firstPath
-					}
+			if len(parts) != 2 {
+				return nil
+			}
+			pathsStr := strings.TrimSpace(parts[1])
+			pathsStr = strings.TrimPrefix(pathsStr, "[")
+			pathsStr = strings.TrimSuffix(pathsStr, "]")
+			raw := strings.Split(pathsStr, ",")
+			var paths []string
+			for _, p := range raw {
+				p = strings.TrimSpace(p)
+				p = strings.Trim(p, "\"")
+				p = strings.Trim(p, "'")
+				if p != "" {
+					paths = append(paths, p)
 				}
 			}
+			return paths
 		}
 	}
-	return ""
+	return nil
+}
+
+// getOstLuaPathFromToml returns the first lua path declared in
+// opensteamtool.toml, or "" when the toml declares none.
+func getOstLuaPathFromToml(steamPath string) string {
+	paths := getOstLuaPathsFromToml(steamPath)
+	if len(paths) == 0 {
+		return ""
+	}
+	return paths[0]
+}
+
+// ostLuaDirs returns every directory OpenSteamTools reads its lua files from.
+// Custom paths from opensteamtool.toml take precedence; when the toml is
+// missing or declares no path, the default config/lua is used.
+func ostLuaDirs(steamPath string) []string {
+	if paths := getOstLuaPathsFromToml(steamPath); len(paths) > 0 {
+		return paths
+	}
+	return []string{filepath.Join(steamPath, "config", "lua")}
 }
 
 // greenlumaAddAppIDs adds AppIDs to the GreenLuma AppList directory.

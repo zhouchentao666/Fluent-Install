@@ -2,7 +2,7 @@ import SettingsExpandar, {
   SettingsExpandarDetail,
 } from "@/components/settings/SettingsExpandar";
 import WinUISelect from "@/components/settings/WinUISelect";
-import { Palette, Type, Info, RefreshCw, Image, Cpu, Sun, Moon, Monitor, Aperture, Globe, Power, Rss, ListPlus, Trash2, Plus, FolderOpen, GripVertical, Clock } from "lucide-react";
+import { Palette, Type, Info, RefreshCw, Image, Cpu, Sun, Moon, Monitor, Aperture, Globe, Power, Rss, ListPlus, Trash2, Plus, FolderOpen, GripVertical, Clock, Sparkles } from "lucide-react";
 import { useConfig, type AppConfig, type SidebarItemConfig } from "@/hooks/useConfig";
 import FluentSwitch from "@/components/FluentSwitch";
 import {
@@ -21,9 +21,12 @@ import {
   SetCustomSteamPath,
   SetOstLuaPath,
   SelectFolder,
+  PurgeSteam,
+  GetSteamPurgePreview,
 } from "../../bindings/FluentInstallWails/app";
 import type { OSTKernelStatus, OSTKernelResult, SteamPathInfo } from "../../bindings/FluentInstallWails/models";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { t, LANGUAGE_LABELS } from "@/i18n";
 import {
@@ -201,6 +204,10 @@ export default function SettingsPage() {
   const [systemTrayLoading, setSystemTrayLoading] = useState(false);
   const [newSource, setNewSource] = useState("");
   const [listenerMessage, setListenerMessage] = useState("");
+  const [purgeDialogOpen, setPurgeDialogOpen] = useState(false);
+  const [purgePreview, setPurgePreview] = useState<{ will_keep: string[]; will_remove: string[]; steam_path: string } | null>(null);
+  const [purgeLoading, setPurgeLoading] = useState(false);
+  const [purgeMessage, setPurgeMessage] = useState("");
 
   // Built-in manifest sources offered for the manifest source manager.
   const BUILTIN_SOURCES = [
@@ -280,6 +287,42 @@ export default function SettingsPage() {
       setOstMessage("Steam 已重启");
     } catch (err) {
       setOstMessage("重启 Steam 失败: " + String(err));
+    }
+  };
+
+  const openPurgeDialog = async () => {
+    setPurgeDialogOpen(true);
+    setPurgePreview(null);
+    setPurgeMessage("");
+    try {
+      const preview = (await GetSteamPurgePreview()) as any;
+      if (preview.success) {
+        setPurgePreview({
+          will_keep: preview.will_keep || [],
+          will_remove: preview.will_remove || [],
+          steam_path: preview.steam_path || "",
+        });
+      } else {
+        setPurgeMessage(preview.message || t("steam_purge_preview_failed", lang));
+      }
+    } catch (err) {
+      setPurgeMessage(String(err));
+    }
+  };
+
+  const handlePurgeSteam = async () => {
+    setPurgeLoading(true);
+    setPurgeMessage("");
+    try {
+      const res = (await PurgeSteam()) as any;
+      setPurgeMessage(res.message || "");
+      if (res.success) {
+        setTimeout(() => setPurgeDialogOpen(false), 2000);
+      }
+    } catch (err) {
+      setPurgeMessage(String(err));
+    } finally {
+      setPurgeLoading(false);
     }
   };
 
@@ -474,6 +517,22 @@ export default function SettingsPage() {
           >
             <SteamPathSettings />
           </SettingsExpandar>
+
+          <SettingsExpandar
+            title={t("steam_purge", lang)}
+            subtitle={t("steam_purge_hint", lang)}
+            icon={<Sparkles className="w-5 h-5 text-foreground/70" />}
+            trailing={
+              <button
+                type="button"
+                onClick={openPurgeDialog}
+                className="flex items-center gap-1.5 h-8 px-3 rounded-md text-sm font-medium bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+              >
+                <Sparkles className="w-4 h-4" />
+                {t("steam_purge_btn", lang)}
+              </button>
+            }
+          />
         </div>
       </div>
 
@@ -911,6 +970,124 @@ export default function SettingsPage() {
           </SettingsExpandar>
         </div>
       </div>
+
+      {/* Steam Purge Dialog - 使用 Portal 渲染到 body 避免滚动问题 */}
+      {purgeDialogOpen && createPortal(
+        <>
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[10000]" onClick={() => !purgeLoading && setPurgeDialogOpen(false)} />
+          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[10001] w-[480px] max-w-[calc(100vw-2rem)] max-h-[80vh] overflow-hidden rounded-xl bg-white dark:bg-[#1e1e1e] border border-black/10 dark:border-white/10 shadow-2xl">
+            <div className="flex items-center justify-between p-4 border-b border-black/5 dark:border-white/5">
+              <h3 className="text-base font-semibold">{t("steam_purge_dialog_title", lang)}</h3>
+              <button
+                type="button"
+                onClick={() => !purgeLoading && setPurgeDialogOpen(false)}
+                disabled={purgeLoading}
+                className="p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/5 transition-colors disabled:opacity-50"
+              >
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M18 6L6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="p-4 space-y-4 overflow-y-auto max-h-[calc(80vh-80px)] custom-scrollbar">
+              {/* Warning message */}
+              <div className="flex items-start gap-3 p-3 rounded-lg bg-orange-500/10 border border-orange-500/20">
+                <svg className="w-5 h-5 text-orange-500 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+                <div className="text-sm">
+                  <p className="font-medium text-orange-600 dark:text-orange-400">{t("steam_purge_warning", lang)}</p>
+                  <p className="text-orange-600/80 dark:text-orange-400/80 mt-1">{t("steam_purge_accelerator_hint", lang)}</p>
+                </div>
+              </div>
+
+              {!purgePreview && !purgeMessage && (
+                <div className="flex items-center justify-center py-8">
+                  <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
+                </div>
+              )}
+
+              {purgePreview && (
+                <>
+                  <div className="text-xs text-muted-foreground">
+                    {t("steam_purge_path", lang)}: <span className="text-foreground font-mono">{purgePreview.steam_path}</span>
+                  </div>
+
+                  {/* Keep list */}
+                  <div>
+                    <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-green-500" />
+                      {t("steam_purge_keep", lang)} ({purgePreview.will_keep.length})
+                    </h4>
+                    <div className="flex flex-wrap gap-1.5">
+                      {purgePreview.will_keep.map((item) => (
+                        <span key={item} className="px-2 py-0.5 rounded-md bg-green-500/10 text-green-600 dark:text-green-400 text-xs border border-green-500/20">
+                          {item}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Remove list */}
+                  {purgePreview.will_remove.length > 0 && (
+                    <div>
+                      <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-red-500" />
+                        {t("steam_purge_remove", lang)} ({purgePreview.will_remove.length})
+                      </h4>
+                      <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto custom-scrollbar">
+                        {purgePreview.will_remove.map((item) => (
+                          <span key={item} className="px-2 py-0.5 rounded-md bg-red-500/10 text-red-600 dark:text-red-400 text-xs border border-red-500/20">
+                            {item}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {purgePreview.will_remove.length === 0 && (
+                    <div className="text-sm text-green-600 dark:text-green-400 text-center py-4">
+                      {t("steam_purge_already_clean", lang)}
+                    </div>
+                  )}
+                </>
+              )}
+
+              {purgeMessage && (
+                <div className={cn("text-sm text-center py-2", purgeMessage.includes("失败") || purgeMessage.includes("错误") ? "text-red-500" : "text-green-600 dark:text-green-400")}>
+                  {purgeMessage}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 p-4 border-t border-black/5 dark:border-white/5">
+              <button
+                type="button"
+                onClick={() => setPurgeDialogOpen(false)}
+                disabled={purgeLoading}
+                className="h-9 px-4 rounded-md text-sm font-medium bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 transition-colors disabled:opacity-50"
+              >
+                {t("cancel", lang)}
+              </button>
+              <button
+                type="button"
+                onClick={handlePurgeSteam}
+                disabled={purgeLoading || !purgePreview || purgePreview.will_remove.length === 0}
+                className="flex items-center gap-1.5 h-9 px-4 rounded-md text-sm font-medium bg-red-500 text-white hover:bg-red-600 transition-colors disabled:opacity-50"
+              >
+                {purgeLoading ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Sparkles className="w-4 h-4" />
+                )}
+                {purgeLoading ? t("processing", lang) : t("steam_purge_confirm", lang)}
+              </button>
+            </div>
+          </div>
+        </>,
+        document.body
+      )}
     </div>
   );
 }

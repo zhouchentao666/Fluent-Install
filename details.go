@@ -143,6 +143,7 @@ func (a *App) GetGameDetails(appid string) GameDetails {
 		PriceOverview: GamePriceOverview{FinalFormatted: d.PriceOverview.FinalFormatted},
 		Metacritic:    GameMetacritic{Score: d.Metacritic.Score},
 		Categories:    make([]GameCategory, 0, len(d.Categories)),
+		Genres:        make([]string, 0, len(d.Genres)),
 	}
 	for _, c := range d.Categories {
 		result.Categories = append(result.Categories, GameCategory{Description: c.Description})
@@ -151,6 +152,12 @@ func (a *App) GetGameDetails(appid string) GameDetails {
 		if g.Description != "" {
 			result.Genres = append(result.Genres, g.Description)
 		}
+	}
+	if result.Developers == nil {
+		result.Developers = []string{}
+	}
+	if result.Publishers == nil {
+		result.Publishers = []string{}
 	}
 	return result
 }
