@@ -237,7 +237,7 @@ func (ctx *unlockContext) getCachedSudamaKeys() (map[string]string, error) {
 			name string
 			url  string
 		}{
-			{"奇安信云盘", "https://pan.qzyun.net/f/d/bvY2ca/depotkeys.json"},
+			{"QZYun 云盘", "https://pan.qzyun.net/f/d/bvY2ca/depotkeys.json"},
 			{"GitHub 镜像(ghproxy.net)", "https://ghproxy.net/" + sudamaRawBase},
 			{"GitHub 镜像(mirror.ghproxy.com)", "https://mirror.ghproxy.com/" + sudamaRawBase},
 			{"GitHub 原始", sudamaRawBase},

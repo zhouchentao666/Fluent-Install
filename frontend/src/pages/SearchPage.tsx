@@ -28,6 +28,9 @@ import { useConfig } from "@/hooks/useConfig";
 import { t } from "@/i18n";
 import { useLocation, useSearchParams } from "react-router-dom";
 
+const SEARCH_ADD_DLC_KEY = "search_add_dlc";
+const SEARCH_PATCH_KEY_KEY = "search_patch_key";
+
 interface SearchResult {
   appid: string;
   name: string;
@@ -64,8 +67,14 @@ export default function SearchPage() {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [source, setSource] = useState("auto");
-  const [addDLC, setAddDLC] = useState(false);
-  const [patchKey, setPatchKey] = useState(false);
+  const [addDLC, setAddDLC] = useState(() => {
+    const saved = localStorage.getItem(SEARCH_ADD_DLC_KEY);
+    return saved === "true";
+  });
+  const [patchKey, setPatchKey] = useState(() => {
+    const saved = localStorage.getItem(SEARCH_PATCH_KEY_KEY);
+    return saved === "true";
+  });
   const [tasks, setTasks] = useState<Record<string, UnlockTask>>({});
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
   const [status, setStatus] = useState<{ steam_path: string; unlocker_type: string; force_unlocker: string } | null>(null);
@@ -207,6 +216,14 @@ export default function SearchPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dropQuery, location.key]);
+
+  useEffect(() => {
+    localStorage.setItem(SEARCH_ADD_DLC_KEY, String(addDLC));
+  }, [addDLC]);
+
+  useEffect(() => {
+    localStorage.setItem(SEARCH_PATCH_KEY_KEY, String(patchKey));
+  }, [patchKey]);
 
   const startUnlock = async (result: SearchResult) => {
     try {
