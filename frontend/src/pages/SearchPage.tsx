@@ -261,6 +261,18 @@ export default function SearchPage() {
     }
   };
 
+  const copyGameName = async (name: string) => {
+    try {
+      const ok = await CopyTextToClipboard(name);
+      if (!ok) {
+        await navigator.clipboard.writeText(name);
+      }
+      setToast({ message: t("name_copied", lang), type: "success" });
+    } catch {
+      setToast({ message: t("copy_failed", lang), type: "error" });
+    }
+  };
+
   return (
     <div className="p-8 flex flex-col gap-6 h-full">
       {/* Header */}
@@ -359,7 +371,13 @@ export default function SearchPage() {
                     >
                       <CoverImage appid={game.appid} className="w-full aspect-[460/215]" />
                       <div className="mt-3 flex flex-col gap-1 flex-1">
-                        <p className="text-sm font-medium line-clamp-2 min-h-[2.5rem]">{game.name}</p>
+                        <p
+                          className="text-sm font-medium line-clamp-2 min-h-[2.5rem] cursor-pointer hover:text-primary transition-colors select-none"
+                          title={t("click_to_copy_name", lang)}
+                          onClick={() => copyGameName(game.name)}
+                        >
+                          {game.name}
+                        </p>
                         <p
                           className="text-[11px] text-muted-foreground cursor-pointer hover:text-primary transition-colors select-none"
                           title={t("click_to_copy_appid", lang)}
@@ -427,7 +445,13 @@ export default function SearchPage() {
               >
                 <CoverImage appid={game.appid} className="w-full aspect-[460/215]" />
                 <div className="mt-3 flex flex-col gap-1 flex-1">
-                  <p className="text-sm font-medium line-clamp-2 min-h-[2.5rem]">{game.name}</p>
+                  <p
+                    className="text-sm font-medium line-clamp-2 min-h-[2.5rem] cursor-pointer hover:text-primary transition-colors select-none"
+                    title={t("click_to_copy_name", lang)}
+                    onClick={() => copyGameName(game.name)}
+                  >
+                    {game.name}
+                  </p>
                   <p
                     className="text-[11px] text-muted-foreground cursor-pointer hover:text-primary transition-colors select-none"
                     title={t("click_to_copy_appid", lang)}

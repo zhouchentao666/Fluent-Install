@@ -115,7 +115,9 @@ export const TRANSLATIONS = {
     import_started: "已开始入库",
     import_completed: "入库完成",
     click_to_copy_appid: "点击复制 AppID",
+    click_to_copy_name: "点击复制名称",
     copy_failed: "复制失败",
+    name_copied: "游戏名称已复制",
 
     // Launcher page
     launcher_title: "联机游戏",
@@ -690,7 +692,9 @@ export const TRANSLATIONS = {
     import_started: "Started adding",
     import_completed: "Added successfully",
     click_to_copy_appid: "Click to copy AppID",
+    click_to_copy_name: "Click to copy name",
     copy_failed: "Copy failed",
+    name_copied: "Game name copied",
 
     // Launcher page
     launcher_title: "Online Game",
@@ -1265,7 +1269,9 @@ export const TRANSLATIONS = {
     import_started: "已開始入庫",
     import_completed: "入庫完成",
     click_to_copy_appid: "點擊複製 AppID",
+    click_to_copy_name: "點擊複製名稱",
     copy_failed: "複製失敗",
+    name_copied: "遊戲名稱已複製",
 
     // Launcher page
     launcher_title: "聯機遊戲",

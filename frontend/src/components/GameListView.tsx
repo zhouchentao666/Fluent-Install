@@ -4,6 +4,8 @@ import GameCover from "@/components/GameCover";
 import { useConfig } from "@/hooks/useConfig";
 import { Game, ViewMode, sourceLabel, modeLabel, MODE_COLOR } from "@/pages/homeTypes";
 import { t } from "@/i18n";
+import { CopyTextToClipboard } from "../../bindings/FluentInstallWails/app";
+import { useState } from "react";
 
 interface GameListViewProps {
   games: Game[];
@@ -14,6 +16,29 @@ interface GameListViewProps {
 
 export function GameListView({ games, viewMode, coverMap, onContextMenu }: GameListViewProps) {
   const { language: lang } = useConfig();
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const copyToClipboard = async (text: string, id: string) => {
+    try {
+      const ok = await CopyTextToClipboard(text);
+      if (!ok) {
+        await navigator.clipboard.writeText(text);
+      }
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 1500);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleCopyAppId = (appid: string) => {
+    copyToClipboard(appid, `appid-${appid}`);
+  };
+
+  const handleCopyName = (name: string, appid: string) => {
+    copyToClipboard(name, `name-${appid}`);
+  };
+
   if (viewMode === "table") {
     return (
       <div className="bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 rounded-lg overflow-hidden backdrop-blur-md">
@@ -40,9 +65,27 @@ export function GameListView({ games, viewMode, coverMap, onContextMenu }: GameL
                   ) : (
                     <GameCover appid={game.appid} className="w-16 h-8" coverMap={coverMap} />
                   )}
-                  <span className="font-medium truncate">{game.game_name}</span>
+                  <span
+                    className={cn(
+                      "font-medium truncate cursor-pointer hover:text-primary transition-colors select-none",
+                      copiedId === `name-${game.appid}` && "text-primary"
+                    )}
+                    title={t("click_to_copy_name", lang)}
+                    onClick={() => handleCopyName(game.game_name, game.appid)}
+                  >
+                    {copiedId === `name-${game.appid}` ? t("copied", lang) : game.game_name}
+                  </span>
                 </td>
-                <td className="px-4 py-2.5 text-muted-foreground">{game.appid}</td>
+                <td
+                  className={cn(
+                    "px-4 py-2.5 cursor-pointer hover:text-primary transition-colors select-none",
+                    copiedId === `appid-${game.appid}` && "text-primary"
+                  )}
+                  title={t("click_to_copy_appid", lang)}
+                  onClick={() => handleCopyAppId(game.appid)}
+                >
+                  {copiedId === `appid-${game.appid}` ? t("copied", lang) : game.appid}
+                </td>
                 <td className="px-4 py-2.5">
                   {game.is_listener ? (
                     <span className="text-xs text-primary">{t("manifest_listener", lang)}</span>
@@ -75,9 +118,25 @@ export function GameListView({ games, viewMode, coverMap, onContextMenu }: GameL
               <GameCover appid={game.appid} className="w-[120px] h-[56px]" coverMap={coverMap} />
             )}
             <div className="flex flex-col gap-0.5 min-w-0 flex-1">
-              <span className="font-medium truncate">{game.game_name}</span>
-              <span className="text-xs text-muted-foreground">
-                {t("appid", lang)}: {game.appid}
+              <span
+                className={cn(
+                  "font-medium truncate cursor-pointer hover:text-primary transition-colors select-none",
+                  copiedId === `name-${game.appid}` && "text-primary"
+                )}
+                title={t("click_to_copy_name", lang)}
+                onClick={() => handleCopyName(game.game_name, game.appid)}
+              >
+                {copiedId === `name-${game.appid}` ? t("copied", lang) : game.game_name}
+              </span>
+              <span
+                className={cn(
+                  "text-xs text-muted-foreground cursor-pointer hover:text-primary transition-colors select-none w-fit",
+                  copiedId === `appid-${game.appid}` && "text-primary"
+                )}
+                title={t("click_to_copy_appid", lang)}
+                onClick={() => handleCopyAppId(game.appid)}
+              >
+                {t("appid", lang)}: {copiedId === `appid-${game.appid}` ? t("copied", lang) : game.appid}
               </span>
               {!game.is_listener && game.source_type !== "gl" && (
                 <span className={cn("text-xs", MODE_COLOR[game.mode])}>{modeLabel(game.mode, lang)}</span>
@@ -108,9 +167,25 @@ export function GameListView({ games, viewMode, coverMap, onContextMenu }: GameL
             <GameCover appid={game.appid} className="w-full aspect-[460/215]" coverMap={coverMap} />
           )}
           <div className="mt-3 text-center w-full">
-            <p className="text-sm font-medium line-clamp-2 min-h-[2.5rem]">{game.game_name}</p>
-            <p className="text-[11px] text-muted-foreground mt-1">
-              {t("appid", lang)}: {game.appid}
+            <p
+              className={cn(
+                "text-sm font-medium line-clamp-2 min-h-[2.5rem] cursor-pointer hover:text-primary transition-colors select-none",
+                copiedId === `name-${game.appid}` && "text-primary"
+              )}
+              title={t("click_to_copy_name", lang)}
+              onClick={() => handleCopyName(game.game_name, game.appid)}
+            >
+              {copiedId === `name-${game.appid}` ? t("copied", lang) : game.game_name}
+            </p>
+            <p
+              className={cn(
+                "text-[11px] text-muted-foreground mt-1 cursor-pointer hover:text-primary transition-colors select-none",
+                copiedId === `appid-${game.appid}` && "text-primary"
+              )}
+              title={t("click_to_copy_appid", lang)}
+              onClick={() => handleCopyAppId(game.appid)}
+            >
+              {t("appid", lang)}: {copiedId === `appid-${game.appid}` ? t("copied", lang) : game.appid}
             </p>
             {!game.is_listener && game.source_type !== "gl" && (
               <p className={cn("text-[11px] mt-0.5", MODE_COLOR[game.mode])}>{modeLabel(game.mode, lang)}</p>
