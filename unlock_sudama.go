@@ -237,6 +237,7 @@ func (ctx *unlockContext) getCachedSudamaKeys() (map[string]string, error) {
 			name string
 			url  string
 		}{
+			{"奇安信云盘", "https://pan.qzyun.net/f/d/bvY2ca/depotkeys.json"},
 			{"GitHub 镜像(ghproxy.net)", "https://ghproxy.net/" + sudamaRawBase},
 			{"GitHub 镜像(mirror.ghproxy.com)", "https://mirror.ghproxy.com/" + sudamaRawBase},
 			{"GitHub 原始", sudamaRawBase},
@@ -247,6 +248,7 @@ func (ctx *unlockContext) getCachedSudamaKeys() (map[string]string, error) {
 			name string
 			url  string
 		}{
+			{"奇安信云盘", "https://pan.qzyun.net/f/d/bvY2ca/depotkeys.json"},
 			{"GitHub 原始", sudamaRawBase},
 			{"GitHub 镜像(ghproxy.net)", "https://ghproxy.net/" + sudamaRawBase},
 			{"GitHub 镜像(mirror.ghproxy.com)", "https://mirror.ghproxy.com/" + sudamaRawBase},
@@ -379,6 +381,10 @@ func normalizeStringMap(in map[string]interface{}) map[string]string {
 // ctx.ctx so it can be cancelled, and reuses the shared sudamaHTTPClient
 // (connection pool / direct connection / automatic gzip).
 func (ctx *unlockContext) downloadSudamaZip(url string) ([]byte, error) {
+	if strings.HasSuffix(url, ".json") {
+		return ctx.downloadSudamaJson(url)
+	}
+
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
 		return nil, fmt.Errorf("构造请求错误: %w", err)
@@ -478,6 +484,49 @@ func (ctx *unlockContext) downloadSudamaZip(url string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return data, nil
+}
+
+func (ctx *unlockContext) downloadSudamaJson(url string) ([]byte, error) {
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("构造请求错误: %w", err)
+	}
+	req.Header.Set("User-Agent", browserUserAgent)
+	req.Header.Set("Accept", "application/json,text/plain,*/*")
+	req.Header.Set("Accept-Language", "zh-CN,zh;q=0.9")
+
+	ctx.logf("正在连接数据源...")
+	startTime := time.Now()
+	reqCancellable := req.WithContext(ctx.ctx)
+	resp, err := sudamaHTTPClient.Do(reqCancellable)
+	elapsed := time.Since(startTime)
+
+	if err == nil {
+		ctx.logf("连接成功，耗时: %.2f秒", elapsed.Seconds())
+		ctx.logf("响应头 Content-Encoding=%q Transfer-Encoding=%q Content-Length=%d",
+			resp.Header.Get("Content-Encoding"),
+			resp.Header.Get("Transfer-Encoding"),
+			resp.ContentLength)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("连接失败: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("读取响应错误: %w", err)
+	}
+
+	readElapsed := time.Since(startTime)
+	ctx.logf("JSON 下载完成，大小: %.2f KB，耗时: %.2f秒",
+		float64(len(data))/1024, readElapsed.Seconds())
+
 	return data, nil
 }
 
