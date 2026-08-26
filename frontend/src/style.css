@@ -586,49 +586,56 @@
   width: 100%;
   min-width: 120px;
   height: 32px;
-  padding: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 38px;
-  gap: 0;
-  align-items: stretch;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   text-align: left;
-  background: var(--winui-ctrl-fill-default);
-  border: 1px solid var(--winui-ctrl-strong-stroke);
-  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.40);
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  border-radius: 6px;
   color: var(--winui-text-primary);
   cursor: pointer;
   font: inherit;
-  transition: background var(--winui-fast-duration) var(--winui-fast-out-slow-in),
-    border-color var(--winui-fast-duration) var(--winui-fast-out-slow-in);
+  font-size: 14px;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.dark .winui-combo-btn {
+  background: rgba(0, 0, 0, 0.40);
+  border-color: rgba(255, 255, 255, 0.10);
 }
 
 .winui-combo-btn:hover {
-  background: var(--winui-ctrl-fill-secondary);
-  border-color: var(--winui-ctrl-strong-stroke);
+  background: rgba(255, 255, 255, 0.50);
+}
+
+.dark .winui-combo-btn:hover {
+  background: rgba(0, 0, 0, 0.50);
 }
 
 .winui-combo-btn:active {
-  background: var(--winui-ctrl-fill-tertiary);
-  border-color: var(--winui-ctrl-strong-stroke-disabled);
+  background: rgba(255, 255, 255, 0.60);
+}
+
+.dark .winui-combo-btn:active {
+  background: rgba(0, 0, 0, 0.60);
 }
 
 .winui-combo-box.is-drop-down-open .winui-combo-btn {
-  background: var(--winui-ctrl-fill-tertiary);
-  border-color: var(--winui-ctrl-strong-stroke-disabled);
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
+  background: rgba(255, 255, 255, 0.50);
+  border-color: hsl(var(--primary) / 0.50);
 }
 
-.winui-combo-box.is-drop-down-open.opens-up .winui-combo-btn {
-  border-bottom-left-radius: 4px;
-  border-bottom-right-radius: 4px;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
+.dark .winui-combo-box.is-drop-down-open .winui-combo-btn {
+  background: rgba(0, 0, 0, 0.50);
+  border-color: hsl(var(--primary) / 0.50);
 }
 
 .winui-combo-content {
   min-width: 0;
-  padding: 5px 0 7px 12px;
+  padding: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -637,6 +644,7 @@
   line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
+  flex: 1;
 }
 
 .winui-combo-content.is-placeholder {
@@ -644,13 +652,9 @@
 }
 
 .winui-combo-chevron {
-  grid-row: 1;
-  grid-column: 2;
-  z-index: 2;
+  flex-shrink: 0;
   width: 12px;
   height: 12px;
-  margin: 0 14px 0 0;
-  place-self: center end;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -998,5 +1002,179 @@
   .winui-switch-thumb,
   .winui-switch-track {
     transition-duration: 0.01ms;
+  }
+}
+
+.winui-content-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.30);
+  opacity: 1;
+  transition: opacity 83ms linear;
+}
+
+.winui-content-dialog-overlay.is-closing {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.winui-content-dialog-overlay.is-entering {
+  opacity: 0;
+}
+
+.winui-content-dialog {
+  width: min(100%, 548px);
+  min-width: min(100%, 320px);
+  min-height: 184px;
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--winui-text-primary);
+  background: var(--winui-flyout-bg);
+  border: 1px solid var(--winui-flyout-border);
+  border-radius: 8px;
+  box-shadow: 0 32px 64px rgba(0, 0, 0, 0.28);
+  animation: winui-content-dialog-enter 250ms cubic-bezier(0, 0, 0, 1) both;
+}
+
+.winui-content-dialog-overlay.is-closing .winui-content-dialog {
+  animation: winui-content-dialog-exit 167ms cubic-bezier(0, 0, 0, 1) both;
+}
+
+.winui-content-dialog-content {
+  min-height: 0;
+  flex: 1 1 auto;
+  padding: 24px;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--winui-stroke-divider);
+}
+
+.winui-content-dialog-title {
+  margin: 0 0 12px;
+  color: var(--winui-text-primary);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.winui-content-dialog-body {
+  color: var(--winui-text-primary);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.winui-content-dialog-command-space {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8px minmax(0, 1fr);
+  padding: 24px;
+}
+
+.winui-content-dialog-command-space.three-buttons {
+  grid-template-columns: minmax(0, 1fr) 8px minmax(0, 1fr) 8px minmax(0, 1fr);
+}
+
+.winui-content-dialog-command-space.one-button {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.winui-content-dialog-btn {
+  position: relative;
+  box-sizing: border-box;
+  border: 1px solid var(--winui-ctrl-strong-stroke);
+  border-radius: 4px;
+  padding: 5px 11px 6px;
+  font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: normal;
+  min-height: 32px;
+  height: auto;
+  background: var(--winui-ctrl-fill-default);
+  color: var(--winui-text-primary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--winui-fast-duration) var(--winui-fast-out-slow-in),
+    color var(--winui-fast-duration);
+  user-select: none;
+  width: 100%;
+}
+
+.winui-content-dialog-btn:hover {
+  background: var(--winui-ctrl-fill-secondary);
+}
+
+.winui-content-dialog-btn:active {
+  background: var(--winui-ctrl-fill-tertiary);
+  color: var(--winui-text-secondary);
+}
+
+.winui-content-dialog-btn.is-accent {
+  background: var(--winui-accent-base);
+  color: var(--winui-accent-text);
+  border-color: var(--winui-accent-base);
+}
+
+.winui-content-dialog-btn.is-accent:hover {
+  background: var(--winui-accent-hover);
+  border-color: var(--winui-accent-hover);
+}
+
+.winui-content-dialog-btn.is-accent:active {
+  background: var(--winui-accent-pressed);
+  border-color: var(--winui-accent-pressed);
+  color: var(--winui-accent-text-secondary);
+}
+
+.winui-content-dialog-primary {
+  grid-column: 1;
+}
+
+.winui-content-dialog-secondary {
+  grid-column: 3;
+}
+
+.winui-content-dialog-close-btn {
+  grid-column: 3;
+}
+
+.winui-content-dialog-command-space.three-buttons .winui-content-dialog-secondary {
+  grid-column: 3;
+}
+
+.winui-content-dialog-command-space.three-buttons .winui-content-dialog-close-btn {
+  grid-column: 5;
+}
+
+.winui-content-dialog-command-space.two-buttons .winui-content-dialog-close-btn {
+  grid-column: 3;
+}
+
+.winui-content-dialog-command-space.one-button .winui-content-dialog-close-btn,
+.winui-content-dialog-command-space.one-button .winui-content-dialog-primary {
+  grid-column: 1;
+}
+
+@keyframes winui-content-dialog-enter {
+  from {
+    transform: scale(1.05);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes winui-content-dialog-exit {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.05);
   }
 }

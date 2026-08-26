@@ -2,6 +2,7 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import AppSidebar from "@/components/AppSidebar";
 import TitleBar from "@/components/TitleBar";
 import UpdateDialog from "@/components/UpdateDialog";
+import WinUIContentDialog, { useWinUIDialog } from "@/components/WinUIContentDialog";
 import { useConfig } from "@/hooks/useConfig";
 import { GetCustomBackgroundBase64, CheckForUpdate } from "../../bindings/FluentInstallWails/app";
 import type { UpdateCheckResult } from "../../bindings/FluentInstallWails/models";
@@ -26,6 +27,7 @@ export default function RootLayout() {
   const { config, loaded, language: lang } = useConfig();
   const location = useLocation();
   const navigate = useNavigate();
+  const { dialog: globalDialog, handleClose: handleDialogClose } = useWinUIDialog();
   const [customBg, setCustomBg] = useState<string>("");
   const [dragging, setDragging] = useState(false);
   const [dropToast, setDropToast] = useState<{ type: "success" | "error" | "info"; message: string } | null>(null);
@@ -242,6 +244,19 @@ export default function RootLayout() {
 
       {updateResult && (
         <UpdateDialog result={updateResult} onClose={() => setUpdateResult(null)} />
+      )}
+
+      {globalDialog && (
+        <WinUIContentDialog
+          open={true}
+          onClose={handleDialogClose}
+          title={globalDialog.title}
+          content={globalDialog.content}
+          primaryText={globalDialog.primaryText}
+          secondaryText={globalDialog.secondaryText}
+          closeText={globalDialog.closeText}
+          defaultButton={globalDialog.defaultButton}
+        />
       )}
     </div>
   );

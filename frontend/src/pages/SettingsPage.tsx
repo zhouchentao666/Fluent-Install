@@ -5,6 +5,7 @@ import WinUISelect from "@/components/settings/WinUISelect";
 import { Palette, Type, Info, RefreshCw, Image, Cpu, Sun, Moon, Monitor, Aperture, Globe, Power, Rss, ListPlus, Trash2, Plus, FolderOpen, GripVertical, Clock, Sparkles } from "lucide-react";
 import { useConfig, type AppConfig, type SidebarItemConfig } from "@/hooks/useConfig";
 import FluentSwitch from "@/components/FluentSwitch";
+import { winuiConfirm } from "@/components/WinUIContentDialog";
 import {
   SelectCustomBackground,
   GetAppVersion,
@@ -247,7 +248,7 @@ export default function SettingsPage() {
     try {
       let res = (await InstallOSTKernel(false)) as OSTKernelResult;
       if (!res.success && ostStatus?.steam_running) {
-        const ok = window.confirm(t("ost_kernel_close_steam_confirm", lang));
+        const ok = await winuiConfirm(t("ost_kernel_close_steam_confirm", lang));
         if (ok) {
           res = (await InstallOSTKernel(true)) as OSTKernelResult;
         }
@@ -267,7 +268,7 @@ export default function SettingsPage() {
     try {
       let res = (await UninstallOSTKernel(false)) as OSTKernelResult;
       if (!res.success && ostStatus?.steam_running) {
-        const ok = window.confirm(t("ost_kernel_close_steam_confirm", lang));
+        const ok = await winuiConfirm(t("ost_kernel_close_steam_confirm", lang));
         if (ok) {
           res = (await UninstallOSTKernel(true)) as OSTKernelResult;
         }
