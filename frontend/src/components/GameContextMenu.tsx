@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import {
   Info20Regular,
@@ -66,6 +65,10 @@ export default function GameContextMenu({
   const { language: lang } = useConfig();
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ x, y });
+  const [opensUp, setOpensUp] = useState(false);
+  const [visible, setVisible] = useState(true);
+  const [closing, setClosing] = useState(false);
+
   const [submenuOpen, setSubmenuOpen] = useState(false);
   const [submenuPos, setSubmenuPos] = useState({ x: 0, y: 0 });
   const [copyItemRef, setCopyItemRef] = useState<HTMLButtonElement | null>(null);
@@ -76,32 +79,54 @@ export default function GameContextMenu({
   const [manifestItemRef, setManifestItemRef] = useState<HTMLButtonElement | null>(null);
   const manifestCloseTimer = useRef<number | null>(null);
 
+  const closeWithAnimation = () => {
+    if (closing) return;
+    setClosing(true);
+    setTimeout(() => {
+      setVisible(false);
+      setClosing(false);
+      onClose();
+    }, 83);
+  };
+
   useLayoutEffect(() => {
     if (!menuRef.current) return;
     const rect = menuRef.current.getBoundingClientRect();
     const padding = 8;
+    const estimatedHeight = rect.height;
+    const spaceBelow = window.innerHeight - y - padding;
+    const spaceAbove = y - padding;
+    const up = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
+
     let nextX = x;
     let nextY = y;
     if (nextX + rect.width > window.innerWidth - padding) {
       nextX = window.innerWidth - rect.width - padding;
     }
-    if (nextY + rect.height > window.innerHeight - padding) {
-      nextY = window.innerHeight - rect.height - padding;
+    if (up) {
+      nextY = y - estimatedHeight;
+      if (nextY < padding) nextY = padding;
+    } else {
+      if (nextY + rect.height > window.innerHeight - padding) {
+        nextY = window.innerHeight - rect.height - padding;
+      }
     }
     if (nextX < padding) nextX = padding;
-    if (nextY < padding) nextY = padding;
     setPosition({ x: nextX, y: nextY });
+    setOpensUp(up);
   }, [x, y]);
 
   useEffect(() => {
     const handleMouseDown = (e: MouseEvent) => {
       const target = e.target as Node;
-      if (!menuRef.current?.contains(target)) {
-        onClose();
+      const insideMenu = menuRef.current?.contains(target);
+      const isSubmenu = (target as HTMLElement)?.closest?.(".winui-menu-flyout-wrap");
+      if (!insideMenu && !isSubmenu) {
+        closeWithAnimation();
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") closeWithAnimation();
     };
     document.addEventListener("mousedown", handleMouseDown);
     document.addEventListener("keydown", handleKeyDown);
@@ -120,12 +145,12 @@ export default function GameContextMenu({
 
   const openStorePage = () => {
     Browser.OpenURL(`https://store.steampowered.com/app/${game.appid}`);
-    onClose();
+    closeWithAnimation();
   };
 
   const openSteamDB = () => {
     Browser.OpenURL(`https://steamdb.info/app/${game.appid}`);
-    onClose();
+    closeWithAnimation();
   };
 
   const openFolder = async () => {
@@ -134,7 +159,7 @@ export default function GameContextMenu({
     } catch (err) {
       console.error("打开文件夹失败:", err);
     }
-    onClose();
+    closeWithAnimation();
   };
 
   const editLua = async () => {
@@ -143,7 +168,7 @@ export default function GameContextMenu({
     } catch (err) {
       console.error("编辑 Lua 失败:", err);
     }
-    onClose();
+    closeWithAnimation();
   };
 
   const removeGame = async () => {
@@ -153,7 +178,7 @@ export default function GameContextMenu({
     } catch (err) {
       console.error("删除游戏失败:", err);
     }
-    onClose();
+    closeWithAnimation();
   };
 
   const toggleVersion = async () => {
@@ -167,12 +192,12 @@ export default function GameContextMenu({
     } catch (err) {
       console.error("切换版本失败:", err);
     }
-    onClose();
+    closeWithAnimation();
   };
 
   const handleViewDetails = () => {
     onViewDetails();
-    onClose();
+    closeWithAnimation();
   };
 
   const menuItems: MenuItemDef[] = game.is_listener
@@ -269,8 +294,6 @@ export default function GameContextMenu({
     }
   };
 
-  // Open the copy submenu. Uses a small grace delay on close so the mouse can
-  // travel from the parent item across to the submenu without it vanishing.
   const openSubmenu = () => {
     clearCopyTimer();
     clearManifestTimer();
@@ -287,7 +310,7 @@ export default function GameContextMenu({
     copyCloseTimer.current = window.setTimeout(() => {
       setSubmenuOpen(false);
       copyCloseTimer.current = null;
-    }, 200);
+    }, 400);
   };
 
   const openManifestSubmenu = () => {
@@ -306,79 +329,82 @@ export default function GameContextMenu({
     manifestCloseTimer.current = window.setTimeout(() => {
       setManifestSubmenuOpen(false);
       manifestCloseTimer.current = null;
-    }, 200);
+    }, 400);
   };
 
+  if (!visible) return null;
+
   return createPortal(
-    <AnimatePresence>
-      <>
-        <motion.div
-          ref={menuRef}
-          initial={{ opacity: 0, scale: 0.96, y: -4 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: -4 }}
-          transition={{ duration: 0.12, ease: "easeOut" }}
-          style={{ left: position.x, top: position.y }}
-          className={cn(
-            "fixed z-[10000] min-w-[200px] rounded-lg overflow-hidden",
-            "bg-white/80 dark:bg-black/80 backdrop-blur-xl",
-            "border border-white/30 dark:border-white/10 shadow-2xl"
-          )}
-        >
-          <div className="flex flex-col py-1">
-            {menuItems.map((item) => {
-              const isCopy = item.id === "copy";
-              const isManifest = item.id === "getmanifest";
-              return (
-                <button
-                  key={item.id}
-                  ref={isCopy ? setCopyItemRef : isManifest ? setManifestItemRef : undefined}
-                  type="button"
-                  disabled={item.disabled}
-                  onClick={() => {
-                    if (!item.disabled && !isCopy && !isManifest) item.onClick?.();
-                  }}
-                  onMouseEnter={isCopy ? openSubmenu : isManifest ? openManifestSubmenu : undefined}
-                  onMouseLeave={isCopy ? scheduleCloseSubmenu : isManifest ? scheduleCloseManifestSubmenu : undefined}
-                  className={cn(
-                    "flex items-center justify-between gap-3 px-3 py-2 text-sm text-left",
-                    "hover:bg-black/5 dark:hover:bg-white/10 transition-colors",
-                    item.disabled && "opacity-40 cursor-not-allowed hover:bg-transparent"
-                  )}
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="opacity-80">{item.icon}</span>
-                    <span>{item.label}</span>
-                  </div>
-                  {item.hasSubmenu && <ChevronRight20Regular className="size-4 opacity-60" />}
-                </button>
-              );
-            })}
+    <>
+      <div className="winui-menu-flyout-overlay" onPointerDown={closeWithAnimation} />
+      <div
+        ref={menuRef}
+        style={{ left: position.x, top: position.y }}
+        className={cn(
+          "winui-menu-flyout-wrap",
+          opensUp && "from-bottom",
+          closing && "is-closing"
+        )}
+      >
+        <div className="winui-menu-flyout-motion">
+          <div className="winui-menu-flyout-shadow" />
+          <div className="winui-menu-flyout">
+            <div className="winui-menu-flyout-items">
+              {menuItems.map((item) => {
+                const isCopy = item.id === "copy";
+                const isManifest = item.id === "getmanifest";
+                return (
+                  <button
+                    key={item.id}
+                    ref={isCopy ? setCopyItemRef : isManifest ? setManifestItemRef : undefined}
+                    type="button"
+                    disabled={item.disabled}
+                    onClick={() => {
+                      if (!item.disabled && !isCopy && !isManifest) item.onClick?.();
+                    }}
+                    onMouseEnter={isCopy ? openSubmenu : isManifest ? openManifestSubmenu : undefined}
+                    onMouseLeave={isCopy ? scheduleCloseSubmenu : isManifest ? scheduleCloseManifestSubmenu : undefined}
+                    className={cn(
+                      "winui-menu-flyout-item",
+                      item.disabled && "is-disabled"
+                    )}
+                  >
+                    <span className="winui-menu-flyout-icon-slot">{item.icon}</span>
+                    <span className="winui-menu-flyout-label">{item.label}</span>
+                    {item.hasSubmenu && (
+                      <span className="winui-menu-flyout-chevron-icon">
+                        <ChevronRight20Regular className="size-3" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </motion.div>
+        </div>
+      </div>
 
-        {submenuOpen && copyItemRef && (
-          <CopySubmenu
-            game={game}
-            coverUrl={coverUrl}
-            position={submenuPos}
-            onClose={onClose}
-            onMouseEnter={openSubmenu}
-            onMouseLeave={scheduleCloseSubmenu}
-          />
-        )}
+      {submenuOpen && copyItemRef && (
+        <CopySubmenu
+          game={game}
+          coverUrl={coverUrl}
+          position={submenuPos}
+          onClose={closeWithAnimation}
+          onMouseEnter={openSubmenu}
+          onMouseLeave={scheduleCloseSubmenu}
+        />
+      )}
 
-        {manifestSubmenuOpen && manifestItemRef && (
-          <ManifestSourceSubmenu
-            game={game}
-            position={manifestSubmenuPos}
-            onClose={onClose}
-            onMouseEnter={openManifestSubmenu}
-            onMouseLeave={scheduleCloseManifestSubmenu}
-          />
-        )}
-      </>
-    </AnimatePresence>,
+      {manifestSubmenuOpen && manifestItemRef && (
+        <ManifestSourceSubmenu
+          game={game}
+          position={manifestSubmenuPos}
+          onClose={closeWithAnimation}
+          onMouseEnter={openManifestSubmenu}
+          onMouseLeave={scheduleCloseManifestSubmenu}
+        />
+      )}
+    </>,
     document.body
   );
 }

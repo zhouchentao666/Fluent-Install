@@ -5,7 +5,7 @@ import { GetWechatPayImage, GetAlipayImage } from "../../bindings/FluentInstallW
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-black/5 dark:border-white/10 bg-white dark:bg-[#1e1e1e] p-5 shadow-sm overflow-visible">
+    <div className="rounded-xl border border-white/30 dark:border-white/10 bg-white/40 dark:bg-black/40 p-5 shadow-sm overflow-visible">
       <h2 className="text-sm font-medium text-foreground mb-3">{title}</h2>
       <div className="flex flex-col gap-3 overflow-visible">{children}</div>
     </div>

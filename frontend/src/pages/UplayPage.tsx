@@ -35,7 +35,7 @@ interface LogLine {
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-black/5 dark:border-white/10 bg-white dark:bg-[#1e1e1e] p-5 shadow-sm">
+    <div className="rounded-xl border border-white/30 dark:border-white/10 bg-white/40 dark:bg-black/40 p-5 shadow-sm">
       <h2 className="text-sm font-medium text-foreground mb-3">{title}</h2>
       <div className="flex flex-col gap-3">{children}</div>
     </div>
@@ -78,7 +78,7 @@ function LogCard({
 }) {
   const { language: lang } = useConfig();
   return (
-    <div className="flex-1 min-h-0 rounded-xl border border-black/5 dark:border-white/10 bg-white dark:bg-[#1e1e1e] p-5 shadow-sm flex flex-col">
+    <div className="flex-1 min-h-0 rounded-xl border border-white/30 dark:border-white/10 bg-white/40 dark:bg-black/40 p-5 shadow-sm flex flex-col">
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-sm font-medium text-foreground">{t("log", lang)}</h2>
         <button
@@ -267,7 +267,7 @@ export default function UplayPage() {
               readOnly
               value={exePath}
               placeholder={t("uplay_exe_placeholder", lang)}
-              className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+              className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
             />
             <button
               type="button"
@@ -291,7 +291,7 @@ export default function UplayPage() {
                 value={targetDll}
                 onChange={(e) => setTargetDll(e.target.value)}
                 placeholder={t("uplay_target_dll_placeholder", lang)}
-                className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+                className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
               />
             </div>
             {detectedDlls.length > 0 && (
@@ -335,7 +335,7 @@ export default function UplayPage() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="Goldberg"
-              className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+              className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
             />
           </GroupRow>
 
@@ -346,7 +346,7 @@ export default function UplayPage() {
                 value={userId}
                 onChange={(e) => setUserId(e.target.value)}
                 placeholder={t("uplay_userid_placeholder", lang)}
-                className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+                className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
               />
               <button
                 type="button"
@@ -364,7 +364,7 @@ export default function UplayPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="gold@berg"
-              className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+              className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
             />
           </GroupRow>
 
@@ -372,7 +372,7 @@ export default function UplayPage() {
             <select
               value={language}
               onChange={(e) => setLanguage(e.target.value)}
-              className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+              className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
             >
               <option value="en-US">English (US)</option>
               <option value="zh-CN">简体中文</option>
@@ -391,7 +391,7 @@ export default function UplayPage() {
             <select
               value={saveType}
               onChange={(e) => setSaveType(parseInt(e.target.value))}
-              className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+              className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
             >
               <option value={0}>{t("uplay_save_type_0", lang)}</option>
               <option value={1}>{t("uplay_save_type_1", lang)}</option>
@@ -405,7 +405,7 @@ export default function UplayPage() {
               value={savePath}
               onChange={(e) => setSavePath(e.target.value)}
               placeholder="SAVE_GAMES"
-              className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+              className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
             />
           </GroupRow>
         </div>
@@ -418,7 +418,7 @@ export default function UplayPage() {
             value={dlcs}
             onChange={(e) => setDlcs(e.target.value)}
             placeholder={t("uplay_dlcs_placeholder", lang)}
-            className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+            className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
           />
         </GroupRow>
 
@@ -428,7 +428,7 @@ export default function UplayPage() {
             value={items}
             onChange={(e) => setItems(e.target.value)}
             placeholder={t("uplay_items_placeholder", lang)}
-            className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+            className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
           />
         </GroupRow>
       </Card>

@@ -82,6 +82,16 @@ const ACCENT_COLORS: Record<string, string> = {
   pink: "330 80% 60%",
 };
 
+const ACCENT_FOREGROUNDS: Record<string, string> = {
+  black: "0 0% 100%",
+  blue: "0 0% 100%",
+  purple: "0 0% 100%",
+  green: "0 0% 100%",
+  orange: "0 0% 100%",
+  red: "0 0% 100%",
+  pink: "0 0% 100%",
+};
+
 function applyAccentColor(color: string) {
   const value = ACCENT_COLORS[color] || ACCENT_COLORS.blue;
   document.documentElement.style.setProperty("--primary", value);

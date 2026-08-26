@@ -74,7 +74,7 @@ function Card({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-black/5 dark:border-white/10 bg-white dark:bg-[#1e1e1e] p-5 shadow-sm">
+    <div className="rounded-xl border border-white/30 dark:border-white/10 bg-white/40 dark:bg-black/40 p-5 shadow-sm">
       <h2 className="text-sm font-medium text-foreground mb-3">{title}</h2>
       <div className="flex flex-col gap-3">{children}</div>
     </div>
@@ -138,7 +138,7 @@ function LogCard({
   innerRef?: React.RefObject<HTMLDivElement>;
 }) {
   return (
-    <div className="flex-1 min-h-0 rounded-xl border border-black/5 dark:border-white/10 bg-white dark:bg-[#1e1e1e] p-5 shadow-sm flex flex-col">
+    <div className="flex-1 min-h-0 rounded-xl border border-white/30 dark:border-white/10 bg-white/40 dark:bg-black/40 p-5 shadow-sm flex flex-col">
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-sm font-medium text-foreground">{t("log", "zh_CN")}</h2>
         <button
@@ -178,7 +178,7 @@ function Segmented({
   onChange: (k: TabKey) => void;
 }) {
   return (
-    <div className="inline-flex p-1 rounded-lg bg-black/[0.03] dark:bg-white/[0.03] border border-black/5 dark:border-white/10">
+    <div className="inline-flex p-1 rounded-lg bg-black/[0.03] dark:bg-white/[0.03] border border-white/30 dark:border-white/10">
       {TABS.map((tab) => (
         <button
           key={tab.key}
@@ -449,7 +449,7 @@ export default function DrmPage() {
             readOnly
             value={cwPath}
             placeholder={t("drm_cw_placeholder", lang)}
-            className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+            className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
           />
           <button
             type="button"
@@ -477,7 +477,7 @@ export default function DrmPage() {
             value={authCode}
             onChange={(e) => setAuthCode(e.target.value)}
             placeholder={t("drm_auth_code_placeholder", lang)}
-            className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+            className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
           />
           <button
             type="button"
@@ -550,7 +550,7 @@ export default function DrmPage() {
                   readOnly
                   value={gbeExePath}
                   placeholder="选择游戏的 .exe 文件"
-                  className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+                  className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
                 />
                 <button
                   type="button"
@@ -568,7 +568,7 @@ export default function DrmPage() {
                   value={gbeDlc}
                   onChange={(e) => setGbeDlc(e.target.value)}
                   placeholder="123,456,789"
-                  className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+                  className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
                 />
                 <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer select-none">
                   <input
@@ -656,7 +656,7 @@ export default function DrmPage() {
                 value={extractAppid}
                 onChange={(e) => setExtractAppid(e.target.value)}
                 placeholder={t("drm_extract_appid_hint", lang)}
-                className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+                className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
               />
             </GroupRow>
             <GroupRow icon={<Wrench className="w-4 h-4" />} title={t("drm_extract_op_hint", lang)} desc="">

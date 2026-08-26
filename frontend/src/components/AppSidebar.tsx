@@ -39,7 +39,11 @@ interface MenuItem {
   activeIcon: FluentIcon;
 }
 
-export default function AppSidebar() {
+interface AppSidebarProps {
+  useMainBackground?: boolean;
+}
+
+export default function AppSidebar({ useMainBackground = false }: AppSidebarProps) {
   const { language: lang, config } = useConfig();
   const location = useLocation();
   const pathName = location.pathname;
@@ -81,7 +85,10 @@ export default function AppSidebar() {
   };
 
   return (
-    <aside className="fixed left-0 top-12 h-[calc(100%-3rem)] w-20 flex flex-col bg-transparent backdrop-blur z-40 select-none">
+    <aside className={cn(
+      "fixed left-0 top-12 h-[calc(100%-3rem)] w-20 flex flex-col backdrop-blur z-40 select-none",
+      useMainBackground ? "bg-[var(--main-background)]" : "bg-[var(--sidebar)]"
+    )}>
       <div className="flex-1 overflow-y-auto py-2 px-1 custom-scrollbar">
         <nav className="flex flex-col gap-1">
           {mainItems.map((item) => (
@@ -168,7 +175,8 @@ function SidebarButton({
       {active && (
         <motion.div
           layoutId="sidebar-active-indicator"
-          className="absolute left-0 top-1/2 -translate-y-1/2 bg-primary w-1 h-6 rounded-full z-10"
+          className="absolute left-0 bg-primary w-1 h-6 rounded-full z-10"
+          style={{ top: "calc(50% - 12px)" }}
           transition={{ type: "spring", stiffness: 350, damping: 30 }}
         />
       )}

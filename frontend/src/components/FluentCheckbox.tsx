@@ -1,4 +1,3 @@
-import { Checkmark20Filled } from "@fluentui/react-icons";
 import { cn } from "@/lib/utils";
 
 interface FluentCheckboxProps {
@@ -6,6 +5,7 @@ interface FluentCheckboxProps {
   onChange: (checked: boolean) => void;
   label: string;
   className?: string;
+  disabled?: boolean;
 }
 
 export default function FluentCheckbox({
@@ -13,27 +13,37 @@ export default function FluentCheckbox({
   onChange,
   label,
   className,
+  disabled,
 }: FluentCheckboxProps) {
   return (
     <label
       className={cn(
-        "inline-flex items-center gap-2 text-sm cursor-pointer select-none",
+        "winui-checkbox",
+        checked ? "is-checked" : "is-unchecked",
+        disabled && "is-disabled",
         className
       )}
     >
       <button
         type="button"
-        onClick={() => onChange(!checked)}
-        className={cn(
-          "relative flex items-center justify-center w-5 h-5 rounded border transition-colors",
-          checked
-            ? "bg-primary border-primary text-primary-foreground"
-            : "bg-white/40 dark:bg-black/40 border-white/30 dark:border-white/10 hover:bg-white/60 dark:hover:bg-black/60"
-        )}
+        role="checkbox"
+        aria-checked={checked}
+        disabled={disabled}
+        onClick={() => !disabled && onChange(!checked)}
+        className="winui-checkbox-inner"
       >
-        {checked && <Checkmark20Filled className="w-3.5 h-3.5" />}
+        <span className="winui-checkbox-box">
+          <span
+            className={cn(
+              "winui-checkbox-glyph winui-check-glyph",
+              checked && "checked"
+            )}
+          >
+            &#xE73E;
+          </span>
+        </span>
+        <span className="winui-checkbox-content">{label}</span>
       </button>
-      <span>{label}</span>
     </label>
   );
 }

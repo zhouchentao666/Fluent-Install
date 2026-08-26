@@ -52,7 +52,7 @@ type BypassMode = "steamless" | "gbe" | "steam_loader";
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-black/5 dark:border-white/10 bg-white dark:bg-[#1e1e1e] p-5 shadow-sm">
+    <div className="rounded-xl border border-white/30 dark:border-white/10 bg-white/40 dark:bg-black/40 p-5 shadow-sm">
       <h2 className="text-sm font-medium text-foreground mb-3">{title}</h2>
       <div className="flex flex-col gap-3">{children}</div>
     </div>
@@ -95,7 +95,7 @@ function LogCard({
 }) {
   const { language: lang } = useConfig();
   return (
-    <div className="flex-1 min-h-0 rounded-xl border border-black/5 dark:border-white/10 bg-white dark:bg-[#1e1e1e] p-5 shadow-sm flex flex-col">
+    <div className="flex-1 min-h-0 rounded-xl border border-white/30 dark:border-white/10 bg-white/40 dark:bg-black/40 p-5 shadow-sm flex flex-col">
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-sm font-medium text-foreground">{t("log", lang)}</h2>
         <button
@@ -430,7 +430,7 @@ export default function SteamlessPage() {
       </div>
 
       {/* 模式切换 */}
-      <div className="flex items-center gap-2 p-1 rounded-xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 w-fit">
+      <div className="flex items-center gap-2 p-1 rounded-xl bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 w-fit">
         <ModeTab
           mode="steamless"
           active={mode === "steamless"}
@@ -465,7 +465,7 @@ export default function SteamlessPage() {
                   readOnly
                   value={exePath}
                   placeholder={t("steamless_exe_placeholder", lang)}
-                  className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+                  className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
                 />
                 <button
                   type="button"
@@ -482,7 +482,7 @@ export default function SteamlessPage() {
                 value={outputPath}
                 onChange={(e) => setOutputPath(e.target.value)}
                 placeholder={t("steamless_output_placeholder", lang)}
-                className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+                className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
               />
             </GroupRow>
           </Card>
@@ -519,7 +519,7 @@ export default function SteamlessPage() {
                   value={launchPath}
                   onChange={(e) => setLaunchPath(e.target.value)}
                   placeholder={t("steamless_exe_placeholder", lang)}
-                  className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+                  className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
                 />
                 <button
                   type="button"
@@ -554,7 +554,7 @@ export default function SteamlessPage() {
                   readOnly
                   value={gbePath}
                   placeholder={t("gbe_game_path_placeholder", lang)}
-                  className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+                  className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
                 />
                 <button
                   type="button"
@@ -613,7 +613,7 @@ export default function SteamlessPage() {
                     value={appId}
                     onChange={(e) => setAppId(e.target.value)}
                     placeholder={t("gbe_appid_placeholder", lang)}
-                    className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+                    className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
                   />
                 </GroupRow>
 
@@ -632,7 +632,7 @@ export default function SteamlessPage() {
                       value={localSavePath}
                       onChange={(e) => setLocalSavePath(e.target.value)}
                       placeholder="steam_settings/saves"
-                      className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+                      className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
                     />
                   </GroupRow>
                 )}
@@ -682,7 +682,7 @@ export default function SteamlessPage() {
                   readOnly
                   value={steamLoaderPath}
                   placeholder={t("steam_loader_game_path_placeholder", lang)}
-                  className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+                  className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
                 />
                 <button
                   type="button"

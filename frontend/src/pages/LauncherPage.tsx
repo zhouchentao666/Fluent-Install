@@ -134,7 +134,7 @@ export default function LauncherPage() {
       </div>
 
       {/* Mode card */}
-      <div className="rounded-xl border border-black/5 dark:border-white/10 bg-white dark:bg-[#1e1e1e] p-5 shadow-sm">
+      <div className="rounded-xl border border-white/30 dark:border-white/10 bg-white/40 dark:bg-black/40 p-5 shadow-sm">
         <h2 className="text-sm font-medium text-foreground mb-3">启动模式</h2>
         <div className="flex flex-wrap gap-2 mb-3">
           {MODES.map((m) => (
@@ -147,7 +147,7 @@ export default function LauncherPage() {
                 "flex items-center gap-2 px-4 h-9 rounded-lg text-sm font-medium transition-all border",
                 mode === m.value
                   ? "bg-primary text-primary-foreground border-primary"
-                  : "bg-black/[0.02] dark:bg-white/[0.02] border-black/5 dark:border-white/10 text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.04]"
+                  : "bg-black/[0.02] dark:bg-white/[0.02] border-white/30 dark:border-white/10 text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.04]"
               )}
             >
               {m.icon}
@@ -161,7 +161,7 @@ export default function LauncherPage() {
       </div>
 
       {/* Path card */}
-      <div className="rounded-xl border border-black/5 dark:border-white/10 bg-white dark:bg-[#1e1e1e] p-5 shadow-sm">
+      <div className="rounded-xl border border-white/30 dark:border-white/10 bg-white/40 dark:bg-black/40 p-5 shadow-sm">
         <h2 className="text-sm font-medium text-foreground mb-3">游戏路径</h2>
         <div className="flex items-center gap-2 mb-4">
           <input
@@ -169,7 +169,7 @@ export default function LauncherPage() {
             readOnly
             value={exePath}
             placeholder="请选择游戏 .exe 文件..."
-            className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+            className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
           />
           <button
             type="button"
@@ -189,7 +189,7 @@ export default function LauncherPage() {
             value={appID}
             onChange={(e) => setAppID(e.target.value)}
             disabled={running}
-            className="w-28 h-8 px-2 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors disabled:opacity-50"
+            className="w-28 h-8 px-2 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors disabled:opacity-50"
           />
           <span className="text-xs text-muted-foreground">默认 480（Spacewar），部分游戏需填入实际 AppID</span>
         </div>
@@ -212,7 +212,7 @@ export default function LauncherPage() {
       </button>
 
       {/* Log card */}
-      <div className="flex-1 min-h-0 rounded-xl border border-black/5 dark:border-white/10 bg-white dark:bg-[#1e1e1e] p-5 shadow-sm flex flex-col">
+      <div className="flex-1 min-h-0 rounded-xl border border-white/30 dark:border-white/10 bg-white/40 dark:bg-black/40 p-5 shadow-sm flex flex-col">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-medium text-foreground">运行日志</h2>
           <button

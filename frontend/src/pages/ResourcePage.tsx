@@ -282,7 +282,7 @@ export default function ResourcePage() {
       </div>
 
       {/* Segmented tabs */}
-      <div className="flex items-center gap-1 p-1 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 w-fit">
+      <div className="flex items-center gap-1 p-1 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 w-fit">
         {CATEGORY_KEYS.map((key) => (
           <button
             key={key}
@@ -291,7 +291,7 @@ export default function ResourcePage() {
             className={cn(
               "px-4 h-8 rounded-md text-sm font-medium transition-all",
               category === key
-                ? "bg-white dark:bg-white/10 text-foreground shadow-sm border border-black/5 dark:border-white/10"
+                ? "bg-white dark:bg-white/10 text-foreground shadow-sm border border-white/30 dark:border-white/10"
                 : "text-muted-foreground hover:text-foreground hover:bg-black/[0.03] dark:hover:bg-white/[0.03]"
             )}
           >
@@ -304,7 +304,7 @@ export default function ResourcePage() {
       {category === "trainer" && (
         <div className="flex flex-col gap-5">
           {/* Search card */}
-          <div className="rounded-xl border border-black/5 dark:border-white/10 bg-white dark:bg-[#1e1e1e] p-5 shadow-sm">
+          <div className="rounded-xl border border-white/30 dark:border-white/10 bg-white/40 dark:bg-black/40 p-5 shadow-sm">
             <h2 className="text-sm font-medium text-foreground mb-3">{t("trainer_search", lang)}</h2>
             <div className="flex items-center gap-2 mb-3">
               <div className="relative flex-1">
@@ -315,7 +315,7 @@ export default function ResourcePage() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleSearch()}
                   placeholder={t("trainer_search_placeholder", lang)}
-                  className="w-full h-9 pl-9 pr-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors placeholder:text-muted-foreground"
+                  className="w-full h-9 pl-9 pr-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors placeholder:text-muted-foreground"
                 />
               </div>
               <button
@@ -333,7 +333,7 @@ export default function ResourcePage() {
               </button>
             </div>
 
-            <div className="rounded-lg border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] h-36 overflow-hidden flex flex-col">
+            <div className="rounded-lg border border-white/30 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] h-36 overflow-hidden flex flex-col">
               {searchResults.length === 0 ? (
                 <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">
                   {searchLoading ? t("resource_searching", lang) : t("resource_no_results", lang)}
@@ -376,9 +376,9 @@ export default function ResourcePage() {
           </div>
 
           {/* Installed card */}
-          <div className="rounded-xl border border-black/5 dark:border-white/10 bg-white dark:bg-[#1e1e1e] p-5 shadow-sm">
+          <div className="rounded-xl border border-white/30 dark:border-white/10 bg-white/40 dark:bg-black/40 p-5 shadow-sm">
             <h2 className="text-sm font-medium text-foreground mb-3">{t("trainer_installed", lang)}</h2>
-            <div className="rounded-lg border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] h-36 overflow-hidden flex flex-col">
+            <div className="rounded-lg border border-white/30 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] h-36 overflow-hidden flex flex-col">
               {installed.length === 0 ? (
                 <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">
                   {t("trainer_installed", lang)} {t("empty", lang)}
@@ -433,7 +433,7 @@ export default function ResourcePage() {
 
       {/* Resource pages */}
       {category !== "trainer" && (
-        <div className="flex-1 min-h-0 rounded-xl border border-black/5 dark:border-white/10 bg-white dark:bg-[#1e1e1e] p-5 shadow-sm flex flex-col">
+        <div className="flex-1 min-h-0 rounded-xl border border-white/30 dark:border-white/10 bg-white/40 dark:bg-black/40 p-5 shadow-sm flex flex-col">
           <div className="relative mb-4">
             <Search20Regular className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <input
@@ -441,7 +441,7 @@ export default function ResourcePage() {
               value={resourceQuery}
               onChange={(e) => setResourceQuery(e.target.value)}
               placeholder={`${t("search_placeholder", lang)}${categoryLabel(category, lang)}...`}
-              className="w-full max-w-md h-9 pl-9 pr-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors placeholder:text-muted-foreground"
+              className="w-full max-w-md h-9 pl-9 pr-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors placeholder:text-muted-foreground"
             />
           </div>
 
@@ -460,7 +460,7 @@ export default function ResourcePage() {
                 {filteredResources.map((item, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center justify-between gap-4 p-3 rounded-lg border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors"
+                    className="flex items-center justify-between gap-4 p-3 rounded-lg border border-white/30 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-medium text-foreground truncate">
@@ -502,7 +502,7 @@ export default function ResourcePage() {
 
       {/* Progress bar */}
       {progress !== null && (
-        <div className="rounded-xl border border-black/5 dark:border-white/10 bg-white dark:bg-[#1e1e1e] p-4 shadow-sm">
+        <div className="rounded-xl border border-white/30 dark:border-white/10 bg-white/40 dark:bg-black/40 p-4 shadow-sm">
           <div className="flex items-center justify-between text-xs mb-2">
             <span className="text-muted-foreground">
               {progress.total > 0
@@ -521,7 +521,7 @@ export default function ResourcePage() {
       )}
 
       {/* Log card */}
-      <div className="rounded-xl border border-black/5 dark:border-white/10 bg-white dark:bg-[#1e1e1e] p-5 shadow-sm flex flex-col">
+      <div className="rounded-xl border border-white/30 dark:border-white/10 bg-white/40 dark:bg-black/40 p-5 shadow-sm flex flex-col">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-medium text-foreground">{t("resource_download_log", lang)}</h2>
           <button

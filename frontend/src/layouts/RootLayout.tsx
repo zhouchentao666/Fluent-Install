@@ -35,6 +35,8 @@ export default function RootLayout() {
 
   const showCustomBg = loaded && config.window_effect === "custom";
   const isNone = loaded && config.window_effect === "none";
+  const isAcrylic = loaded && config.window_effect === "acrylic";
+  const isMica = loaded && config.window_effect === "mica";
 
   useEffect(() => {
     if (loaded && !startupRedirectedRef.current && location.pathname === "/") {
@@ -184,12 +186,12 @@ export default function RootLayout() {
         </>
       )}
 
-      <TitleBar />
+      <TitleBar useMainBackground={isNone} />
       <div className="flex-1 flex overflow-hidden relative">
-        <AppSidebar />
+        <AppSidebar useMainBackground={isNone} />
         <div
           className={cn(
-            "relative flex flex-col flex-1 overflow-hidden border border-white/30 dark:border-white/10 rounded-tl-lg border-b-0 ml-20 h-full",
+            "relative flex flex-col flex-1 overflow-hidden border border-white/30 dark:border-white/10 border-b-0 border-l-0 border-t-0 ml-20 h-full",
             isNone
               ? "bg-[var(--main-background)]"
               : "bg-white/50 dark:bg-black/50 backdrop-blur-xl"

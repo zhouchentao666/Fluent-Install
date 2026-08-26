@@ -10,7 +10,11 @@ import { GetAppIconBase64, GetAppVersion, HideToTray } from "../../bindings/Flue
 import { Window, Application } from "@wailsio/runtime";
 import { useConfig } from "@/hooks/useConfig";
 
-export default function TitleBar() {
+interface TitleBarProps {
+  useMainBackground?: boolean;
+}
+
+export default function TitleBar({ useMainBackground = false }: TitleBarProps) {
   const [isMaximized, setIsMaximized] = useState(false);
   const [iconUrl, setIconUrl] = useState("");
   const [version, setVersion] = useState("");
@@ -39,7 +43,10 @@ export default function TitleBar() {
 
   return (
     <div
-      className="w-full h-12 flex items-center justify-between select-none z-50"
+      className={cn(
+        "w-full h-12 flex items-center justify-between select-none z-50",
+        useMainBackground ? "bg-[var(--main-background)]" : "bg-[var(--sidebar)]"
+      )}
       data-wails-drag
       onDoubleClick={toggleMaximize}
     >
