@@ -8,6 +8,7 @@ import { GetCustomBackgroundBase64, CheckForUpdate } from "../../bindings/Fluent
 import type { UpdateCheckResult } from "../../bindings/FluentInstallWails/models";
 import { Events } from "@wailsio/runtime";
 import { useEffect, useRef, useState, type DragEvent } from "react";
+import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { createPortal } from "react-dom";
 import { t } from "@/i18n";
@@ -200,12 +201,19 @@ export default function RootLayout() {
           )}
         >
           <main className="flex-1 w-full h-full overflow-y-auto custom-scrollbar">
-            <div
+            <motion.div
               key={location.pathname}
-              className="page-enter w-full min-h-full flex flex-col"
+              className="w-full min-h-full flex flex-col"
+              initial={{ opacity: 0, y: 140 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: 0.3,
+                ease: [0.1, 0.9, 0.2, 1],
+              }}
+              style={{ opacity: 0, transform: "translateY(140px)" }}
             >
               <Outlet />
-            </div>
+            </motion.div>
           </main>
         </div>
       </div>
