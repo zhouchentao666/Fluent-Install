@@ -124,13 +124,16 @@ func (a *App) deletePhysicalManifests(steamPath string, items [][2]string) int {
 	return count
 }
 
-// --- Manifest source listener (9.lua) ---
+// --- Manifest source listener (manifest.lua) ---
 
-const listenerLuaName = "9.lua"
+const listenerLuaName = "manifest.lua"
 
 // manifestListenerContent is the lua body written when the listener is enabled.
-const manifestListenerContent = `function fetch_manifest_code(gid)
-    local body, st = http_get("https://depot.caigamer.cn/manifest/" .. gid)
+// It registers the 苏大妈 (20770407.xyz) custom manifest source so the active kernel can
+// resolve manifest codes from it.
+const manifestListenerContent = `function fetch_manifest_code_ex(app_id, depot_id, gid)
+    local url = "https://20770407.xyz/manifest/" .. depot_id .. "/" .. gid
+    local body, st = http_get(url)
     if st == 200 and body and body:match("^%d+$") then
         return body
     end
@@ -141,7 +144,7 @@ end
 `
 
 // SetManifestListener enables or disables the manifest source listener.
-// When enabled, the special 9.lua file is written into the active kernel's lua
+// When enabled, the special manifest.lua file is written into the active kernel's lua
 // folder; when disabled, the file is removed. Only SteamTools / OpenSteamTools
 // support the listener (GreenLuma has no lua folder).
 func (a *App) SetManifestListener(enabled bool) error {
@@ -176,10 +179,16 @@ func (a *App) SetManifestListener(enabled bool) error {
 	// Persist the preference.
 	cfg := a.config.Get()
 	cfg.ManifestListener = enabled
-	return a.config.Set(cfg)
+	if err := a.config.Set(cfg); err != nil {
+		return err
+	}
+	if a.app != nil {
+		a.app.Event.Emit("config:changed", cfg)
+	}
+	return nil
 }
 
-// ensureManifestListener reapplies the 9.lua file based on the saved config.
+// ensureManifestListener reapplies the manifest.lua file based on the saved config.
 // It is called on startup so the listener stays in sync with the setting even
 // if the file was deleted externally.
 func (a *App) ensureManifestListener() {

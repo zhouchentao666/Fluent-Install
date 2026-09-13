@@ -34,7 +34,7 @@ type AppConfig struct {
 	ManifestSources []string `json:"manifest_sources"` // user-added custom manifest sources
 
 	// Manifest source listener (writes/removes the special 9.lua file).
-	ManifestListener bool `json:"manifest_listener"` // 清单源监听 (9.lua) enabled
+	ManifestListener bool `json:"manifest_listener"` // 清单源监听 (manifest.lua) enabled
 
 	// Manifest source update mode: "auto" (24 hours), "never"
 	ManifestSourceUpdateMode string `json:"manifest_source_update_mode"`

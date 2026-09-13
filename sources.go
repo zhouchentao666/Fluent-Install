@@ -221,6 +221,8 @@ func (ctx *unlockContext) unlockSingle(source string) UnlockResult {
 		return ctx.unlockGMRC()
 	case "github":
 		return ctx.unlockGitHub()
+	case "20770407":
+		return ctx.unlock20770407()
 	default:
 		return UnlockResult{Success: false, Message: "不支持的清单源: " + source}
 	}
@@ -255,7 +257,7 @@ func (a *App) getManifestBySource(parentCtx context.Context, appid, source, stea
 
 	selectSource := source
 	if selectSource == "" || selectSource == "auto" {
-		for _, src := range []string{"gmrc", "cysaw", "github"} {
+	for _, src := range []string{"gmrc", "cysaw", "github", "20770407"} {
 			select {
 			case <-parentCtx.Done():
 				return UnlockResult{Success: false, Message: "已取消"}

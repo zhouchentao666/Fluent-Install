@@ -24,6 +24,7 @@ const MANIFEST_SOURCES = [
   { value: "gmrc", label: "GMRC" },
   { value: "cysaw", label: "Cysaw" },
   { value: "github", label: "GitHub" },
+  { value: "20770407", label: "苏大妈" },
 ];
 
 export default function ManifestSourceSubmenu({

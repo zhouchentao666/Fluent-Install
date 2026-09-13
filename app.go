@@ -65,7 +65,7 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 	// Apply saved window effect.
 	a.applyWindowEffect(a.config.Get().WindowEffect)
 
-	// Re-apply the manifest source listener (9.lua) based on saved config.
+	// Re-apply the manifest source listener (manifest.lua) based on saved config.
 	a.ensureManifestListener()
 
 	// Subscribe to async name/cover updates and emit them to the frontend.
