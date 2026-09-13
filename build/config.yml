@@ -7,7 +7,7 @@ info:
   description: "Fluent Steam game installer/unlocker"
   copyright: "(c) 2025, FluentInstall"
   comments: "FluentInstall - Modern Steam game management tool"
-  version: "3.1.4"
+  version: "3.1.5"
 
 dev_mode:
   root_path: .

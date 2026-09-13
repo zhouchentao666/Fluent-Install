@@ -22,9 +22,12 @@ import {
   ArrowClockwise20Filled,
   Heart20Regular,
   Heart20Filled,
+  Cloud20Regular,
+  Cloud20Filled,
   type FluentIcon,
 } from "@fluentui/react-icons";
 import { useState, useMemo } from "react";
+import { Browser } from "@wailsio/runtime";
 import { useConfig } from "@/hooks/useConfig";
 import { t } from "@/i18n";
 import SponsorDialog from "@/components/SponsorDialog";
@@ -112,6 +115,18 @@ export default function AppSidebar({ useMainBackground = false }: AppSidebarProp
       </div>
 
       <div className="p-1 flex flex-col gap-1">
+        <button
+          type="button"
+          onClick={() => Browser.OpenURL("https://drive.uc.cn/s/f4992d65f2204?public=1")}
+          className="w-full"
+        >
+          <SidebarButton
+            icon={<Cloud20Regular className="size-5" />}
+            activeIcon={<Cloud20Filled className="size-5 text-primary" />}
+            label={t("account_box", lang)}
+            active={false}
+          />
+        </button>
         <button
           type="button"
           onClick={() => setSteamDialogOpen(true)}
