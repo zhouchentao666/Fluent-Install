@@ -1,0 +1,2 @@
+unlock_sudama.go:217:77: (*FluentInstallWails.unlockContext).logf call has arguments but no formatting directives
+clipboard.go:70:9: possible misuse of unsafe.Pointer

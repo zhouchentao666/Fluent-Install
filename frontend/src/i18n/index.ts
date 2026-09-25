@@ -36,6 +36,7 @@ export const TRANSLATIONS = {
     clear: "清空",
     log: "日志",
     cancel: "取消",
+    confirm: "确认",
     processing: "处理中...",
     status: "状态",
     appid: "AppID",
@@ -587,6 +588,27 @@ export const TRANSLATIONS = {
     steam_purge_already_clean: "Steam 目录已是干净状态，无需净化",
     steam_purge_confirm: "确认净化",
     steam_purge_preview_failed: "获取预览失败",
+
+    // Account Box page
+    account_box_title: "账号盒子",
+    account_box_sync: "同步账号",
+    account_box_syncing: "同步中...",
+    account_box_login: "上号",
+    account_box_logging_in: "正在上号...",
+    account_box_no_accounts: "暂无共享账号，点击刷新同步",
+    account_box_not_synced: "尚未同步，请先点击刷新",
+    account_box_sync_failed: "同步失败",
+    account_box_search: "搜索账号...",
+    account_box_last_sync: "上次同步",
+    account_box_login_success: "正在上号: {label}",
+    account_box_login_failed: "上号失败",
+
+    // Cloud-drive verification (网盘验证)
+    account_box_verify_title: "网盘验证",
+    account_box_verify_placeholder: "请输入 6 位验证码",
+    account_box_verify_hint: "扫码进入网盘，打开文件获取今日验证码后输入",
+    account_box_verify_failed: "验证服务异常",
+    verify_code_error: "验证码错误",
   },
   en_US: {
     // Common
@@ -614,6 +636,7 @@ export const TRANSLATIONS = {
     clear: "Clear",
     log: "Log",
     cancel: "Cancel",
+    confirm: "Confirm",
     processing: "Processing...",
     status: "Status",
     appid: "AppID",
@@ -1165,6 +1188,27 @@ export const TRANSLATIONS = {
     steam_purge_already_clean: "Steam directory is already clean, no purge needed",
     steam_purge_confirm: "Confirm Purge",
     steam_purge_preview_failed: "Failed to get preview",
+
+    // Account Box page
+    account_box_title: "Account Box",
+    account_box_sync: "Sync Accounts",
+    account_box_syncing: "Syncing...",
+    account_box_login: "Login",
+    account_box_logging_in: "Logging in...",
+    account_box_no_accounts: "No shared accounts, click refresh to sync",
+    account_box_not_synced: "Not synced yet, click refresh",
+    account_box_sync_failed: "Sync failed",
+    account_box_search: "Search accounts...",
+    account_box_last_sync: "Last sync",
+    account_box_login_success: "Logging in: {label}",
+    account_box_login_failed: "Login failed",
+
+    // Cloud-drive verification (网盘验证)
+    account_box_verify_title: "Cloud Verification",
+    account_box_verify_placeholder: "Enter 6-digit code",
+    account_box_verify_hint: "Scan to open the cloud drive, read today's code from the file, then enter it",
+    account_box_verify_failed: "Verification service error",
+    verify_code_error: "Wrong code",
   },
   zh_TW: {
     // Common
@@ -1192,6 +1236,7 @@ export const TRANSLATIONS = {
     clear: "清空",
     log: "日誌",
     cancel: "取消",
+    confirm: "確認",
     processing: "處理中...",
     status: "狀態",
     appid: "AppID",
@@ -1743,6 +1788,27 @@ export const TRANSLATIONS = {
     steam_purge_already_clean: "Steam 目錄已是乾淨狀態，無需淨化",
     steam_purge_confirm: "確認淨化",
     steam_purge_preview_failed: "獲取預覽失敗",
+
+    // Account Box page
+    account_box_title: "賬號盒子",
+    account_box_sync: "同步賬號",
+    account_box_syncing: "同步中...",
+    account_box_login: "上號",
+    account_box_logging_in: "正在上號...",
+    account_box_no_accounts: "暫無共享賬號，點擊刷新同步",
+    account_box_not_synced: "尚未同步，請先點擊刷新",
+    account_box_sync_failed: "同步失敗",
+    account_box_search: "搜索賬號...",
+    account_box_last_sync: "上次同步",
+    account_box_login_success: "正在上號: {label}",
+    account_box_login_failed: "上號失敗",
+
+    // Cloud-drive verification (網盤驗證)
+    account_box_verify_title: "網盤驗證",
+    account_box_verify_placeholder: "請輸入 6 位驗證碼",
+    account_box_verify_hint: "掃碼進入網盤，打開文件獲取今日驗證碼後輸入",
+    account_box_verify_failed: "驗證服務異常",
+    verify_code_error: "驗證碼錯誤",
   },
 } as const;
 

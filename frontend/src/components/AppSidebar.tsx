@@ -27,7 +27,6 @@ import {
   type FluentIcon,
 } from "@fluentui/react-icons";
 import { useState, useMemo } from "react";
-import { Browser } from "@wailsio/runtime";
 import { useConfig } from "@/hooks/useConfig";
 import { t } from "@/i18n";
 import SponsorDialog from "@/components/SponsorDialog";
@@ -60,6 +59,7 @@ export default function AppSidebar({ useMainBackground = false }: AppSidebarProp
   const allFeatureItems: MenuItem[] = [
     { id: "launcher", title: t("launcher", lang), url: "/launcher", icon: Games20Regular, activeIcon: Games20Filled },
     { id: "resources", title: t("resources", lang), url: "/resources", icon: Library20Regular, activeIcon: Library20Filled },
+    { id: "accountbox", title: t("account_box", lang), url: "/accountbox", icon: Cloud20Regular, activeIcon: Cloud20Filled },
     { id: "drm", title: t("drm", lang), url: "/drm", icon: Certificate20Regular, activeIcon: Certificate20Filled },
     { id: "steamless", title: t("steamless", lang), url: "/steamless", icon: ShieldKeyhole20Regular, activeIcon: ShieldKeyhole20Filled },
     { id: "uplay", title: t("uplay", lang), url: "/uplay", icon: Games24Regular, activeIcon: Games24Filled },
@@ -115,18 +115,6 @@ export default function AppSidebar({ useMainBackground = false }: AppSidebarProp
       </div>
 
       <div className="p-1 flex flex-col gap-1">
-        <button
-          type="button"
-          onClick={() => Browser.OpenURL("https://drive.uc.cn/s/f4992d65f2204?public=1")}
-          className="w-full"
-        >
-          <SidebarButton
-            icon={<Cloud20Regular className="size-5" />}
-            activeIcon={<Cloud20Filled className="size-5 text-primary" />}
-            label={t("account_box", lang)}
-            active={false}
-          />
-        </button>
         <button
           type="button"
           onClick={() => setSteamDialogOpen(true)}
