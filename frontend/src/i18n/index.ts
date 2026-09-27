@@ -1818,5 +1818,5 @@ export const TRANSLATIONS = {
 export type TranslationKey = keyof (typeof TRANSLATIONS)["zh_CN"];
 
 export function t(key: TranslationKey, lang: Language): string {
-  return TRANSLATIONS[lang]?.[key] ?? TRANSLATIONS[DEFAULT_LANGUAGE][key] ?? key;
+  return TRANSLATIONS[lang]?. [key] ?? TRANSLATIONS[DEFAULT_LANGUAGE][key] ?? key;
 }

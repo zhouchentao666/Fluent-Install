@@ -25,6 +25,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -268,10 +269,10 @@ func parseCWSQ(plain []byte) (*CwInfo, error) {
 
 	var js struct {
 		Metadata struct {
-			AppID             int64   `json:"appid"`
-			SteamID           int64   `json:"steam_id"`
-			CreatedTimestamp  float64 `json:"created_timestamp"`
-			ExpiresTimestamp  float64 `json:"expires_timestamp"`
+			AppID            int64   `json:"appid"`
+			SteamID          int64   `json:"steam_id"`
+			CreatedTimestamp float64 `json:"created_timestamp"`
+			ExpiresTimestamp float64 `json:"expires_timestamp"`
 		} `json:"metadata"`
 		AuthData struct {
 			AppTicket       string `json:"app_ticket"`
@@ -734,6 +735,7 @@ func (a *App) restoreGlFiles(steamPath string) {
 func (a *App) killSteamProcesses() {
 	for _, name := range []string{"steam.exe", "steamwebhelper.exe"} {
 		cmd := exec.Command("taskkill", "/F", "/IM", name)
+		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 		cmd.Run()
 	}
 	a.drmLog("gl", "已结束Steam进程")
@@ -781,6 +783,7 @@ func (a *App) restartSteam(steamPath string) {
 	if fileExists(steamExe) {
 		cmd := exec.Command(steamExe)
 		cmd.Dir = steamPath
+		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 		cmd.Start()
 		a.drmLog("ost", "已重新启动 Steam")
 	}
@@ -840,7 +843,7 @@ func (a *App) ExtractAuthCode(appid int64) DrmResult {
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
 	var js struct {
-		Success bool `json:"success"`
+		Success bool   `json:"success"`
 		Message string `json:"message"`
 		Data    struct {
 			AuthCode string `json:"auth_code"`
@@ -918,10 +921,10 @@ func writeCWSQFile(path string, appid, steamID, startTs, expireTs int64, encrypt
 	cw := map[string]interface{}{
 		"format_version": "3.0",
 		"metadata": map[string]interface{}{
-			"appid":              appid,
-			"steam_id":           steamID,
-			"created_timestamp":  startTs,
-			"expires_timestamp":  expireTs,
+			"appid":             appid,
+			"steam_id":          steamID,
+			"created_timestamp": startTs,
+			"expires_timestamp": expireTs,
 		},
 		"auth_data": map[string]interface{}{
 			"app_ticket":       strings.ToUpper(hex.EncodeToString(appTicket)),

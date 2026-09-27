@@ -21,6 +21,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/windows/registry"
@@ -118,8 +119,8 @@ type AccountBoxVerifyResult struct {
 	Message  string `json:"message"`
 	Verified bool   `json:"verified"`  // 今日已通过验证
 	NeedCode bool   `json:"need_code"` // 需要弹出二维码+输入框
-	URL      string `json:"url"`      // 解密后的网盘链接（用于显示二维码）
-	Date     string `json:"date"`     // 今日日期 YYYY-MM-DD
+	URL      string `json:"url"`       // 解密后的网盘链接（用于显示二维码）
+	Date     string `json:"date"`      // 今日日期 YYYY-MM-DD
 }
 
 // verifyDayEntry is a single day's verification entry inside the encrypted verify container.
@@ -646,6 +647,7 @@ func (a *App) LoginAccountBox(accountID string) *AccountBoxResult {
 
 	cmd := exec.Command(steamExe, "-login", username, password)
 	cmd.Dir = filepath.Dir(steamExe)
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	if err := cmd.Start(); err != nil {
 		return &AccountBoxResult{Success: false, Message: "启动 Steam 失败: " + err.Error()}
 	}

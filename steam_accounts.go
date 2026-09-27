@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/windows/registry"
@@ -552,8 +553,12 @@ func (a *App) restoreAnyLeftoverUnlockerBackups() {
 // killSteam terminates Steam processes and waits until steam.exe is no longer
 // running, up to a short timeout.
 func (a *App) killSteam() {
-	_ = exec.Command("taskkill", "/F", "/IM", "steam.exe").Run()
-	_ = exec.Command("taskkill", "/F", "/IM", "steamwebhelper.exe").Run()
+	cmd := exec.Command("taskkill", "/F", "/IM", "steam.exe")
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	_ = cmd.Run()
+	cmd2 := exec.Command("taskkill", "/F", "/IM", "steamwebhelper.exe")
+	cmd2.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	_ = cmd2.Run()
 
 	steamExe := a.accounts.getSteamExe()
 	if steamExe == "" {
@@ -564,7 +569,9 @@ func (a *App) killSteam() {
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		if _, err := os.Stat(steamExe); err == nil {
-			out, err := exec.Command("tasklist", "/FI", "IMAGENAME eq steam.exe", "/FO", "CSV", "/NH").Output()
+			cmd3 := exec.Command("tasklist", "/FI", "IMAGENAME eq steam.exe", "/FO", "CSV", "/NH")
+			cmd3.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+			out, err := cmd3.Output()
 			if err == nil && strings.Contains(strings.ToLower(string(out)), "steam.exe") {
 				time.Sleep(300 * time.Millisecond)
 				continue
@@ -577,12 +584,48 @@ func (a *App) killSteam() {
 }
 
 // GetSteamAvatarBase64 returns the Steam avatar for the given steamid as a base64 data URL.
+// 优先读取 Steam 本地头像缓存 config/avatarcache/{steamId}.png，
+// 本地不存在时回退到远程获取。
 func (a *App) GetSteamAvatarBase64(steamid string) string {
 	steamid = strings.TrimSpace(steamid)
 	if steamid == "" {
 		return ""
 	}
 
+	// 1. 优先读取 Steam 本地头像缓存
+	if cached := a.getAvatarFromLocalCache(steamid); cached != "" {
+		return cached
+	}
+
+	// 2. 本地无缓存时从远程获取
+	return a.getAvatarFromRemote(steamid)
+}
+
+// getAvatarFromLocalCache 从 Steam 本地缓存读取头像并返回 base64 data URL。
+// 对应 Fluent-Steam-Lua-main 中的 GetAvatarPath / avatarcache 机制。
+func (a *App) getAvatarFromLocalCache(steamid string) string {
+	steamPath := a.getEffectiveSteamPath()
+	if steamPath == "" {
+		steamPath = getSteamInstallPath()
+	}
+	if steamPath == "" {
+		return ""
+	}
+
+	cachePath := filepath.Join(steamPath, "config", "avatarcache", steamid+".png")
+	data, err := os.ReadFile(cachePath)
+	if err != nil {
+		return ""
+	}
+	if len(data) == 0 {
+		return ""
+	}
+
+	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(data)
+}
+
+// getAvatarFromRemote 从 Steam 社区远程获取头像。
+func (a *App) getAvatarFromRemote(steamid string) string {
 	client := &http.Client{Timeout: 10 * time.Second}
 	profileURL := fmt.Sprintf("https://steamcommunity.com/profiles/%s?xml=1", steamid)
 	req, err := http.NewRequest("GET", profileURL, nil)
@@ -738,8 +781,12 @@ func (a *App) setSteamAutoLoginUser(username string, rememberPassword bool) erro
 // restartSteamWithAccount terminates Steam processes and relaunches Steam.
 // If accountName is non-empty, Steam is started with -login <accountName>.
 func (a *App) restartSteamWithAccount(accountName string) error {
-	_ = exec.Command("taskkill", "/F", "/IM", "steam.exe").Run()
-	_ = exec.Command("taskkill", "/F", "/IM", "steamwebhelper.exe").Run()
+	cmd := exec.Command("taskkill", "/F", "/IM", "steam.exe")
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	_ = cmd.Run()
+	cmd2 := exec.Command("taskkill", "/F", "/IM", "steamwebhelper.exe")
+	cmd2.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	_ = cmd2.Run()
 
 	time.Sleep(1500 * time.Millisecond)
 
@@ -756,6 +803,7 @@ func (a *App) restartSteamWithAccount(accountName string) error {
 		args = append(args, "-login", accountName)
 	}
 
-	cmd := exec.Command(steamExe, args...)
-	return cmd.Start()
+	cmd3 := exec.Command(steamExe, args...)
+	cmd3.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	return cmd3.Start()
 }

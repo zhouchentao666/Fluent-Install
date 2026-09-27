@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -551,7 +552,7 @@ func (a *App) OpenCloudSaveFolder(appID int) CloudSaveResult {
 	for _, app := range apps {
 		if app.AppID == appID {
 			cmd := exec.Command("explorer", app.SaveDir)
-			cmd.SysProcAttr = nil
+			cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 			if err := cmd.Start(); err != nil {
 				return CloudSaveResult{Success: false, Message: "打开目录失败: " + err.Error()}
 			}
