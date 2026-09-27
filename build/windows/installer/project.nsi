@@ -24,7 +24,7 @@ Unicode true
 !define INFO_PROJECTNAME    "FluentInstall"
 !define INFO_COMPANYNAME    "FluentInstall"
 !define INFO_PRODUCTNAME    "FluentInstall"
-!define INFO_PRODUCTVERSION "3.1.5"
+!define INFO_PRODUCTVERSION "3.1.6"
 !define INFO_COPYRIGHT      "(c) 2025, FluentInstall"
 ###
 !define PRODUCT_EXECUTABLE  "${INFO_PROJECTNAME}.exe"
