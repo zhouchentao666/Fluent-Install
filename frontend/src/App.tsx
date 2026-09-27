@@ -11,6 +11,7 @@ import ResourcePage from "./pages/ResourcePage";
 import SettingsPage from "./pages/SettingsPage";
 import DonatePage from "./pages/DonatePage";
 import AccountBoxPage from "./pages/AccountBoxPage";
+import CloudSavePage from "./pages/CloudSavePage";
 import UnlockLogWindow from "./components/UnlockLogWindow";
 import GetManifestLogWindow from "./components/GetManifestLogWindow";
 import KernelSelectWindow from "./components/KernelSelectWindow";
@@ -31,6 +32,7 @@ const router = createMemoryRouter([
       { path: "uplay", element: <UplayPage /> },
       { path: "donate", element: <DonatePage /> },
       { path: "accountbox", element: <AccountBoxPage /> },
+      { path: "cloudsave", element: <CloudSavePage /> },
       { path: "settings", element: <SettingsPage /> },
     ],
   },

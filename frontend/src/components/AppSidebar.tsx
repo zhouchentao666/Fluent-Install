@@ -60,6 +60,7 @@ export default function AppSidebar({ useMainBackground = false }: AppSidebarProp
     { id: "launcher", title: t("launcher", lang), url: "/launcher", icon: Games20Regular, activeIcon: Games20Filled },
     { id: "resources", title: t("resources", lang), url: "/resources", icon: Library20Regular, activeIcon: Library20Filled },
     { id: "accountbox", title: t("account_box", lang), url: "/accountbox", icon: Cloud20Regular, activeIcon: Cloud20Filled },
+    { id: "cloudsave", title: t("cloud_save", lang), url: "/cloudsave", icon: Cloud20Regular, activeIcon: Cloud20Filled },
     { id: "drm", title: t("drm", lang), url: "/drm", icon: Certificate20Regular, activeIcon: Certificate20Filled },
     { id: "steamless", title: t("steamless", lang), url: "/steamless", icon: ShieldKeyhole20Regular, activeIcon: ShieldKeyhole20Filled },
     { id: "uplay", title: t("uplay", lang), url: "/uplay", icon: Games24Regular, activeIcon: Games24Filled },
