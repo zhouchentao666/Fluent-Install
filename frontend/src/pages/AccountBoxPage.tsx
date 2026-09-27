@@ -363,6 +363,12 @@ export default function AccountBoxPage() {
   );
 }
 
+function extractAppIdFromTitle(title: string): string {
+  if (!title) return "";
+  const match = title.match(/【(\d+)】/);
+  return match ? match[1] : "";
+}
+
 function AccountCard({
   account,
   coverUrl,
@@ -379,17 +385,44 @@ function AccountCard({
   loggingInLabel: string;
 }) {
   const [coverFailed, setCoverFailed] = useState(false);
+  const [coverUrlIndex, setCoverUrlIndex] = useState(0);
+  const [currentSrc, setCurrentSrc] = useState(coverUrl);
+
+  const resolvedAppId = account.app_id || extractAppIdFromTitle(account.title);
+  const fallbackUrls = resolvedAppId
+    ? [
+        `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${resolvedAppId}/header.jpg`,
+        `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${resolvedAppId}/header.jpg`,
+        `https://shared.steamstatic.com/store_item_assets/steam/apps/${resolvedAppId}/header.jpg`,
+        `https://cdn.cloudflare.steamstatic.com/steam/apps/${resolvedAppId}/header.jpg`,
+        `https://steamcdn-a.akamaihd.net/steam/apps/${resolvedAppId}/header.jpg`,
+      ]
+    : [];
+
+  const allUrls = account.cover_url
+    ? [account.cover_url, ...fallbackUrls]
+    : fallbackUrls;
+
+  const handleCoverError = () => {
+    const next = coverUrlIndex + 1;
+    if (next < allUrls.length) {
+      setCoverUrlIndex(next);
+      setCurrentSrc(allUrls[next]);
+    } else {
+      setCoverFailed(true);
+    }
+  };
 
   return (
     <div className="group flex flex-col rounded-lg overflow-hidden bg-white/40 dark:bg-black/40 border border-black/5 dark:border-white/5 hover:border-primary/30 transition-all hover:shadow-md">
       {/* Cover image */}
       <div className="relative aspect-[460/215] bg-black/5 dark:bg-white/5 overflow-hidden">
-        {coverUrl && !coverFailed ? (
+        {allUrls.length > 0 && !coverFailed ? (
           <img
-            src={coverUrl}
+            src={currentSrc}
             alt={account.display_title}
             className="w-full h-full object-cover"
-            onError={() => setCoverFailed(true)}
+            onError={handleCoverError}
             loading="lazy"
           />
         ) : (

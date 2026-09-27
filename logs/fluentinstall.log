@@ -65,3 +65,10 @@
 19:32:02 [INFO] Fetch game name for appid=223850 lang=schinese
 19:32:02 [INFO] Got name from xiaoheihe: 3DMark
 19:32:03 [INFO] cover cached appid=223850 path=D:\zhouchentao\biancheng\Web\FluentInstall\FluentInstallWails\config\covers\223850.jpg
+18:41:19 [INFO] Fetch game name for appid=2423760 lang=schinese
+18:41:19 [INFO] Got name from xiaoheihe: 覆雪之上
+18:41:22 [INFO] Fetch game name for appid=7 lang=schinese
+18:41:23 [INFO] 当前已是最新版本 (3.1.5)
+18:41:24 [INFO] steamcmd success=false appid=7
+18:41:25 [INFO] cover cached appid=2483190 path=D:\zhouchentao\biancheng\Web\FluentInstall\FluentInstallWails\config\covers\2483190.jpg
+18:41:28 [INFO] steamstore no data appid=7
