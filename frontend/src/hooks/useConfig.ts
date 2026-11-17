@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { GetConfig, SetConfig, ApplyWindowEffect, GetLanguage } from "../../bindings/FluentInstallWails/app";
+import { GetConfig, SetConfig, ApplyWindowEffect, GetLanguage } from "../../bindings/FluentInstallWails/internal/app/app";
 import { Events } from "@wailsio/runtime";
 import { type Language, DEFAULT_LANGUAGE } from "@/i18n";
 

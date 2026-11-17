@@ -19,7 +19,7 @@ import type {
   RedirectedApp,
   DeletePreview,
 } from "@/api/cloudSave";
-import { SelectFolder, FetchGameNameAuto } from "../../bindings/FluentInstallWails/app";
+import { SelectFolder, FetchGameNameAuto } from "../../bindings/FluentInstallWails/internal/app/app";
 import {
   ArrowSync20Regular,
   Folder20Regular,
@@ -174,7 +174,7 @@ export default function CloudSavePage() {
       setMessage("");
       try {
         const preview = (await PreviewDeleteAppSaves(app.app_id)) as DeletePreview | null;
-        if (!preview || preview.targets.length === 0) {
+        if (!preview || !preview.targets || preview.targets.length === 0) {
           setMessage("没有可删除的存档");
           return;
         }

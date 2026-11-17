@@ -6,7 +6,7 @@ import {
   SquareMultiple24Regular,
 } from "@fluentui/react-icons";
 import { cn } from "@/lib/utils";
-import { GetAppIconBase64, GetAppVersion, HideToTray } from "../../bindings/FluentInstallWails/app";
+import { GetAppIconBase64, GetAppVersion, HideToTray } from "../../bindings/FluentInstallWails/internal/app/app";
 import { Window, Application } from "@wailsio/runtime";
 import { useConfig } from "@/hooks/useConfig";
 

@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Dismiss20Regular } from "@fluentui/react-icons";
-import { GetAppVersion, GetBuildInfo } from "../../bindings/FluentInstallWails/app";
+import { GetAppVersion, GetBuildInfo } from "../../bindings/FluentInstallWails/internal/app/app";
 
 interface AboutDialogProps {
   isOpen: boolean;

@@ -11,7 +11,7 @@ import {
   FixE0Error,
   ExtractAuthCode,
   ExtractCwFile,
-} from "../../bindings/FluentInstallWails/app";
+} from "../../bindings/FluentInstallWails/internal/app/app";
 import { Events } from "@wailsio/runtime";
 import { useConfig } from "@/hooks/useConfig";
 import { t } from "@/i18n";

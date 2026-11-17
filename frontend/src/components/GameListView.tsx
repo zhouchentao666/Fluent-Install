@@ -4,7 +4,7 @@ import GameCover from "@/components/GameCover";
 import { useConfig } from "@/hooks/useConfig";
 import { Game, ViewMode, sourceLabel, modeLabel, MODE_COLOR } from "@/pages/homeTypes";
 import { t } from "@/i18n";
-import { CopyTextToClipboard } from "../../bindings/FluentInstallWails/app";
+import { CopyTextToClipboard } from "../../bindings/FluentInstallWails/internal/app/app";
 import { useState } from "react";
 
 interface GameListViewProps {

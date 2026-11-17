@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import { Database20Regular } from "@fluentui/react-icons";
 import { useConfig } from "@/hooks/useConfig";
 import { t } from "@/i18n";
-import { GetManifestAsync } from "../../bindings/FluentInstallWails/app";
+import { GetManifestAsync } from "../../bindings/FluentInstallWails/internal/app/app";
 
 interface Game {
   appid: string;

@@ -30,8 +30,8 @@ import {
   GetOSTInjectionMode,
   ScanForeignKernels,
   PurifyForeignKernels,
-} from "../../bindings/FluentInstallWails/app";
-import type { OSTKernelStatus, OSTKernelResult, OSTRemoteInfo, ForeignKernelResult } from "../../bindings/FluentInstallWails/models";
+} from "../../bindings/FluentInstallWails/internal/app/app";
+import type { OSTKernelStatus, OSTKernelResult, OSTRemoteInfo, ForeignKernelResult } from "../../bindings/FluentInstallWails/internal/app/models";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
@@ -46,7 +46,7 @@ import {
   Home20Regular,
   Search20Regular,
 } from "@fluentui/react-icons";
-import * as $models from "../../bindings/FluentInstallWails/models";
+import * as $models from "../../bindings/FluentInstallWails/internal/app/models";
 import { Reorder } from "framer-motion";
 
 const THEME_OPTIONS: { value: AppConfig["theme"]; labelKey: Parameters<typeof t>[0]; icon: React.ReactNode }[] = [

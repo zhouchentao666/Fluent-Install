@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Dismiss20Regular, Copy20Regular, Checkmark20Regular } from "@fluentui/react-icons";
-import { GetDonateImageBase64 } from "../../bindings/FluentInstallWails/app";
+import { GetDonateImageBase64 } from "../../bindings/FluentInstallWails/internal/app/app";
 
 interface SponsorDialogProps {
   isOpen: boolean;

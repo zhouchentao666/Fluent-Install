@@ -4,7 +4,7 @@ import {
   RefreshInstalledGames,
   FetchGameNameAuto,
   GetGameCoverBase64,
-} from "../../bindings/FluentInstallWails/app";
+} from "../../bindings/FluentInstallWails/internal/app/app";
 import { Events } from "@wailsio/runtime";
 import { Game, SortMode, VIEW_MODE_KEY, SORT_MODE_KEY } from "@/pages/homeTypes";
 

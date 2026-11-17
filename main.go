@@ -5,30 +5,87 @@ import (
 	"log"
 	"os"
 
+	"FluentInstallWails/internal/app"
+
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
-
-// AppVersion 当前应用版本号
-const AppVersion = "3.1.6"
 
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// 下列资源必须在模块根目录声明（//go:embed 只能引用当前目录及子目录），
+// 启动时再通过 app.SetAssets 注入 internal/app 包。
+//
+//go:embed build/appicon.png
+var appIconFS embed.FS
+
+//go:embed resources/assets/*
+var donateAssetsFS embed.FS
+
+//go:embed resources/assets/微信.jpg
+var wechatPayImage []byte
+
+//go:embed resources/assets/支付宝.jpg
+var alipayImage []byte
+
+//go:embed resources/DRM/steam_api64.dll
+var steamAPI64DLL []byte
+
+//go:embed resources/goldberg/regular/x86/steam_api.dll
+var goldbergRegularX86 []byte
+
+//go:embed resources/goldberg/regular/x64/steam_api64.dll
+var goldbergRegularX64 []byte
+
+//go:embed resources/goldberg/experimental/x86/steam_api.dll
+var goldbergExperimentalX86 []byte
+
+//go:embed resources/goldberg/experimental/x64/steam_api64.dll
+var goldbergExperimentalX64 []byte
+
+//go:embed resources/dlls/*
+var ostDLLFS embed.FS
+
+//go:embed resources/steam_loader/SteamAPICheckBypass_x64.dll
+var steamApiCheckBypassX64 []byte
+
+//go:embed resources/steam_loader/SteamAPICheckBypass_x86.dll
+var steamApiCheckBypassX86 []byte
+
+//go:embed resources/uplay/uplay_r2_loader64.dll
+var uplayLoaderDLL []byte
+
 func main() {
-	app := NewApp()
+	app.SetAssets(app.Assets{
+		AppIcon:                 appIconFS,
+		DonateAssets:            donateAssetsFS,
+		OstDLLs:                 ostDLLFS,
+		WechatPayImage:          wechatPayImage,
+		AlipayImage:             alipayImage,
+		SteamAPI64DLL:           steamAPI64DLL,
+		GoldbergRegularX86:      goldbergRegularX86,
+		GoldbergRegularX64:      goldbergRegularX64,
+		GoldbergExperimentalX86: goldbergExperimentalX86,
+		GoldbergExperimentalX64: goldbergExperimentalX64,
+		SteamAPICheckBypassX64:  steamApiCheckBypassX64,
+		SteamAPICheckBypassX86:  steamApiCheckBypassX86,
+		UplayLoaderDLL:          uplayLoaderDLL,
+	})
+
+	a := app.NewApp()
 
 	wailsApp := application.New(application.Options{
 		Name:        "FluentInstall",
 		Description: "Fluent Steam game installer/unlocker",
 		Services: []application.Service{
-			application.NewService(app),
+			application.NewService(a),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 		},
 	})
 
-	app.SetApplication(wailsApp)
+	a.SetApplication(wailsApp)
 
 	window := wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "FluentInstall",
@@ -42,15 +99,15 @@ func main() {
 		URL:              "/",
 		EnableFileDrop:   true,
 		Windows: application.WindowsWindow{
-			BackdropType: backdropTypeForEffect(app.GetConfig().WindowEffect),
+			BackdropType: app.BackdropTypeForEffect(a.GetConfig().WindowEffect),
 		},
 	})
 
-	app.registerWindowCloseHandler(window)
-	app.registerFileDropHandler(window)
+	a.RegisterWindowCloseHandler(window)
+	a.RegisterFileDropHandler(window)
 
-	if cfg := app.GetConfig(); cfg.TrayEnabled {
-		_ = app.SetTrayEnabled(true)
+	if cfg := a.GetConfig(); cfg.TrayEnabled {
+		_ = a.SetTrayEnabled(true)
 	}
 
 	err := wailsApp.Run()

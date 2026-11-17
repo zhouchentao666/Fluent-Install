@@ -3,7 +3,7 @@ import { Window } from "@wailsio/runtime";
 import {
   ChooseKernelForUnlock,
   CancelKernelSelect,
-} from "../../bindings/FluentInstallWails/app";
+} from "../../bindings/FluentInstallWails/internal/app/app";
 import {
   Dismiss20Regular,
   CheckmarkCircle20Regular,

@@ -17,7 +17,7 @@ import {
   OpenLuaFile,
   RemoveGame,
   ToggleSTVersion,
-} from "../../bindings/FluentInstallWails/app";
+} from "../../bindings/FluentInstallWails/internal/app/app";
 import { Browser } from "@wailsio/runtime";
 import { useConfig } from "@/hooks/useConfig";
 import { t } from "@/i18n";

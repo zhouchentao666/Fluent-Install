@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { useConfig } from "@/hooks/useConfig";
 import { t } from "@/i18n";
-import { EnsureGameCover } from "../../bindings/FluentInstallWails/app";
+import { EnsureGameCover } from "../../bindings/FluentInstallWails/internal/app/app";
 
 interface GameCoverProps {
   appid: string;

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { GetGameDetails } from "../../bindings/FluentInstallWails/app";
+import { GetGameDetails } from "../../bindings/FluentInstallWails/internal/app/app";
 import { Game, GameDetailsData } from "@/pages/homeTypes";
 
 export interface UseGameDetailResult {

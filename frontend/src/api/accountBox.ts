@@ -4,12 +4,12 @@ import {
   LoginAccountBox as loginAccountBox,
   BeginAccountBoxVerify as beginAccountBoxVerify,
   SubmitAccountBoxVerify as submitAccountBoxVerify,
-} from "../../bindings/FluentInstallWails/app";
+} from "../../bindings/FluentInstallWails/internal/app/app";
 import type {
   AccountBoxAccount,
   AccountBoxResult,
   AccountBoxVerifyResult,
-} from "../../bindings/FluentInstallWails/models";
+} from "../../bindings/FluentInstallWails/internal/app/models";
 
 export type { AccountBoxAccount, AccountBoxResult, AccountBoxVerifyResult };
 

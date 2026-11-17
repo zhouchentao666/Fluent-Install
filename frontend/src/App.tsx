@@ -15,7 +15,7 @@ import CloudSavePage from "./pages/CloudSavePage";
 import UnlockLogWindow from "./components/UnlockLogWindow";
 import GetManifestLogWindow from "./components/GetManifestLogWindow";
 import KernelSelectWindow from "./components/KernelSelectWindow";
-import { GetConfig } from "../bindings/FluentInstallWails/app";
+import { GetConfig } from "../bindings/FluentInstallWails/internal/app/app";
 import { applyConfig, DEFAULT_CONFIG, type AppConfig, type SidebarItemConfig } from "./hooks/useConfig";
 
 const router = createMemoryRouter([

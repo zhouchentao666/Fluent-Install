@@ -5,7 +5,7 @@ import { Browser } from "@wailsio/runtime";
 import { cn } from "@/lib/utils";
 import { useConfig } from "@/hooks/useConfig";
 import { t } from "@/i18n";
-import type { UpdateCheckResult } from "../../bindings/FluentInstallWails/models";
+import type { UpdateCheckResult } from "../../bindings/FluentInstallWails/internal/app/models";
 
 // Fixed download destinations requested for the "获取更新" prompt.
 const GITHUB_RELEASES_URL = "https://github.com/zhouchentao666/Fluent-Install/releases";

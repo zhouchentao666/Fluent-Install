@@ -11,8 +11,8 @@ import {
   GetUnlockTask,
   GetFeaturedGames,
   CopyTextToClipboard,
-} from "../../bindings/FluentInstallWails/app";
-import { UnlockTask } from "../../bindings/FluentInstallWails/models";
+} from "../../bindings/FluentInstallWails/internal/app/app";
+import { UnlockTask } from "../../bindings/FluentInstallWails/internal/app/models";
 import { Browser, Events } from "@wailsio/runtime";
 import {
   Search20Regular,

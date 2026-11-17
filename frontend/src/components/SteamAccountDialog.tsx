@@ -17,8 +17,8 @@ import {
   SetAccountNote,
   GetAccountUnlockModes,
   SetAccountUnlockMode,
-} from "../../bindings/FluentInstallWails/app";
-import { SteamAccount, SteamAccountResult } from "../../bindings/FluentInstallWails/models";
+} from "../../bindings/FluentInstallWails/internal/app/app";
+import { SteamAccount, SteamAccountResult } from "../../bindings/FluentInstallWails/internal/app/models";
 import { useConfig } from "@/hooks/useConfig";
 import { t } from "@/i18n";
 import FluentCheckbox from "./FluentCheckbox";

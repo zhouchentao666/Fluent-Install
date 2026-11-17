@@ -6,7 +6,7 @@ import {
   GetGameCoverBase64,
   CopyTextToClipboard,
   CopyImageToClipboard,
-} from "../../bindings/FluentInstallWails/app";
+} from "../../bindings/FluentInstallWails/internal/app/app";
 
 interface Game {
   appid: string;

@@ -7,8 +7,8 @@ import {
   LaunchOnlineGameChanger,
   StopOnlineGame,
   GetOnlineGameStatus,
-} from "../../bindings/FluentInstallWails/app";
-import { LauncherResult } from "../../bindings/FluentInstallWails/models";
+} from "../../bindings/FluentInstallWails/internal/app/app";
+import { LauncherResult } from "../../bindings/FluentInstallWails/internal/app/models";
 import { Play, Square, FolderOpen, Trash2, Cpu, FileText, RefreshCw } from "lucide-react";
 
 type LauncherMode = "dll" | "bat" | "changer";

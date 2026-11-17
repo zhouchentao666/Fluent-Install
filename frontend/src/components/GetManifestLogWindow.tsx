@@ -4,8 +4,8 @@ import {
   GetManifestTask,
   CancelGetManifestTask,
   GetConfig,
-} from "../../bindings/FluentInstallWails/app";
-import { UnlockTask } from "../../bindings/FluentInstallWails/models";
+} from "../../bindings/FluentInstallWails/internal/app/app";
+import { UnlockTask } from "../../bindings/FluentInstallWails/internal/app/models";
 import { applyConfig, DEFAULT_CONFIG, type AppConfig, type SidebarItemConfig } from "@/hooks/useConfig";
 import {
   Dismiss20Regular,

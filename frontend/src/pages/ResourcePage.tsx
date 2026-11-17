@@ -12,8 +12,8 @@ import {
   OpenTrainerFolder,
   LoadResourceJSON,
   DownloadResource,
-} from "../../bindings/FluentInstallWails/app";
-import type { Trainer, InstalledTrainer, ResourceItem, ResourceData } from "../../bindings/FluentInstallWails/models";
+} from "../../bindings/FluentInstallWails/internal/app/app";
+import type { Trainer, InstalledTrainer, ResourceItem, ResourceData } from "../../bindings/FluentInstallWails/internal/app/models";
 import {
   Search20Regular,
   ArrowSync20Regular,

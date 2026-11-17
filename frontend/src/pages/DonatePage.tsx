@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useConfig } from "@/hooks/useConfig";
 import { t } from "@/i18n";
-import { GetWechatPayImage, GetAlipayImage } from "../../bindings/FluentInstallWails/app";
+import { GetWechatPayImage, GetAlipayImage } from "../../bindings/FluentInstallWails/internal/app/app";
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
