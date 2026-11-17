@@ -65,7 +65,7 @@ export default function HomePage() {
 
   const getCoverUrl = (appid: string) =>
     coverMap[appid] ||
-    `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${appid}/header.jpg`;
+    `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appid}/header.jpg`;
 
   const handleGameContextMenu = (e: React.MouseEvent, game: Game) => {
     e.preventDefault();

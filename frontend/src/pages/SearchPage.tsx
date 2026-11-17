@@ -82,27 +82,46 @@ export default function SearchPage() {
   // Featured games recommendations
   const [featuredGames, setFeaturedGames] = useState<SearchResult[]>([]);
   const [featuredLoading, setFeaturedLoading] = useState(false);
+  const [featuredFailed, setFeaturedFailed] = useState(false);
+  const featuredRequestedRef = useRef(false);
+  const featuredSeqRef = useRef(0);
 
   useEffect(() => {
     GetUnlockerStatus().then(setStatus).catch(() => setStatus(null));
   }, []);
-  
-  // Load featured games on mount
-  useEffect(() => {
-    if (featuredGames.length === 0 && !featuredLoading) {
-      setFeaturedLoading(true);
-      GetFeaturedGames()
-        .then((games) => {
-          setFeaturedGames(games || []);
-        })
-        .catch((err) => {
-          console.error("Failed to load featured games:", err);
-        })
-        .finally(() => {
-          setFeaturedLoading(false);
-        });
+
+  // Load the recommendation list once. A backend/network hiccup must never leave
+  // the page spinning forever, so the request is also capped by a client timeout.
+  const loadFeaturedGames = async () => {
+    const seq = ++featuredSeqRef.current;
+    setFeaturedLoading(true);
+    setFeaturedFailed(false);
+    try {
+      const games = await Promise.race([
+        GetFeaturedGames(),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 20000)),
+      ]);
+      if (seq !== featuredSeqRef.current) return;
+      setFeaturedGames(games || []);
+      setFeaturedFailed(!games || games.length === 0);
+    } catch (err) {
+      if (seq !== featuredSeqRef.current) return;
+      console.error("Failed to load featured games:", err);
+      setFeaturedGames([]);
+      setFeaturedFailed(true);
+    } finally {
+      if (seq === featuredSeqRef.current) {
+        setFeaturedLoading(false);
+      }
     }
-  }, [featuredGames.length, featuredLoading]);
+  };
+
+  useEffect(() => {
+    if (featuredRequestedRef.current) return;
+    featuredRequestedRef.current = true;
+    loadFeaturedGames();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Restore any in-progress imports and keep the task map in sync.
   useEffect(() => {
@@ -386,7 +405,11 @@ export default function SearchPage() {
                       key={game.appid}
                       className="flex flex-col p-3 rounded-lg bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 backdrop-blur-md hover:bg-white/50 dark:hover:bg-black/50 transition-colors"
                     >
-                      <CoverImage appid={game.appid} className="w-full aspect-[460/215]" />
+                      <CoverImage
+                        appid={game.appid}
+                        preferredSrc={game.header_image}
+                        className="w-full aspect-[460/215]"
+                      />
                       <div className="mt-3 flex flex-col gap-1 flex-1">
                         <p
                           className="text-sm font-medium line-clamp-2 min-h-[2.5rem] cursor-pointer hover:text-primary transition-colors select-none"
@@ -441,11 +464,18 @@ export default function SearchPage() {
                 })}
               </div>
             </div>
-          ) : featuredLoading ? null : (
-            <div className="flex-1 flex items-center justify-center text-muted-foreground">
-              {t("recommendations_failed", lang)}
+          ) : featuredLoading ? null : featuredFailed ? (
+            <div className="flex-1 flex flex-col items-center justify-center gap-3 text-muted-foreground">
+              <span>{t("recommendations_failed", lang)}</span>
+              <button
+                onClick={loadFeaturedGames}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 text-sm hover:bg-white/50 dark:hover:bg-black/50 transition-colors"
+              >
+                <ArrowClockwise20Regular className="size-4" />
+                {t("refresh", lang)}
+              </button>
             </div>
-          )}
+          ) : null}
         </div>
       ) : results.length === 0 ? (
         <div className="flex-1 flex items-center justify-center text-muted-foreground">
@@ -460,7 +490,11 @@ export default function SearchPage() {
                 key={game.appid}
                 className="flex flex-col p-3 rounded-lg bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 backdrop-blur-md hover:bg-white/50 dark:hover:bg-black/50 transition-colors"
               >
-                <CoverImage appid={game.appid} className="w-full aspect-[460/215]" />
+                <CoverImage
+                  appid={game.appid}
+                  preferredSrc={game.header_image}
+                  className="w-full aspect-[460/215]"
+                />
                 <div className="mt-3 flex flex-col gap-1 flex-1">
                   <p
                     className="text-sm font-medium line-clamp-2 min-h-[2.5rem] cursor-pointer hover:text-primary transition-colors select-none"

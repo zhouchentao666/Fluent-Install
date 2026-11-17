@@ -268,7 +268,27 @@ func (a *App) GetGameCoverBase64(appid string) string {
 	if err != nil {
 		return ""
 	}
-	return "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(data)
+	return coverDataURL(data)
+}
+
+// EnsureGameCover downloads the cover for the given appid (using multiple CDN
+// nodes plus the Xiaoheihe domestic source) and returns it as a base64 data URL.
+// An empty string means the cover could not be fetched.
+func (a *App) EnsureGameCover(appid string) string {
+	appid = strings.TrimSpace(appid)
+	if appid == "" {
+		return ""
+	}
+	client := a.games.newHTTPClientWithTimeout(10 * time.Second)
+	if localPath := a.games.ensureCover(client, appid); localPath != "" {
+		if a.games.coverSub != nil {
+			a.games.coverSub(appid, localPath)
+		}
+		if data, err := os.ReadFile(localPath); err == nil {
+			return coverDataURL(data)
+		}
+	}
+	return ""
 }
 
 // GetConfig returns the current user configuration.

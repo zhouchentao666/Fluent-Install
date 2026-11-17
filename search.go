@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 )
 
 // SearchResult represents a single game returned by the search API.
@@ -95,7 +97,7 @@ func (a *App) SearchGames(query string) []SearchResult {
 }
 
 func headerImageURL(appid string) string {
-	return fmt.Sprintf("https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/%s/header.jpg", appid)
+	return fmt.Sprintf("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/%s/header.jpg", appid)
 }
 
 func (a *App) searchSteamStore(client *http.Client, gameName string) []SearchResult {
@@ -175,8 +177,10 @@ func (a *App) searchXiaoheihe(client *http.Client, gameName string) []SearchResu
 		Status string `json:"status"`
 		Result struct {
 			Games []struct {
-				Appid int    `json:"appid"`
-				Name  string `json:"name"`
+				Appid     int    `json:"appid"`
+				Name      string `json:"name"`
+				HeadImage string `json:"head_image_616_353"`
+				Image     string `json:"image"`
 			} `json:"games"`
 		} `json:"result"`
 	}
@@ -193,10 +197,17 @@ func (a *App) searchXiaoheihe(client *http.Client, gameName string) []SearchResu
 			continue
 		}
 		appid := strconv.Itoa(g.Appid)
+		image := strings.TrimSpace(g.HeadImage)
+		if image == "" {
+			image = strings.TrimSpace(g.Image)
+		}
+		if image == "" {
+			image = headerImageURL(appid)
+		}
 		results = append(results, SearchResult{
 			AppID:       appid,
 			Name:        strings.TrimSpace(g.Name),
-			HeaderImage: headerImageURL(appid),
+			HeaderImage: image,
 		})
 	}
 	return results
@@ -207,11 +218,27 @@ func stripHTML(s string) string {
 	return strings.TrimSpace(r.ReplaceAllString(s, ""))
 }
 
-// GetFeaturedGames fetches featured games from Steam's featured categories API.
-// Returns games from top_sellers, new_releases, and specials sections.
+// GetFeaturedGames returns the home page recommendation list.
+//
+// Mirroring Fluent-Steam-Lua's ScriptDownloadViewModel, the Xiaoheihe popular
+// ranking (国内无需梯子) is the primary source and is fetched with parallel page
+// requests. Only when it is completely unavailable do we fall back to Steam's
+// official featured categories, which are frequently blocked in mainland China
+// and would otherwise leave the UI spinning until several 15s timeouts elapse.
 func (a *App) GetFeaturedGames() []SearchResult {
 	client := a.games.newHTTPClient()
 	seen := make(map[string]struct{})
+
+	if hhResults := a.featuredXiaoheihe(client, seen); len(hhResults) > 0 {
+		return hhResults
+	}
+	a.games.logf("小黑盒热门榜不可用，回退到 Steam featured categories")
+	return a.featuredSteamCatalogs(a.games.newHTTPClientWithTimeout(8*time.Second), seen)
+}
+
+// featuredSteamCatalogs pulls Steam's official featured categories. It returns
+// all deduplicated games gathered across regions, or nil if every request fails.
+func (a *App) featuredSteamCatalogs(client *http.Client, seen map[string]struct{}) []SearchResult {
 	var results []SearchResult
 
 	// Get app language and convert to Steam API language
@@ -250,9 +277,9 @@ func (a *App) GetFeaturedGames() []SearchResult {
 			a.games.logf("Steam featured categories error for region %s: %v", region.cc, err)
 			continue
 		}
-		defer resp.Body.Close()
 
 		if resp.StatusCode != http.StatusOK {
+			resp.Body.Close()
 			continue
 		}
 
@@ -277,8 +304,10 @@ func (a *App) GetFeaturedGames() []SearchResult {
 			} `json:"specials"`
 		}
 
-		if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
-			a.games.logf("Steam featured categories decode error: %v", err)
+		decodeErr := json.NewDecoder(resp.Body).Decode(&data)
+		resp.Body.Close()
+		if decodeErr != nil {
+			a.games.logf("Steam featured categories decode error: %v", decodeErr)
 			continue
 		}
 
@@ -317,7 +346,179 @@ func (a *App) GetFeaturedGames() []SearchResult {
 		}
 	}
 
+	// If the proxy/DNS path completely failed, bypass DNS pollution by resolving
+	// the real Steam IP via DoH and connecting to it directly.
+	if len(results) == 0 {
+		if body := a.games.steamIPDirectGet("store.steampowered.com",
+			fmt.Sprintf("/api/featuredcategories?cc=us&l=english")); body != "" {
+			var data struct {
+				TopSellers struct {
+					Items []struct {
+						ID   int    `json:"id"`
+						Name string `json:"name"`
+					} `json:"items"`
+				} `json:"top_sellers"`
+				NewReleases struct {
+					Items []struct {
+						ID   int    `json:"id"`
+						Name string `json:"name"`
+					} `json:"new_releases"`
+				} `json:"new_releases"`
+				Specials struct {
+					Items []struct {
+						ID   int    `json:"id"`
+						Name string `json:"name"`
+					} `json:"items"`
+				} `json:"specials"`
+			}
+			if json.NewDecoder(strings.NewReader(body)).Decode(&data) == nil {
+				sections := [][]struct {
+					ID   int    `json:"id"`
+					Name string `json:"name"`
+				}{
+					data.TopSellers.Items,
+					data.NewReleases.Items,
+					data.Specials.Items,
+				}
+				for _, section := range sections {
+					for _, item := range section {
+						if item.ID == 0 || item.Name == "" {
+							continue
+						}
+						appid := strconv.Itoa(item.ID)
+						if _, ok := seen[appid]; ok {
+							continue
+						}
+						seen[appid] = struct{}{}
+						results = append(results, SearchResult{
+							AppID:       appid,
+							Name:        strings.TrimSpace(item.Name),
+							HeaderImage: headerImageURL(appid),
+						})
+					}
+				}
+			}
+		}
+	}
+
 	return results
+}
+
+// featuredXiaoheihe pulls the Xiaoheihe (国内无需梯子) popular ranking as a
+// recommendation source. It mirrors XiaoHeiHeService.GetPopularPoolAsync:
+// fetch several pages in parallel and dedupe. The ranking endpoint returns the
+// title in "game_name" (not "name") on some deployments, so both are accepted.
+func (a *App) featuredXiaoheihe(client *http.Client, seen map[string]struct{}) []SearchResult {
+	const base = "https://api.xiaoheihe.cn/game/web/all_recommend/games/?os_type=web&version=999.0.0&show_type=popular&limit={limit}&offset={offset}"
+	const total = 120
+	const pageSize = 30
+	const maxResults = 60
+
+	type rankItem struct {
+		AppID     interface{} `json:"appid"`
+		Name      string      `json:"name"`
+		GameName  string      `json:"game_name"`
+		Image     string      `json:"game_img"`
+		HeadImage string      `json:"head_image_616_353"`
+	}
+	type rankPage struct {
+		Result struct {
+			List []rankItem `json:"list"`
+		} `json:"result"`
+	}
+
+	pages := (total + pageSize - 1) / pageSize
+	pageResults := make(chan []SearchResult, pages)
+	var wg sync.WaitGroup
+	for offset := 0; offset < total; offset += pageSize {
+		limit := pageSize
+		if total-offset < pageSize {
+			limit = total - offset
+		}
+		wg.Add(1)
+		go func(offset, limit int) {
+			defer wg.Done()
+			u := strings.ReplaceAll(strings.ReplaceAll(base, "{limit}", strconv.Itoa(limit)), "{offset}", strconv.Itoa(offset))
+			req, err := http.NewRequest("GET", u, nil)
+			if err != nil {
+				return
+			}
+			req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+			req.Header.Set("Accept", "application/json")
+
+			resp, err := client.Do(req)
+			if err != nil {
+				a.games.logf("Xiaoheihe rank error at offset %d: %v", offset, err)
+				return
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				return
+			}
+			var data rankPage
+			if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+				return
+			}
+
+			page := make([]SearchResult, 0, len(data.Result.List))
+			for _, g := range data.Result.List {
+				appid := appidString(g.AppID)
+				name := strings.TrimSpace(g.GameName)
+				if name == "" {
+					name = strings.TrimSpace(g.Name)
+				}
+				if appid == "" || name == "" {
+					continue
+				}
+				image := strings.TrimSpace(g.Image)
+				if image == "" {
+					image = strings.TrimSpace(g.HeadImage)
+				}
+				if image == "" {
+					image = headerImageURL(appid)
+				}
+				page = append(page, SearchResult{AppID: appid, Name: name, HeaderImage: image})
+			}
+			pageResults <- page
+		}(offset, limit)
+	}
+	wg.Wait()
+	close(pageResults)
+
+	results := make([]SearchResult, 0, maxResults)
+	for page := range pageResults {
+		for _, r := range page {
+			if len(results) >= maxResults {
+				break
+			}
+			if _, ok := seen[r.AppID]; ok {
+				continue
+			}
+			seen[r.AppID] = struct{}{}
+			results = append(results, r)
+		}
+	}
+	a.games.logf("小黑盒热门榜获取到 %d 个推荐游戏", len(results))
+	return results
+}
+
+// appidString normalises a JSON appid that may be encoded as a number or string.
+func appidString(value interface{}) string {
+	switch v := value.(type) {
+	case float64:
+		if v <= 0 {
+			return ""
+		}
+		return strconv.Itoa(int(v))
+	case string:
+		v = strings.TrimSpace(v)
+		if !isDigits(v) {
+			return ""
+		}
+		return v
+	default:
+		return ""
+	}
 }
 
 func (a *App) searchCaiGames(client *http.Client, gameName string) []SearchResult {

@@ -24,8 +24,14 @@ import {
   SelectFolder,
   PurgeSteam,
   GetSteamPurgePreview,
+  CheckOSTUpdate,
+  UpdateOSTKernel,
+  SwitchOSTInjectionMode,
+  GetOSTInjectionMode,
+  ScanForeignKernels,
+  PurifyForeignKernels,
 } from "../../bindings/FluentInstallWails/app";
-import type { OSTKernelStatus, OSTKernelResult, SteamPathInfo } from "../../bindings/FluentInstallWails/models";
+import type { OSTKernelStatus, OSTKernelResult, OSTRemoteInfo, ForeignKernelResult } from "../../bindings/FluentInstallWails/models";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
@@ -201,6 +207,11 @@ export default function SettingsPage() {
   const [ostStatus, setOstStatus] = useState<OSTKernelStatus | null>(null);
   const [ostLoading, setOstLoading] = useState(false);
   const [ostMessage, setOstMessage] = useState<string>("");
+  const [ostRemote, setOstRemote] = useState<OSTRemoteInfo | null>(null);
+  const [ostUpdateLoading, setOstUpdateLoading] = useState(false);
+  const [ostMode, setOstMode] = useState<string>("dwmapi");
+  const [foreignRes, setForeignRes] = useState<ForeignKernelResult | null>(null);
+  const [foreignLoading, setForeignLoading] = useState(false);
   const [autoStart, setAutoStart] = useState(config.auto_start);
   const [systemTrayLoading, setSystemTrayLoading] = useState(false);
   const [newSource, setNewSource] = useState("");
@@ -237,6 +248,7 @@ export default function SettingsPage() {
     try {
       const status = (await GetOSTKernelStatus()) as OSTKernelStatus;
       setOstStatus(status);
+      if (status.injection_mode) setOstMode(status.injection_mode);
     } catch {
       setOstStatus(null);
     }
@@ -279,6 +291,98 @@ export default function SettingsPage() {
       setOstMessage(String(err));
     } finally {
       setOstLoading(false);
+    }
+  };
+
+  const handleOstCheckUpdate = async () => {
+    setOstUpdateLoading(true);
+    setOstMessage("");
+    try {
+      const info = (await CheckOSTUpdate()) as OSTRemoteInfo;
+      setOstRemote(info);
+      if (info.error) {
+        setOstMessage(info.error);
+      }
+    } catch (err) {
+      setOstMessage(String(err));
+    } finally {
+      setOstUpdateLoading(false);
+    }
+  };
+
+  const handleOstUpdate = async () => {
+    setOstUpdateLoading(true);
+    setOstMessage("");
+    try {
+      let res = (await UpdateOSTKernel(false)) as OSTKernelResult;
+      if (!res.success && ostStatus?.steam_running) {
+        const ok = await winuiConfirm(t("ost_kernel_close_steam_confirm", lang));
+        if (ok) {
+          res = (await UpdateOSTKernel(true)) as OSTKernelResult;
+        }
+      }
+      setOstMessage(res.message);
+      setOstRemote((prev) => (prev ? { ...prev, has_update: false, local_version: res.success ? (ostRemote?.remote_version || prev.local_version) : prev.local_version } : prev));
+      await refreshOstStatus();
+    } catch (err) {
+      setOstMessage(String(err));
+    } finally {
+      setOstUpdateLoading(false);
+    }
+  };
+
+  const handleOstSwitchMode = async (mode: string) => {
+    setOstLoading(true);
+    setOstMessage("");
+    try {
+      const res = (await SwitchOSTInjectionMode(mode)) as OSTKernelResult;
+      setOstMessage(res.message);
+      if (res.success) setOstMode(mode);
+      await refreshOstStatus();
+    } catch (err) {
+      setOstMessage(String(err));
+    } finally {
+      setOstLoading(false);
+    }
+  };
+
+  const handleScanForeign = async () => {
+    setForeignLoading(true);
+    setOstMessage("");
+    try {
+      const res = (await ScanForeignKernels()) as ForeignKernelResult;
+      setForeignRes(res);
+    } catch (err) {
+      setForeignRes({ found: [], removed: 0, failed: [String(err)] });
+    } finally {
+      setForeignLoading(false);
+    }
+  };
+
+  const handlePurifyForeign = async () => {
+    if (!foreignRes?.found?.length) return;
+    const names = foreignRes.found.map((f) => f.relative_path).join("\n");
+    const ok = await winuiConfirm(t("ost_kernel_purify_confirm", lang).replace("{0}", names));
+    if (!ok) return;
+    setForeignLoading(true);
+    setOstMessage("");
+    try {
+      const res = (await PurifyForeignKernels(foreignRes.found.map((f) => f.relative_path))) as ForeignKernelResult;
+      setForeignRes(res);
+      const failed = res.failed ?? [];
+      setOstMessage(
+        failed.length
+          ? t("ost_kernel_purify_partial", lang)
+              .replace("{0}", String(res.removed))
+              .replace("{1}", String(failed.length))
+              .replace("{2}", failed.join("\n"))
+          : t("ost_kernel_purify_done", lang).replace("{0}", String(res.removed))
+      );
+      await refreshOstStatus();
+    } catch (err) {
+      setOstMessage(String(err));
+    } finally {
+      setForeignLoading(false);
     }
   };
 
@@ -735,6 +839,114 @@ export default function SettingsPage() {
                   {ostStatus?.installed ? t("ost_kernel_installed", lang) : t("ost_kernel_not_installed", lang)}
                 </span>
               </div>
+              <div className="flex items-center justify-between py-1 border-b border-black/5 dark:border-white/5">
+                <span className="text-muted-foreground">{t("ost_kernel_version", lang)}</span>
+                <span className="text-foreground">
+                  {ostStatus?.version || "-"}
+                  {ostRemote?.remote_version && ostRemote.remote_version !== ostStatus?.version && (
+                    <span className="ml-1 text-xs text-primary">({t("ost_kernel_remote_version", lang)} {ostRemote.remote_version})</span>
+                  )}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-1 border-b border-black/5 dark:border-white/5">
+                <span className="text-muted-foreground">{t("ost_kernel_mode", lang)}</span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleOstSwitchMode("dwmapi")}
+                    disabled={ostLoading || !ostStatus?.installed || ostMode === "dwmapi"}
+                    className={cn(
+                      "h-7 px-2.5 rounded-md text-xs font-medium transition-colors disabled:opacity-40",
+                      ostMode === "dwmapi"
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 text-foreground hover:bg-black/5 dark:hover:bg-white/10"
+                    )}
+                  >
+                    dwmapi.dll
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOstSwitchMode("version")}
+                    disabled={ostLoading || !ostStatus?.installed || ostMode === "version"}
+                    className={cn(
+                      "h-7 px-2.5 rounded-md text-xs font-medium transition-colors disabled:opacity-40",
+                      ostMode === "version"
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 text-foreground hover:bg-black/5 dark:hover:bg-white/10"
+                    )}
+                  >
+                    version.dll
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center justify-between py-1 border-b border-black/5 dark:border-white/5">
+                <div className="flex flex-col">
+                  <span className="text-muted-foreground">{t("ost_kernel_update", lang)}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {ostRemote?.has_update
+                      ? t("ost_kernel_update_available", lang)
+                      : ostRemote
+                        ? t("ost_kernel_up_to_date", lang)
+                        : t("ost_kernel_update_none", lang)}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleOstCheckUpdate}
+                    disabled={ostUpdateLoading || !ostStatus?.steam_path}
+                    className="h-7 px-2.5 rounded-md text-xs font-medium text-foreground bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/10 transition-colors disabled:opacity-40"
+                  >
+                    {ostUpdateLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin inline-block" /> : null}
+                    {t("ost_kernel_check_update", lang)}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOstUpdate}
+                    disabled={ostUpdateLoading || !ostStatus?.steam_path || !ostRemote?.download_url}
+                    className="h-7 px-2.5 rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-40"
+                  >
+                    {t("ost_kernel_update_btn", lang)}
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center justify-between py-1 border-b border-black/5 dark:border-white/5">
+                <div className="flex flex-col">
+                  <span className="text-muted-foreground">{t("ost_kernel_purify", lang)}</span>
+                  <span className="text-xs text-muted-foreground">{t("ost_kernel_purify_hint", lang)}</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleScanForeign}
+                    disabled={foreignLoading || !ostStatus?.steam_path}
+                    className="h-7 px-2.5 rounded-md text-xs font-medium text-foreground bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/10 transition-colors disabled:opacity-40"
+                  >
+                    {foreignLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin inline-block" /> : null}
+                    {t("ost_kernel_scan", lang)}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePurifyForeign}
+                    disabled={foreignLoading || !foreignRes?.found?.length}
+                    className="h-7 px-2.5 rounded-md text-xs font-medium bg-white dark:bg-white/5 border border-red-500/50 text-red-500 hover:bg-red-500/10 transition-colors disabled:opacity-40"
+                  >
+                    {t("ost_kernel_purify_btn", lang)}
+                  </button>
+                </div>
+              </div>
+              {foreignRes?.found && foreignRes.found.length > 0 && (
+                <div className="py-1">
+                  <div className="text-xs text-red-500">{t("ost_kernel_purify_found", lang).replace("{0}", String(foreignRes.found.length))}</div>
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {foreignRes.found.map((f) => (
+                      <span key={f.relative_path} className="px-1.5 py-0.5 rounded bg-red-500/10 text-xs text-red-500" title={f.owner}>
+                        {f.relative_path}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
               {ostStatus?.steam_running && (
                 <div className="flex items-center justify-between py-1 border-b border-black/5 dark:border-white/5">
                   <span className="text-muted-foreground">{t("ost_kernel_steam_running", lang)}</span>

@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"time"
 
 	"golang.org/x/sys/windows/registry"
 )
@@ -17,6 +18,7 @@ type gameBackend struct {
 	gameNameSub func(appid string, name string)      // optional callback when a name is fetched
 	coverSub    func(appid string, localPath string) // optional callback when a cover is fetched
 	config      *configManager                       // config manager for language settings
+	coverLocks  sync.Map                             // appid -> *sync.Mutex, avoids duplicate cover downloads
 }
 
 func newGameBackend(cfg *configManager) *gameBackend {
@@ -24,6 +26,15 @@ func newGameBackend(cfg *configManager) *gameBackend {
 		nameCache: loadNameCache(),
 		config:    cfg,
 	}
+}
+
+// lockCover serialises concurrent cover downloads for the same appid so that
+// several cards asking for the same image at once only download it once.
+func (gb *gameBackend) lockCover(appid string) func() {
+	value, _ := gb.coverLocks.LoadOrStore(appid, &sync.Mutex{})
+	mu := value.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
 }
 
 // getInstalledGames scans Steam configuration files and returns installed games.
@@ -50,7 +61,9 @@ func (gb *gameBackend) getInstalledGames(sortMode string) InstalledGamesResult {
 // It runs in a background goroutine and notifies subscribers on completion.
 func (gb *gameBackend) preloadMissingNamesAndCovers(games []Game) {
 	go func() {
-		client := gb.newHTTPClient()
+		// Cover requests must fail fast so a blocked node does not keep the whole
+		// preload batch (and thus the first paint of the home page) waiting.
+		client := gb.newHTTPClientWithTimeout(10 * time.Second)
 		var wg sync.WaitGroup
 		sem := make(chan struct{}, 8)
 		for _, g := range games {

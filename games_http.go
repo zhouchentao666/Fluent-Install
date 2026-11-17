@@ -1,8 +1,12 @@
 package main
 
 import (
+	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -26,6 +30,14 @@ func (gb *gameBackend) newHTTPClient() *http.Client {
 		Timeout:   15 * time.Second,
 		Transport: transport,
 	}
+}
+
+// newHTTPClientWithTimeout behaves like newHTTPClient but with a custom timeout,
+// which is useful for cover requests that must fail fast instead of stalling a UI card.
+func (gb *gameBackend) newHTTPClientWithTimeout(timeout time.Duration) *http.Client {
+	client := gb.newHTTPClient()
+	client.Timeout = timeout
+	return client
 }
 
 // getProxyURL reads Proxy_URL from the local config.json.
@@ -85,4 +97,119 @@ func (gb *gameBackend) detectLogLevel(msg string) string {
 		return "WARNING"
 	}
 	return "INFO"
+}
+
+// ---- Steam IP-direct helpers (DNS 污染绕过, 参考 Fluent-Install-Not-open-source) ----
+
+// Steam fallback IPs used when all DoH resolvers fail.
+var steamFallbackIPs = []string{
+	"23.62.115.105",
+	"23.62.115.106",
+	"104.127.180.127",
+	"104.127.180.128",
+}
+
+var (
+	steamIPCached   string
+	steamIPCachedTs time.Time
+	steamIPTTL      = 5 * time.Minute
+)
+
+// resolveSteamIP resolves the real IP of store.steampowered.com via DNS-over-HTTPS,
+// bypassing local DNS pollution. Falls back to a hardcoded Steam CDN IP otherwise.
+func (gb *gameBackend) resolveSteamIP() string {
+	now := time.Now()
+	if steamIPCached != "" && now.Sub(steamIPCachedTs) < steamIPTTL {
+		return steamIPCached
+	}
+
+	dohServers := []string{
+		"https://dns.alidns.com/resolve?name=store.steampowered.com&type=A",
+		"https://doh.pub/dns-query?name=store.steampowered.com&type=A",
+		"https://dns.google/resolve?name=store.steampowered.com&type=A",
+	}
+	httpClient := &http.Client{Timeout: 5 * time.Second}
+	for _, u := range dohServers {
+		req, err := http.NewRequest("GET", u, nil)
+		if err != nil {
+			continue
+		}
+		req.Header.Set("Accept", "application/dns-json")
+		resp, err := httpClient.Do(req)
+		if err != nil {
+			continue
+		}
+		var data struct {
+			Answer []struct {
+				Type int    `json:"type"`
+				Data string `json:"data"`
+			} `json:"Answer"`
+		}
+		decodeErr := json.NewDecoder(resp.Body).Decode(&data)
+		resp.Body.Close()
+		if decodeErr != nil {
+			continue
+		}
+		for _, ans := range data.Answer {
+			if ans.Type == 1 && net.ParseIP(ans.Data) != nil {
+				steamIPCached = ans.Data
+				steamIPCachedTs = now
+				return steamIPCached
+			}
+		}
+	}
+
+	// Fall back to a hardcoded Steam CDN IP.
+	for _, ip := range steamFallbackIPs {
+		if net.ParseIP(ip) != nil {
+			steamIPCached = ip
+			steamIPCachedTs = now
+			return ip
+		}
+	}
+	return ""
+}
+
+// steamIPDirectGet performs an HTTP GET to the given Steam host path using the
+// resolved real IP (with the original Host header and skipped certificate
+// verification), bypassing DNS pollution entirely. Returns response body on
+// HTTP 200, empty string otherwise.
+func (gb *gameBackend) steamIPDirectGet(host string, pathQuery string) string {
+	ip := gb.resolveSteamIP()
+	if ip == "" {
+		return ""
+	}
+	tlsConfig := &tls.Config{InsecureSkipVerify: true}
+	transport := &http.Transport{
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			_, _, err := net.SplitHostPort(addr)
+			if err != nil {
+				return nil, err
+			}
+			return (&net.Dialer{Timeout: 6 * time.Second}).DialContext(ctx, network, net.JoinHostPort(ip, "443"))
+		},
+		TLSClientConfig: tlsConfig,
+	}
+	client := &http.Client{Timeout: 15 * time.Second, Transport: transport}
+	req, err := http.NewRequest("GET", "https://"+host+pathQuery, nil)
+	if err != nil {
+		return ""
+	}
+	req.Host = host
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36")
+	req.Header.Set("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return ""
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return ""
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return ""
+	}
+	return string(body)
 }

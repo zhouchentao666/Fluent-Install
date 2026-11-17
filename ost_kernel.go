@@ -25,6 +25,8 @@ type OSTKernelStatus struct {
 	SteamRunning  bool     `json:"steam_running"`
 	LockedFiles   []string `json:"locked_files"`
 	ExistingFiles []string `json:"existing_files"`
+	InjectionMode string   `json:"injection_mode"`
+	Version       string   `json:"version"`
 }
 
 // OSTKernelResult reports the result of an install/uninstall operation.
@@ -59,6 +61,8 @@ func (a *App) getOSTKernelStatus() OSTKernelStatus {
 		}
 	}
 	status.SteamRunning = isSteamRunning()
+	status.InjectionMode = a.ostEntryState(steamPath)
+	status.Version = ostLocalVersion()
 	return status
 }
 
