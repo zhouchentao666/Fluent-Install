@@ -19,6 +19,7 @@ type UpdateCheckResult struct {
 	CurrentVersion string `json:"current_version"`
 	LatestVersion  string `json:"latest_version"`
 	ReleaseName    string `json:"release_name"`
+	ReleaseBody    string `json:"release_body"`
 	ReleaseURL     string `json:"release_url"`
 	Error          string `json:"error"`
 }
@@ -27,6 +28,7 @@ type UpdateCheckResult struct {
 type githubRelease struct {
 	TagName string `json:"tag_name"`
 	Name    string `json:"name"`
+	Body    string `json:"body"`
 	HTMLURL string `json:"html_url"`
 }
 
@@ -95,6 +97,7 @@ func (a *App) CheckForUpdate() UpdateCheckResult {
 	latest = strings.TrimPrefix(latest, "V")
 	result.LatestVersion = latest
 	result.ReleaseName = release.Name
+	result.ReleaseBody = release.Body
 	result.ReleaseURL = release.HTMLURL
 	if result.ReleaseURL == "" {
 		result.ReleaseURL = "https://github.com/" + githubRepo + "/releases"

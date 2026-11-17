@@ -67,6 +67,12 @@ export default function UpdateDialog({ result, onClose }: UpdateDialogProps) {
                 <span className="font-medium text-primary">{result.latest_version}</span>
               </div>
             </div>
+            <div className="w-full text-left">
+              <div className="text-sm font-medium mb-1">{t("update_notes", lang)}</div>
+              <div className="w-full max-h-40 overflow-y-auto rounded-lg bg-black/5 dark:bg-white/10 p-2 text-left text-xs text-muted-foreground whitespace-pre-wrap break-words">
+                {result.release_body || t("no_release_notes", lang)}
+              </div>
+            </div>
           </div>
 
           <div className="flex flex-col gap-2 px-6 pb-6">

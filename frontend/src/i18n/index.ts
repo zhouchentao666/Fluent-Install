@@ -329,6 +329,8 @@ export const TRANSLATIONS = {
     check_update_failed: "检查更新失败",
     current_version_label: "当前版本",
     latest_version_label: "最新版本",
+    update_notes: "更新说明",
+    no_release_notes: "暂无更新说明",
     download_github: "GitHub",
     download_lanzou: "蓝奏云 (密码 1234)",
 
@@ -930,6 +932,8 @@ export const TRANSLATIONS = {
     check_update_failed: "Failed to check for updates",
     current_version_label: "Current version",
     latest_version_label: "Latest version",
+    update_notes: "Release notes",
+    no_release_notes: "No release notes available",
     download_github: "GitHub",
     download_lanzou: "Lanzou (password 1234)",
 
@@ -1531,6 +1535,8 @@ export const TRANSLATIONS = {
     check_update_failed: "檢查更新失敗",
     current_version_label: "當前版本",
     latest_version_label: "最新版本",
+    update_notes: "更新說明",
+    no_release_notes: "暫無更新說明",
     download_github: "GitHub",
     download_lanzou: "藍奏雲 (密碼 1234)",
 
