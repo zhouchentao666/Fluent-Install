@@ -11,29 +11,42 @@ import {
   FixE0Error,
   ExtractAuthCode,
   ExtractCwFile,
+  ExtractDenuvoTicket,
+  CancelDenuvoExtract,
+  ImportDenuvoTicket,
+  PickDenuvoTicketsFile,
+  OpenDenuvoPath,
+  GetDenuvoLuaStatus,
 } from "../../bindings/FluentInstallWails/internal/app/app";
 import { Events } from "@wailsio/runtime";
 import { useConfig } from "@/hooks/useConfig";
 import { t } from "@/i18n";
 import {
-  FileText,
-  CloudDownload,
-  Link2,
-  Tag,
-  Users,
-  Calendar,
-  FolderOpen,
-  ShieldCheck,
-  Heart,
-  Save,
-  Trash2,
-  ExternalLink,
-  Wrench,
   AlertTriangle,
+  CheckCircle2,
+  CloudDownload,
+  Download,
+  ExternalLink,
+  FileKey2,
+  FileText,
+  FolderOpen,
+  Heart,
   Info,
+  ListChecks,
+  Loader2,
+  RefreshCw,
+  Save,
+  ShieldCheck,
+  Tag,
+  Trash2,
+  Upload,
+  Wrench,
+  X,
+  XCircle,
 } from "lucide-react";
 
-// CW 授权信息（与后端 CwInfo 模型对应）
+// ── 类型（与后端模型对应） ──────────────────────────────────────────────────
+
 interface CwInfo {
   appid: number;
   steam_id: number;
@@ -50,113 +63,223 @@ interface DrmResult {
   message: string;
 }
 
+interface DenuvoExtractResult {
+  success: boolean;
+  message: string;
+  cancelled: boolean;
+  appid: number;
+  steam_id: number;
+  app_ticket_len: number;
+  eticket_len: number;
+  path: string;
+  game_name: string;
+}
+
+interface DenuvoImportResult {
+  success: boolean;
+  message: string;
+  code: string;
+  appid: number;
+  steam_id: number;
+  app_ticket_len: number;
+  eticket_len: number;
+  registry_path: string;
+  warning: string;
+  need_confirm_legacy: boolean;
+  lua_path: string;
+}
+
+interface DenuvoLuaManifest {
+  status: string;
+  path: string;
+  has_legacy: boolean;
+  message: string;
+}
+
 interface LogLine {
   time: string;
   message: string;
 }
 
-type TabKey = "gbe" | "gl" | "ost" | "extractor";
+type TabKey = "plain" | "gbe" | "gl" | "ost" | "extractor";
 
-const TABS: { key: TabKey; label: string }[] = [
-  { key: "gbe", label: t("drm_tab_gbe", "zh_CN") },
-  { key: "gl", label: t("drm_tab_gl", "zh_CN") },
-  { key: "ost", label: t("drm_tab_ost", "zh_CN") },
-  { key: "extractor", label: t("drm_tab_extractor", "zh_CN") },
-];
+type StatusKind = "busy" | "success" | "error" | "warning" | "info";
 
-// ── 通用卡片组件 ────────────────────────────────────────────────────────────
-
-function Card({
-  title,
-  children,
-}: {
+interface Status {
+  kind: StatusKind;
   title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="rounded-xl border border-white/30 dark:border-white/10 bg-white/40 dark:bg-black/40 p-5 shadow-sm">
-      <h2 className="text-sm font-medium text-foreground mb-3">{title}</h2>
-      <div className="flex flex-col gap-3">{children}</div>
-    </div>
-  );
+  message?: string;
+  detail?: string;
 }
 
-function GroupRow({
+// ── 样式常量 ────────────────────────────────────────────────────────────────
+
+const inputCls =
+  "flex-1 min-w-0 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors";
+
+const btnPrimary =
+  "inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium bg-primary hover:bg-primary/90 text-primary-foreground transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
+
+const btnSecondary =
+  "inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
+
+// ── 通用组件 ────────────────────────────────────────────────────────────────
+
+function Card({
   icon,
   title,
   desc,
   children,
+  className,
 }: {
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
   title: string;
   desc?: string;
   children: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="flex items-center gap-3">
-      <div className="shrink-0 text-muted-foreground">{icon}</div>
-      <div className="shrink-0 w-40">
-        <div className="text-sm text-foreground">{title}</div>
-        {desc && <div className="text-xs text-muted-foreground mt-0.5">{desc}</div>}
+    <div
+      className={cn(
+        "rounded-xl border border-white/30 dark:border-white/10 bg-white/40 dark:bg-black/40 p-4 shadow-sm flex flex-col gap-3",
+        className
+      )}
+    >
+      <div className="flex items-start gap-2">
+        {icon && <div className="shrink-0 mt-0.5 text-muted-foreground">{icon}</div>}
+        <div className="min-w-0">
+          <h2 className="text-sm font-medium text-foreground">{title}</h2>
+          {desc && (
+            <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{desc}</p>
+          )}
+        </div>
       </div>
-      <div className="flex-1 min-w-0">{children}</div>
+      {children}
     </div>
   );
 }
 
-function InfoField({
-  icon,
+function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="text-xs font-medium text-muted-foreground">{label}</div>
+      {children}
+      {hint && (
+        <div className="text-[11px] leading-relaxed text-muted-foreground">{hint}</div>
+      )}
+    </div>
+  );
+}
+
+function StatusBar({ status }: { status: Status | null }) {
+  if (!status) return null;
+  const meta: Record<StatusKind, { icon: React.ReactNode; cls: string }> = {
+    busy: {
+      icon: <Loader2 className="w-3.5 h-3.5 animate-spin" />,
+      cls: "border-primary/30 bg-primary/10 text-primary",
+    },
+    success: {
+      icon: <CheckCircle2 className="w-3.5 h-3.5" />,
+      cls: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+    },
+    error: {
+      icon: <XCircle className="w-3.5 h-3.5" />,
+      cls: "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400",
+    },
+    warning: {
+      icon: <AlertTriangle className="w-3.5 h-3.5" />,
+      cls: "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+    },
+    info: {
+      icon: <Info className="w-3.5 h-3.5" />,
+      cls: "border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400",
+    },
+  };
+  const current = meta[status.kind];
+  return (
+    <div className={cn("flex items-start gap-2 rounded-lg border px-3 py-2", current.cls)}>
+      <span className="mt-0.5 shrink-0">{current.icon}</span>
+      <div className="min-w-0 flex-1">
+        <div className="text-xs font-medium">{status.title}</div>
+        {status.message && (
+          <div className="mt-0.5 text-[11px] leading-relaxed break-words opacity-90">
+            {status.message}
+          </div>
+        )}
+        {status.detail && (
+          <div className="mt-0.5 text-[11px] leading-relaxed break-all font-mono opacity-70">
+            {status.detail}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function MetaRow({
   label,
   value,
+  mono = true,
 }: {
-  icon: React.ReactNode;
   label: string;
   value: string;
+  mono?: boolean;
 }) {
   return (
-    <div className="flex items-center gap-3">
-      <div className="shrink-0 text-muted-foreground">{icon}</div>
-      <div className="shrink-0 w-40">
-        <div className="text-sm text-foreground">{label}</div>
-      </div>
-      <div className="flex-1 min-w-0 text-sm text-foreground font-mono truncate">
-        {value}
-      </div>
+    <div className="flex items-start gap-2 text-xs">
+      <span className="shrink-0 text-muted-foreground">{label}</span>
+      <span
+        className={cn(
+          "min-w-0 flex-1 text-right text-foreground break-all",
+          mono && "font-mono"
+        )}
+      >
+        {value || "-"}
+      </span>
     </div>
   );
 }
 
-function LogCard({
+function LogPanel({
   logs,
   onClear,
-  height = 150,
   innerRef,
+  height = 140,
 }: {
   logs: LogLine[];
   onClear: () => void;
-  height?: number;
   innerRef?: React.RefObject<HTMLDivElement>;
+  height?: number;
 }) {
+  const { language: lang } = useConfig();
   return (
-    <div className="flex-1 min-h-0 rounded-xl border border-white/30 dark:border-white/10 bg-white/40 dark:bg-black/40 p-5 shadow-sm flex flex-col">
-      <div className="flex items-center justify-between mb-3">
-        <h2 className="text-sm font-medium text-foreground">{t("log", "zh_CN")}</h2>
+    <div className="rounded-xl border border-white/30 dark:border-white/10 bg-white/40 dark:bg-black/40 p-4 shadow-sm flex flex-col">
+      <div className="flex items-center justify-between mb-2">
+        <h2 className="text-sm font-medium text-foreground">{t("log", lang)}</h2>
         <button
           type="button"
           onClick={onClear}
           className="flex items-center gap-1.5 h-7 px-2 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
         >
           <Trash2 className="w-3.5 h-3.5" />
-          {t("clear", "zh_CN")}
+          {t("clear", lang)}
         </button>
       </div>
       <div
         ref={innerRef}
-        className="flex-1 min-h-[120px] overflow-y-auto rounded-lg bg-black/[0.03] dark:bg-white/[0.03] p-3 font-mono text-xs leading-relaxed custom-scrollbar"
-        style={{ maxHeight: height }}
+        className="overflow-y-auto rounded-lg bg-black/[0.03] dark:bg-white/[0.03] p-3 font-mono text-xs leading-relaxed custom-scrollbar"
+        style={{ height }}
       >
         {logs.length === 0 ? (
-          <span className="text-muted-foreground">{t("system_initialized", "zh_CN")}</span>
+          <span className="text-muted-foreground">{t("system_initialized", lang)}</span>
         ) : (
           logs.map((line, idx) => (
             <div key={idx} className="break-words">
@@ -170,40 +293,12 @@ function LogCard({
   );
 }
 
-function Segmented({
-  active,
-  onChange,
-}: {
-  active: TabKey;
-  onChange: (k: TabKey) => void;
-}) {
-  return (
-    <div className="inline-flex p-1 rounded-lg bg-black/[0.03] dark:bg-white/[0.03] border border-white/30 dark:border-white/10">
-      {TABS.map((tab) => (
-        <button
-          key={tab.key}
-          type="button"
-          onClick={() => onChange(tab.key)}
-          className={cn(
-            "px-4 h-8 rounded-md text-sm font-medium transition-all",
-            active === tab.key
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
-          )}
-        >
-          {tab.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 // ── 主页面 ───────────────────────────────────────────────────────────────────
 
 export default function DrmPage() {
   const { language: lang } = useConfig();
 
-  const [activeTab, setActiveTab] = useState<TabKey>("gbe");
+  const [activeTab, setActiveTab] = useState<TabKey>("plain");
 
   // 各标签页独立的 CW 结果（解密后填充）
   const [gbeCw, setGbeCw] = useState<CwInfo | null>(null);
@@ -222,6 +317,20 @@ export default function DrmPage() {
   const [authCode, setAuthCode] = useState("");
   const [extractAppid, setExtractAppid] = useState("");
 
+  // 明文授权
+  const [plainAppid, setPlainAppid] = useState("");
+  const [ticketsPath, setTicketsPath] = useState("");
+  const [extracting, setExtracting] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [extractStatus, setExtractStatus] = useState<Status | null>(null);
+  const [importStatus, setImportStatus] = useState<Status | null>(null);
+  const [legacyConfirm, setLegacyConfirm] = useState<{ path: string; message: string } | null>(
+    null
+  );
+  const [lastImport, setLastImport] = useState<DenuvoImportResult | null>(null);
+  const [luaManifest, setLuaManifest] = useState<DenuvoLuaManifest | null>(null);
+  const [luaAppid, setLuaAppid] = useState("");
+
   // 忙碌状态
   const [gbeBusy, setGbeBusy] = useState(false);
   const [glBusy, setGlBusy] = useState(false);
@@ -229,11 +338,13 @@ export default function DrmPage() {
   const [extBusy, setExtBusy] = useState(false);
 
   // 日志
+  const [plainLogs, setPlainLogs] = useState<LogLine[]>([]);
   const [gbeLogs, setGbeLogs] = useState<LogLine[]>([]);
   const [glLogs, setGlLogs] = useState<LogLine[]>([]);
   const [ostLogs, setOstLogs] = useState<LogLine[]>([]);
   const [extLogs, setExtLogs] = useState<LogLine[]>([]);
 
+  const plainLogRef = useRef<HTMLDivElement>(null);
   const gbeLogRef = useRef<HTMLDivElement>(null);
   const glLogRef = useRef<HTMLDivElement>(null);
   const ostLogRef = useRef<HTMLDivElement>(null);
@@ -250,6 +361,9 @@ export default function DrmPage() {
     const unsub = Events.On("drm:log", (event: { data: { page: string; message: string } }) => {
       const { page, message } = event.data;
       switch (page) {
+        case "denuvo":
+          log(setPlainLogs, message);
+          break;
         case "gbe":
           log(setGbeLogs, message);
           break;
@@ -269,6 +383,7 @@ export default function DrmPage() {
 
   useEffect(() => {
     const refs: Record<TabKey, React.RefObject<HTMLDivElement>> = {
+      plain: plainLogRef,
       gbe: gbeLogRef,
       gl: glLogRef,
       ost: ostLogRef,
@@ -276,7 +391,7 @@ export default function DrmPage() {
     };
     const ref = refs[activeTab].current;
     if (ref) ref.scrollTop = ref.scrollHeight;
-  }, [gbeLogs, glLogs, ostLogs, extLogs, activeTab]);
+  }, [plainLogs, gbeLogs, glLogs, ostLogs, extLogs, activeTab]);
 
   // ── 解密 / 下载 ──────────────────────────────────────────────────────────
   const browseCw = async (setter: (p: string) => void) => {
@@ -298,8 +413,8 @@ export default function DrmPage() {
       if (!info) throw new Error("null");
       setter(info);
       setE0Cw(info);
-      logFn(`✅ 解密成功！AppID ${info.appid}, SteamID ${info.steam_id}`);
-      logFn(`   生效: ${info.valid_from}  |  失效: ${info.valid_to}`);
+      logFn(`✅ ${t("drm_decrypt", lang)}: AppID ${info.appid}, SteamID ${info.steam_id}`);
+      logFn(`   ${t("drm_valid_from", lang)}: ${info.valid_from}  |  ${t("drm_valid_to", lang)}: ${info.valid_to}`);
     } catch (err) {
       logFn(`❌ ${t("drm_decrypt_failed", lang)}: ${String(err)}`);
     }
@@ -320,7 +435,7 @@ export default function DrmPage() {
       setter(info);
       setE0Cw(info);
       logFn(`✅ ${t("drm_download_decrypt", lang)}: AppID ${info.appid}`);
-      logFn(`   生效: ${info.valid_from}  |  失效: ${info.valid_to}`);
+      logFn(`   ${t("drm_valid_from", lang)}: ${info.valid_from}  |  ${t("drm_valid_to", lang)}: ${info.valid_to}`);
     } catch (err) {
       logFn(`❌ ${t("drm_download_failed", lang)}: ${String(err)}`);
     }
@@ -329,6 +444,200 @@ export default function DrmPage() {
   const browseGbeExe = async () => {
     const path = await SelectGameExecutable();
     if (path) setGbeExePath(path);
+  };
+
+  // ── 明文授权 ──────────────────────────────────────────────────────────────
+  const refreshLua = async (appidRaw?: string) => {
+    const raw = (appidRaw ?? plainAppid).trim();
+    if (!/^\d+$/.test(raw)) {
+      setImportStatus({ kind: "warning", title: t("drm_tip_valid_appid", lang) });
+      return;
+    }
+    try {
+      const manifest = (await GetDenuvoLuaStatus(Number(raw))) as DenuvoLuaManifest;
+      setLuaManifest(manifest);
+      setLuaAppid(raw);
+    } catch (err) {
+      setLuaManifest({
+        status: "read_failed",
+        path: "",
+        has_legacy: false,
+        message: String(err),
+      });
+      setLuaAppid(raw);
+    }
+  };
+
+  const runExtract = async () => {
+    const raw = plainAppid.trim();
+    if (!/^\d+$/.test(raw)) {
+      log(setPlainLogs, `⚠ ${t("drm_tip_valid_appid", lang)}`);
+      setExtractStatus({ kind: "warning", title: t("drm_tip_valid_appid", lang) });
+      return;
+    }
+    setExtracting(true);
+    setExtractStatus({ kind: "busy", title: t("drm_plain_extracting", lang) });
+    log(setPlainLogs, `🔄 ${t("drm_plain_start_extract", lang)} ${raw} ...`);
+    try {
+      const res = (await ExtractDenuvoTicket(Number(raw))) as DenuvoExtractResult;
+      if (res.cancelled) {
+        setExtractStatus({ kind: "info", title: t("drm_plain_cancelled", lang) });
+        log(setPlainLogs, `⏹ ${t("drm_plain_cancelled", lang)}`);
+      } else if (res.success) {
+        if (res.appid) setPlainAppid(String(res.appid));
+        if (res.path) setTicketsPath(res.path);
+        const name = res.game_name || t("drm_plain_unknown_game", lang);
+        setExtractStatus({
+          kind: "success",
+          title: t("drm_plain_status_ok", lang),
+          message: `${name} · ${t("drm_plain_ticket_size", lang)}: AppTicket ${res.app_ticket_len}B / ETicket ${res.eticket_len}B · SteamID ${res.steam_id}`,
+          detail: res.path,
+        });
+        log(
+          setPlainLogs,
+          `✅ ${t("drm_plain_status_ok", lang)}: AppID ${res.appid}, SteamID ${res.steam_id}`
+        );
+        if (res.path) log(setPlainLogs, `   ${res.path}`);
+        void refreshLua(String(res.appid || raw));
+      } else {
+        setExtractStatus({ kind: "error", title: t("drm_plain_status_failed", lang), message: res.message });
+        log(setPlainLogs, `❌ ${res.message}`);
+      }
+    } catch (err) {
+      setExtractStatus({ kind: "error", title: t("drm_plain_status_failed", lang), message: String(err) });
+      log(setPlainLogs, `❌ ${String(err)}`);
+    } finally {
+      setExtracting(false);
+    }
+  };
+
+  const cancelExtract = async () => {
+    try {
+      await CancelDenuvoExtract();
+      log(setPlainLogs, `⏹ ${t("drm_plain_cancel", lang)}`);
+    } catch (err) {
+      log(setPlainLogs, `❌ ${String(err)}`);
+    }
+  };
+
+  const pickTickets = async () => {
+    const path = await PickDenuvoTicketsFile();
+    if (!path) return;
+    setTicketsPath(path);
+    setImportStatus(null);
+    setLastImport(null);
+    setLegacyConfirm(null);
+  };
+
+  const runImport = async (path: string, removeLegacy: boolean) => {
+    if (importing) return;
+    const target = path.trim();
+    if (!target) {
+      setImportStatus({ kind: "warning", title: t("drm_plain_tickets_placeholder", lang) });
+      return;
+    }
+    setImporting(true);
+    setLegacyConfirm(null);
+    setImportStatus({ kind: "busy", title: t("drm_plain_importing", lang) });
+    log(setPlainLogs, `🔄 ${t("drm_plain_start_import", lang)}: ${target}`);
+    try {
+      const res = (await ImportDenuvoTicket(target, removeLegacy)) as DenuvoImportResult;
+      if (res.appid) setPlainAppid(String(res.appid));
+
+      if (res.need_confirm_legacy) {
+        setLegacyConfirm({ path: target, message: res.message });
+        setImportStatus({ kind: "warning", title: t("drm_plain_legacy_title", lang), message: res.message });
+        log(setPlainLogs, `⚠ ${t("drm_plain_legacy_title", lang)}`);
+        return;
+      }
+
+      if (res.success) {
+        setLastImport(res);
+        setImportStatus({
+          kind: res.warning ? "warning" : "success",
+          title: t("drm_plain_status_ok", lang),
+          message:
+            res.warning ||
+            `AppTicket ${res.app_ticket_len}B / ETicket ${res.eticket_len}B · SteamID ${res.steam_id} · ${t("drm_plain_import_done_hint", lang)}`,
+          detail: `HKCU\\${res.registry_path}`,
+        });
+        log(
+          setPlainLogs,
+          `✅ ${t("drm_plain_status_ok", lang)}: AppID ${res.appid}, SteamID ${res.steam_id}`
+        );
+        log(setPlainLogs, `   HKCU\\${res.registry_path}`);
+        if (res.warning) log(setPlainLogs, `⚠ ${res.warning}`);
+        void refreshLua(String(res.appid || plainAppid));
+      } else {
+        setLastImport(null);
+        setImportStatus({
+          kind: "error",
+          title: t("drm_plain_status_failed", lang),
+          message: res.message,
+          detail: res.lua_path,
+        });
+        log(setPlainLogs, `❌ ${res.message}`);
+      }
+    } catch (err) {
+      setImportStatus({ kind: "error", title: t("drm_plain_status_failed", lang), message: String(err) });
+      log(setPlainLogs, `❌ ${String(err)}`);
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  // 拖入 tickets.txt：后端 drop handler 会发出事件，这里直接执行导入
+  const importRef = useRef<(path: string, removeLegacy: boolean) => void>(() => {});
+  importRef.current = (path, removeLegacy) => {
+    void runImport(path, removeLegacy);
+  };
+
+  useEffect(() => {
+    const off = Events.On("denuvo:tickets-dropped", (event: any) => {
+      const path = event.data as string | undefined;
+      if (!path) return;
+      setActiveTab("plain");
+      setTicketsPath(path);
+      setLastImport(null);
+      setImportStatus(null);
+      setLegacyConfirm(null);
+      log(setPlainLogs, `📥 ${path}`);
+      importRef.current(path, false);
+    });
+    return () => off();
+  }, []);
+
+  const luaStatusLabel = (status: string) => {
+    switch (status) {
+      case "not_configured":
+        return t("drm_plain_lua_not_configured", lang);
+      case "not_found":
+        return t("drm_plain_lua_not_found", lang);
+      case "disabled_only":
+        return t("drm_plain_lua_disabled_only", lang);
+      case "no_addappid":
+        return t("drm_plain_lua_no_addappid", lang);
+      case "ready":
+        return t("drm_plain_lua_ready", lang);
+      case "read_failed":
+        return t("drm_plain_lua_read_failed", lang);
+      default:
+        return status;
+    }
+  };
+
+  const luaStatusKind = (status: string): StatusKind => {
+    switch (status) {
+      case "ready":
+        return "success";
+      case "read_failed":
+        return "error";
+      case "disabled_only":
+      case "no_addappid":
+        return "warning";
+      default:
+        return "info";
+    }
   };
 
   // ── 授权 ──────────────────────────────────────────────────────────────────
@@ -432,145 +741,381 @@ export default function DrmPage() {
     }
   };
 
-  // ── 渲染 ──────────────────────────────────────────────────────────────────
-  const renderAuthCard = (
+  // ── 渲染片段 ──────────────────────────────────────────────────────────────
+  const renderCwSource = (
     cwPath: string,
     setCwPath: (p: string) => void,
     setCw: (c: CwInfo | null) => void,
     logFn: (m: string) => void,
     withLinks: boolean
   ) => (
-    <Card title={t("drm_step1", lang)}>
-      {/* CW 文件 */}
-      <GroupRow icon={<FileText className="w-4 h-4" />} title={t("drm_cw_file", lang)} desc={t("drm_cw_file_hint", lang)}>
+    <Card
+      icon={<FileText className="w-4 h-4" />}
+      title={t("drm_step1", lang)}
+      desc={t("drm_cw_file_hint", lang)}
+    >
+      <Field label={t("drm_cw_file", lang)}>
         <div className="flex items-center gap-2">
           <input
             type="text"
             readOnly
             value={cwPath}
             placeholder={t("drm_cw_placeholder", lang)}
-            className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+            className={inputCls}
           />
-          <button
-            type="button"
-            onClick={() => browseCw(setCwPath)}
-            className="h-9 px-3 rounded-lg text-sm font-medium bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-          >
+          <button type="button" onClick={() => browseCw(setCwPath)} className={btnSecondary}>
             {t("drm_browse", lang)}
           </button>
           <button
             type="button"
             onClick={() => decryptCw(cwPath, setCw, logFn)}
             disabled={!cwPath}
-            className="h-9 px-3 rounded-lg text-sm font-medium bg-primary hover:bg-primary/90 text-primary-foreground transition-colors disabled:opacity-50"
+            className={btnPrimary}
           >
             {t("drm_decrypt", lang)}
           </button>
         </div>
-      </GroupRow>
+      </Field>
 
-      {/* 授权码 */}
-      <GroupRow icon={<CloudDownload className="w-4 h-4" />} title={t("drm_auth_code", lang)} desc={t("drm_auth_code_hint", lang)}>
+      <Field label={t("drm_auth_code", lang)} hint={t("drm_auth_code_hint", lang)}>
         <div className="flex items-center gap-2">
           <input
             type="text"
             value={authCode}
             onChange={(e) => setAuthCode(e.target.value)}
             placeholder={t("drm_auth_code_placeholder", lang)}
-            className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+            className={inputCls}
           />
           <button
             type="button"
             onClick={() => downloadByCode(authCode, setCw, logFn)}
             disabled={!authCode.trim()}
-            className="h-9 px-3 rounded-lg text-sm font-medium bg-primary hover:bg-primary/90 text-primary-foreground transition-colors disabled:opacity-50"
+            className={btnPrimary}
           >
+            <CloudDownload className="w-4 h-4" />
             {t("drm_download_decrypt", lang)}
           </button>
         </div>
-      </GroupRow>
+      </Field>
 
-      {/* 在线授权链接 */}
       {withLinks && (
-        <GroupRow icon={<Link2 className="w-4 h-4" />} title={t("drm_online_auth", lang)} desc={t("drm_online_auth_hint", lang)}>
-          <div className="flex items-center gap-3">
-            <a
-              href="https://drm.steam.run"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
-            >
-              {t("drm_link_stool", lang)} <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-            <a
-              href="https://steam.sakuranoyuki.de5.net"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
-            >
-              {t("drm_link_sixing", lang)} <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          </div>
-        </GroupRow>
+        <div className="flex items-center gap-4 pt-0.5">
+          <span className="text-xs text-muted-foreground">{t("drm_online_auth", lang)}</span>
+          <a
+            href="https://drm.steam.run"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+          >
+            {t("drm_link_stool", lang)} <ExternalLink className="w-3 h-3" />
+          </a>
+          <a
+            href="https://steam.sakuranoyuki.de5.net"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+          >
+            {t("drm_link_sixing", lang)} <ExternalLink className="w-3 h-3" />
+          </a>
+        </div>
       )}
     </Card>
   );
 
   const renderInfoCard = (cw: CwInfo | null) => (
-    <Card title={t("drm_info_title", lang)}>
+    <Card icon={<Info className="w-4 h-4" />} title={t("drm_info_title", lang)}>
       {cw ? (
-        <>
-          <InfoField icon={<Tag className="w-4 h-4" />} label="AppID" value={String(cw.appid)} />
-          <InfoField icon={<Users className="w-4 h-4" />} label="SteamID" value={String(cw.steam_id)} />
-          <InfoField icon={<Calendar className="w-4 h-4" />} label={t("drm_valid_from", lang)} value={cw.valid_from} />
-          <InfoField icon={<Calendar className="w-4 h-4" />} label={t("drm_valid_to", lang)} value={cw.valid_to} />
-        </>
+        <div className="flex flex-col gap-1.5">
+          <MetaRow label="AppID" value={String(cw.appid)} />
+          <MetaRow label="SteamID" value={String(cw.steam_id)} />
+          <MetaRow label={t("drm_valid_from", lang)} value={cw.valid_from} mono={false} />
+          <MetaRow label={t("drm_valid_to", lang)} value={cw.valid_to} mono={false} />
+        </div>
       ) : (
         <div className="text-xs text-muted-foreground">-</div>
       )}
     </Card>
   );
 
-  return (
-    <div className="w-full h-full px-8 py-6 flex flex-col gap-5 overflow-y-auto custom-scrollbar">
-      <h1 className="text-xl font-semibold text-foreground">{t("drm_page_title", lang)}</h1>
+  const tabs: { key: TabKey; label: string; icon: React.ReactNode }[] = [
+    { key: "plain", label: t("drm_tab_plain", lang), icon: <FileKey2 className="w-3.5 h-3.5" /> },
+    { key: "gbe", label: t("drm_tab_gbe", lang), icon: <ShieldCheck className="w-3.5 h-3.5" /> },
+    { key: "gl", label: t("drm_tab_gl", lang), icon: <ShieldCheck className="w-3.5 h-3.5" /> },
+    { key: "ost", label: t("drm_tab_ost", lang), icon: <ShieldCheck className="w-3.5 h-3.5" /> },
+    { key: "extractor", label: t("drm_tab_extractor", lang), icon: <Wrench className="w-3.5 h-3.5" /> },
+  ];
 
-      <Segmented active={activeTab} onChange={setActiveTab} />
+  return (
+    <div className="w-full h-full px-8 py-6 flex flex-col gap-4 overflow-y-auto custom-scrollbar">
+      <div>
+        <h1 className="text-xl font-semibold text-foreground">{t("drm_page_title", lang)}</h1>
+        <p className="mt-0.5 text-xs text-muted-foreground">{t("drm_page_desc", lang)}</p>
+      </div>
+
+      <div className="inline-flex self-start flex-wrap gap-1 p-1 rounded-xl bg-black/[0.03] dark:bg-white/[0.03] border border-white/30 dark:border-white/10">
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setActiveTab(tab.key)}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-sm font-medium transition-all",
+              activeTab === tab.key
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {tab.icon}
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === "plain" && (
+        <>
+          <div className="grid gap-4 xl:grid-cols-2">
+            <Card
+              icon={<Download className="w-4 h-4" />}
+              title={t("drm_plain_extract_card", lang)}
+              desc={t("drm_plain_extract_desc", lang)}
+            >
+              <Field label={t("drm_extract_appid", lang)} hint={t("drm_plain_extract_hint", lang)}>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={plainAppid}
+                    onChange={(e) => setPlainAppid(e.target.value)}
+                    placeholder={t("drm_plain_appid_placeholder", lang)}
+                    className={inputCls}
+                  />
+                  <button
+                    type="button"
+                    onClick={runExtract}
+                    disabled={extracting}
+                    className={btnPrimary}
+                  >
+                    {extracting ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Download className="w-4 h-4" />
+                    )}
+                    {extracting ? t("drm_plain_extracting", lang) : t("drm_plain_extract_btn", lang)}
+                  </button>
+                </div>
+              </Field>
+
+              {extracting && (
+                <button type="button" onClick={cancelExtract} className={cn(btnSecondary, "self-start")}>
+                  <X className="w-4 h-4" />
+                  {t("drm_plain_cancel", lang)}
+                </button>
+              )}
+
+              <StatusBar status={extractStatus} />
+
+              {extractStatus?.kind === "success" && ticketsPath && (
+                <button
+                  type="button"
+                  onClick={() => OpenDenuvoPath(ticketsPath)}
+                  className={cn(btnSecondary, "self-start")}
+                >
+                  <FolderOpen className="w-4 h-4" />
+                  {t("drm_plain_open_folder", lang)}
+                </button>
+              )}
+            </Card>
+
+            <Card
+              icon={<Upload className="w-4 h-4" />}
+              title={t("drm_plain_import_card", lang)}
+              desc={t("drm_plain_import_desc", lang)}
+            >
+              <Field label="tickets.txt" hint={t("drm_plain_import_hint", lang)}>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    readOnly
+                    value={ticketsPath}
+                    placeholder={t("drm_plain_tickets_placeholder", lang)}
+                    className={inputCls}
+                  />
+                  <button type="button" onClick={pickTickets} className={btnSecondary}>
+                    {t("drm_browse", lang)}
+                  </button>
+                </div>
+              </Field>
+
+              <button
+                type="button"
+                onClick={pickTickets}
+                className="flex flex-col items-center justify-center gap-1.5 h-20 rounded-lg border border-dashed border-white/40 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.02] text-xs text-muted-foreground hover:border-primary/50 hover:text-foreground transition-colors"
+              >
+                <Upload className="w-5 h-5" />
+                {t("drm_plain_drop", lang)}
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => runImport(ticketsPath, false)}
+                  disabled={!ticketsPath || importing || extracting}
+                  className={btnPrimary}
+                >
+                  {importing ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <FileKey2 className="w-4 h-4" />
+                  )}
+                  {importing ? t("drm_plain_importing", lang) : t("drm_plain_import_btn", lang)}
+                </button>
+                {ticketsPath && (
+                  <button
+                    type="button"
+                    onClick={() => OpenDenuvoPath(ticketsPath)}
+                    className={btnSecondary}
+                  >
+                    <FolderOpen className="w-4 h-4" />
+                    {t("drm_plain_open_folder", lang)}
+                  </button>
+                )}
+              </div>
+
+              <StatusBar status={importStatus} />
+
+              {legacyConfirm && (
+                <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 flex flex-col gap-2">
+                  <div className="text-xs font-medium text-amber-600 dark:text-amber-400">
+                    {t("drm_plain_legacy_title", lang)}
+                  </div>
+                  <div className="text-[11px] leading-relaxed text-muted-foreground break-words">
+                    {legacyConfirm.message}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => runImport(legacyConfirm.path, true)}
+                      disabled={importing}
+                      className={btnPrimary}
+                    >
+                      <AlertTriangle className="w-4 h-4" />
+                      {t("drm_plain_legacy_confirm", lang)}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLegacyConfirm(null)}
+                      className={btnSecondary}
+                    >
+                      {t("cancel", lang)}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {lastImport?.success && (
+                <div className="rounded-lg border border-white/30 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] px-3 py-2 flex flex-col gap-1.5">
+                  <MetaRow label={t("drm_plain_registry", lang)} value={`HKCU\\${lastImport.registry_path}`} />
+                  <MetaRow label={t("drm_plain_ticket_size", lang)} value={`AppTicket ${lastImport.app_ticket_len}B / ETicket ${lastImport.eticket_len}B`} />
+                  <MetaRow label={t("drm_plain_steamid", lang)} value={String(lastImport.steam_id)} />
+                  {lastImport.lua_path && (
+                    <MetaRow label={t("drm_plain_lua_path", lang)} value={lastImport.lua_path} />
+                  )}
+                </div>
+              )}
+            </Card>
+          </div>
+
+          <Card icon={<ListChecks className="w-4 h-4" />} title={t("drm_plain_lua_title", lang)} desc={t("drm_plain_lua_desc", lang)}>
+            <div className="flex items-start gap-3">
+              {luaManifest ? (
+                <span
+                  className={cn(
+                    "shrink-0 inline-flex items-center gap-1 px-2 h-6 rounded-md border text-[11px] font-medium",
+                    luaStatusKind(luaManifest.status) === "success" &&
+                      "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+                    luaStatusKind(luaManifest.status) === "warning" &&
+                      "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+                    luaStatusKind(luaManifest.status) === "error" &&
+                      "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400",
+                    luaStatusKind(luaManifest.status) === "info" &&
+                      "border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400"
+                  )}
+                >
+                  {luaStatusLabel(luaManifest.status)}
+                </span>
+              ) : (
+                <span className="shrink-0 inline-flex items-center px-2 h-6 rounded-md border border-white/30 dark:border-white/10 text-[11px] text-muted-foreground">
+                  {t("drm_plain_lua_idle", lang)}
+                </span>
+              )}
+              <div className="min-w-0 flex-1 text-[11px] leading-relaxed text-muted-foreground">
+                {luaManifest ? (
+                  <>
+                    {luaAppid && <span className="font-mono">AppID {luaAppid}</span>}
+                    {luaManifest.has_legacy && (
+                      <span className="ml-1 text-amber-600 dark:text-amber-400">
+                        · {t("drm_plain_lua_legacy", lang)}
+                      </span>
+                    )}
+                    {luaManifest.message && <div className="mt-0.5 break-words">{luaManifest.message}</div>}
+                    {luaManifest.path && (
+                      <div className="mt-0.5 break-all font-mono opacity-70">{luaManifest.path}</div>
+                    )}
+                  </>
+                ) : (
+                  t("drm_plain_lua_idle", lang)
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => refreshLua()}
+                className={cn(btnSecondary, "shrink-0")}
+              >
+                <RefreshCw className="w-4 h-4" />
+                {t("drm_plain_lua_check", lang)}
+              </button>
+            </div>
+          </Card>
+
+          <LogPanel logs={plainLogs} onClear={() => setPlainLogs([])} innerRef={plainLogRef} />
+        </>
+      )}
 
       {activeTab === "gbe" && (
         <>
-          {renderAuthCard(gbeCwPath, setGbeCwPath, setGbeCw, (m) => log(setGbeLogs, m), true)}
-          {renderInfoCard(gbeCw)}
+          <div className="grid gap-4 xl:grid-cols-2">
+            {renderCwSource(gbeCwPath, setGbeCwPath, setGbeCw, (m) => log(setGbeLogs, m), true)}
+            {renderInfoCard(gbeCw)}
+          </div>
 
-          <Card title={t("drm_step2_gbe", lang)}>
-            <GroupRow icon={<FolderOpen className="w-4 h-4" />} title={t("drm_gbe_exe", lang)} desc={t("drm_gbe_exe_hint", lang)}>
+          <Card
+            icon={<ShieldCheck className="w-4 h-4" />}
+            title={t("drm_step2_gbe", lang)}
+          >
+            <Field label={t("drm_gbe_exe", lang)} hint={t("drm_gbe_exe_hint", lang)}>
               <div className="flex items-center gap-2">
                 <input
                   type="text"
                   readOnly
                   value={gbeExePath}
-                  placeholder="选择游戏的 .exe 文件"
-                  className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+                  placeholder=".exe"
+                  className={inputCls}
                 />
-                <button
-                  type="button"
-                  onClick={browseGbeExe}
-                  className="h-9 px-3 rounded-lg text-sm font-medium bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-                >
+                <button type="button" onClick={browseGbeExe} className={btnSecondary}>
+                  <FolderOpen className="w-4 h-4" />
                   {t("drm_browse", lang)}
                 </button>
               </div>
-            </GroupRow>
-            <GroupRow icon={<Tag className="w-4 h-4" />} title={t("drm_dlcs", lang)} desc={t("drm_dlcs_hint", lang)}>
+            </Field>
+            <Field label={t("drm_dlcs", lang)} hint={t("drm_dlcs_hint", lang)}>
               <div className="flex items-center gap-3">
                 <input
                   type="text"
                   value={gbeDlc}
                   onChange={(e) => setGbeDlc(e.target.value)}
                   placeholder="123,456,789"
-                  className="flex-1 h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+                  className={inputCls}
                 />
-                <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer select-none">
+                <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer select-none shrink-0">
                   <input
                     type="checkbox"
                     checked={gbeUseLua}
@@ -580,7 +1125,7 @@ export default function DrmPage() {
                   {t("drm_use_lua", lang)}
                 </label>
               </div>
-            </GroupRow>
+            </Field>
           </Card>
 
           <button
@@ -593,110 +1138,104 @@ export default function DrmPage() {
             {gbeBusy ? t("processing", lang) : t("drm_auth_btn_gbe", lang)}
           </button>
 
-          <LogCard logs={gbeLogs} onClear={() => setGbeLogs([])} innerRef={gbeLogRef} />
+          <LogPanel logs={gbeLogs} onClear={() => setGbeLogs([])} innerRef={gbeLogRef} />
         </>
       )}
 
       {activeTab === "gl" && (
         <>
-          {renderAuthCard(glCwPath, setGlCwPath, setGlCw, (m) => log(setGlLogs, m), true)}
-          {renderInfoCard(glCw)}
+          <div className="grid gap-4 xl:grid-cols-2">
+            {renderCwSource(glCwPath, setGlCwPath, setGlCw, (m) => log(setGlLogs, m), true)}
+            {renderInfoCard(glCw)}
+          </div>
 
-          <Card title={t("drm_step2_gl", lang)}>
-            <GroupRow icon={<Info className="w-4 h-4" />} title={t("drm_gl_desc", lang)} desc="">
-              <span className="text-xs text-muted-foreground">{t("drm_gl_desc", lang)}</span>
-            </GroupRow>
+          <Card icon={<Info className="w-4 h-4" />} title={t("drm_step2_gl", lang)} desc={t("drm_gl_desc", lang)}>
+            <button
+              type="button"
+              onClick={authorizeGl}
+              disabled={!glCw || glBusy}
+              className="flex items-center justify-center gap-2 h-11 rounded-xl text-base font-medium bg-primary hover:bg-primary/90 text-primary-foreground transition-all shadow-sm disabled:opacity-50"
+            >
+              <ShieldCheck className="w-5 h-5" />
+              {glBusy ? t("processing", lang) : t("drm_auth_btn_gl", lang)}
+            </button>
           </Card>
 
-          <button
-            type="button"
-            onClick={authorizeGl}
-            disabled={!glCw || glBusy}
-            className="flex items-center justify-center gap-2 h-11 rounded-xl text-base font-medium bg-primary hover:bg-primary/90 text-primary-foreground transition-all shadow-sm disabled:opacity-50"
-          >
-            <ShieldCheck className="w-5 h-5" />
-            {glBusy ? t("processing", lang) : t("drm_auth_btn_gl", lang)}
-          </button>
-
-          <LogCard logs={glLogs} onClear={() => setGlLogs([])} innerRef={glLogRef} />
+          <LogPanel logs={glLogs} onClear={() => setGlLogs([])} innerRef={glLogRef} />
         </>
       )}
 
       {activeTab === "ost" && (
         <>
-          {renderAuthCard(ostCwPath, setOstCwPath, setOstCw, (m) => log(setOstLogs, m), false)}
-          {renderInfoCard(ostCw)}
+          <div className="grid gap-4 xl:grid-cols-2">
+            {renderCwSource(ostCwPath, setOstCwPath, setOstCw, (m) => log(setOstLogs, m), false)}
+            {renderInfoCard(ostCw)}
+          </div>
 
-          <Card title={t("drm_step2_ost", lang)}>
-            <GroupRow icon={<Info className="w-4 h-4" />} title={t("drm_ost_desc", lang)} desc="">
-              <span className="text-xs text-muted-foreground">{t("drm_ost_desc", lang)}</span>
-            </GroupRow>
+          <Card icon={<Info className="w-4 h-4" />} title={t("drm_step2_ost", lang)} desc={t("drm_ost_desc", lang)}>
+            <button
+              type="button"
+              onClick={authorizeOst}
+              disabled={!ostCw || ostBusy}
+              className="flex items-center justify-center gap-2 h-11 rounded-xl text-base font-medium bg-primary hover:bg-primary/90 text-primary-foreground transition-all shadow-sm disabled:opacity-50"
+            >
+              <ShieldCheck className="w-5 h-5" />
+              {ostBusy ? t("processing", lang) : t("drm_auth_btn_ost", lang)}
+            </button>
           </Card>
 
-          <button
-            type="button"
-            onClick={authorizeOst}
-            disabled={!ostCw || ostBusy}
-            className="flex items-center justify-center gap-2 h-11 rounded-xl text-base font-medium bg-primary hover:bg-primary/90 text-primary-foreground transition-all shadow-sm disabled:opacity-50"
-          >
-            <ShieldCheck className="w-5 h-5" />
-            {ostBusy ? t("processing", lang) : t("drm_auth_btn_ost", lang)}
-          </button>
-
-          <LogCard logs={ostLogs} onClear={() => setOstLogs([])} innerRef={ostLogRef} />
+          <LogPanel logs={ostLogs} onClear={() => setOstLogs([])} innerRef={ostLogRef} />
         </>
       )}
 
       {activeTab === "extractor" && (
         <>
-          <Card title={t("drm_extract_title", lang)}>
-            <GroupRow icon={<Tag className="w-4 h-4" />} title={t("drm_extract_appid", lang)} desc="">
+          <Card icon={<Tag className="w-4 h-4" />} title={t("drm_extract_title", lang)} desc={t("drm_extract_op_hint", lang)}>
+            <Field label={t("drm_extract_appid", lang)} hint={t("drm_extract_appid_hint", lang)}>
               <input
                 type="text"
                 value={extractAppid}
                 onChange={(e) => setExtractAppid(e.target.value)}
                 placeholder={t("drm_extract_appid_hint", lang)}
-                className="w-full h-9 px-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-white/30 dark:border-white/10 text-sm text-foreground outline-none focus:border-primary/40 transition-colors"
+                className={cn(inputCls, "w-full flex-none")}
               />
-            </GroupRow>
-            <GroupRow icon={<Wrench className="w-4 h-4" />} title={t("drm_extract_op_hint", lang)} desc="">
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={extractAuthCode}
-                  disabled={extBusy}
-                  className="flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors disabled:opacity-50"
-                >
-                  <ShieldCheck className="w-4 h-4" />
-                  {t("drm_gen_authcode", lang)}
-                </button>
-                <button
-                  type="button"
-                  onClick={extractCwFile}
-                  disabled={extBusy}
-                  className="flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium bg-primary hover:bg-primary/90 text-primary-foreground transition-colors disabled:opacity-50"
-                >
-                  <Save className="w-4 h-4" />
-                  {t("drm_extract_cw", lang)}
-                </button>
-              </div>
-            </GroupRow>
-          </Card>
-
-          <Card title={t("drm_toolbox", lang)}>
-            <GroupRow icon={<Heart className="w-4 h-4" />} title={t("drm_fix_e0", lang)} desc={t("drm_fix_e0_hint", lang)}>
+            </Field>
+            <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={fixE0}
-                className="flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+                onClick={extractAuthCode}
+                disabled={extBusy}
+                className={btnSecondary}
               >
+                <ShieldCheck className="w-4 h-4" />
+                {t("drm_gen_authcode", lang)}
+              </button>
+              <button
+                type="button"
+                onClick={extractCwFile}
+                disabled={extBusy}
+                className={btnPrimary}
+              >
+                <Save className="w-4 h-4" />
+                {t("drm_extract_cw", lang)}
+              </button>
+            </div>
+          </Card>
+
+          <Card icon={<Heart className="w-4 h-4" />} title={t("drm_toolbox", lang)}>
+            <div className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="text-sm text-foreground">{t("drm_fix_e0", lang)}</div>
+                <div className="text-[11px] text-muted-foreground">{t("drm_fix_e0_hint", lang)}</div>
+              </div>
+              <button type="button" onClick={fixE0} className={btnSecondary}>
                 <AlertTriangle className="w-4 h-4" />
                 {t("drm_fix_e0", lang)}
               </button>
-            </GroupRow>
+            </div>
           </Card>
 
-          <LogCard logs={extLogs} onClear={() => setExtLogs([])} innerRef={extLogRef} height={200} />
+          <LogPanel logs={extLogs} onClear={() => setExtLogs([])} innerRef={extLogRef} height={180} />
         </>
       )}
     </div>

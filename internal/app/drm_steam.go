@@ -189,34 +189,6 @@ func (s *steamAPI) getTicket() (ticketResult, error) {
 	return ticketResult{}, fmt.Errorf("向 Steam 请求加密票证超时")
 }
 
-func (s *steamAPI) getAppTicket() (ticketResult, error) {
-	user, err := s.getUser()
-	if err != nil {
-		return ticketResult{}, err
-	}
-	candidates := []string{
-		"SteamAPI_ISteamUser_GetAuthSessionTicket",
-		"SteamAPI_GetAuthSessionTicket",
-		"GetAuthSessionTicket",
-	}
-	for _, n := range candidates {
-		p := s.findProc(n)
-		if p == nil {
-			continue
-		}
-		buf := make([]byte, 8192)
-		var sz uint32
-		handle, _, _ := p.Call(user, uintptr(unsafe.Pointer(&buf[0])), 8192, uintptr(unsafe.Pointer(&sz)))
-		if handle != 0 && sz > 0 {
-			return ticketResult{
-				steamID: s.getSteamID(user),
-				ticket:  append([]byte(nil), buf[:sz]...),
-			}, nil
-		}
-	}
-	return ticketResult{}, fmt.Errorf("无法获取 App Ticket 接口")
-}
-
 func (s *steamAPI) getApps() (uintptr, error) {
 	names := []string{"SteamAPI_SteamApps_v008", "SteamAPI_SteamApps"}
 	for _, n := range names {

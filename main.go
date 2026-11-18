@@ -78,6 +78,12 @@ func main() {
 		os.Exit(app.RunAchievementWorker(os.Args[1:]))
 	}
 
+	// Denuvo ticket worker: extracts AppTicket / ETicket through steamclient64.dll
+	// in a dedicated process so the Steam client DLL never enters the UI process.
+	if app.IsDenuvoTicketWorkerRequest(os.Args[1:]) {
+		os.Exit(app.RunDenuvoTicketWorker(os.Args[1:]))
+	}
+
 	a := app.NewApp()
 
 	wailsApp := application.New(application.Options{

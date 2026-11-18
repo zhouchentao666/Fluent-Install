@@ -84,6 +84,27 @@ func kernelLabel(kernel string) string {
 //   - .lua / .manifest files are copied into the active kernel's folder.
 //   - .url / link files have their AppID extracted and a search is opened.
 func (a *App) handleDroppedFiles(files []string) {
+	// tickets.txt belongs to the plaintext authorization flow: hand it to the
+	// frontend so it can preview/import it, instead of the lua/manifest copy path.
+	var ticketDrops []string
+	remaining := make([]string, 0, len(files))
+	for _, src := range files {
+		if strings.EqualFold(filepath.Base(src), "tickets.txt") {
+			ticketDrops = append(ticketDrops, src)
+			continue
+		}
+		remaining = append(remaining, src)
+	}
+	if len(ticketDrops) > 0 {
+		if a.app != nil {
+			a.app.Event.Emit("denuvo:tickets-dropped", ticketDrops[0])
+		}
+		if len(remaining) == 0 {
+			return
+		}
+		files = remaining
+	}
+
 	steamPath := a.games.getSteamPath()
 	if steamPath == "" {
 		a.emitDropToast("error", "未找到 Steam 目录，无法导入文件")

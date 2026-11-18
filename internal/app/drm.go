@@ -7,6 +7,7 @@ package app
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
@@ -27,6 +28,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unsafe"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"golang.org/x/sys/windows/registry"
@@ -105,26 +107,28 @@ func copyDir(src, dst string) error {
 	})
 }
 
-// drmResourceDir 解析 DRM 资源目录（兼容开发模式与打包后的 exe 目录）。
-func (a *App) drmResourceDir(name string) string {
+// drmBaseDir 解析 DRM 资源根目录 resources/DRM（兼容开发模式与打包后的 exe 目录）。
+func (a *App) drmBaseDir() string {
 	base := ""
 	if exe, err := os.Executable(); err == nil {
 		base = filepath.Dir(exe)
 	}
 	candidates := []string{
-		filepath.Join(base, "resources", "DRM", name),
-		filepath.Join(base, "..", "resources", "DRM", name),
-		filepath.Join(base, "DRM", name),
+		filepath.Join(base, "resources", "DRM"),
+		filepath.Join(base, "..", "resources", "DRM"),
+		filepath.Join(base, "DRM"),
 	}
 	for _, c := range candidates {
 		if dirExists(c) {
 			return c
 		}
 	}
-	if len(candidates) > 0 {
-		return candidates[0]
-	}
-	return ""
+	return candidates[0]
+}
+
+// drmResourceDir 返回 DRM 资源根目录下的子目录。
+func (a *App) drmResourceDir(name string) string {
+	return filepath.Join(a.drmBaseDir(), name)
 }
 
 func (a *App) getDesktop() string {
@@ -506,11 +510,40 @@ func (a *App) AuthorizeGbeMode(info CwInfo, gameExe string, dlcIDs string, useLu
 		copyFile(stubSrc, filepath.Join(loadDir, "steam_stubbed.dll"))
 	}
 
-	// 拷贝 userdata 纯数字文件
+	// 拷贝 userdata 纯数字文件（保留相对路径，避免不同子目录的同名文件互相覆盖）
 	userDataDir := filepath.Join(patchDir, "userdata", strconv.FormatInt(steamid3, 10), appidStr)
 	os.MkdirAll(userDataDir, 0755)
 	for _, f := range digitFiles {
-		copyFile(f, filepath.Join(userDataDir, filepath.Base(f)))
+		rel, relErr := filepath.Rel(officialDir, f)
+		if relErr != nil {
+			rel = filepath.Base(f)
+		}
+		dst := filepath.Join(userDataDir, rel)
+		if err := os.MkdirAll(filepath.Dir(dst), 0755); err != nil {
+			a.drmLog("gbe", fmt.Sprintf("创建 userdata 目录失败: %v", err))
+			continue
+		}
+		if err := copyFile(f, dst); err != nil {
+			a.drmLog("gbe", fmt.Sprintf("拷贝 userdata %s 失败: %v", rel, err))
+		}
+	}
+
+	// steamclient_extra_x64.dll 必须位于 extra_dlls 目录（ColdClientLoader.ini 依赖）
+	extraDLL := filepath.Join(patchDir, "steamclient_extra_x64.dll")
+	if fileExists(extraDLL) {
+		extraDir := filepath.Join(patchDir, "extra_dlls")
+		os.MkdirAll(extraDir, 0755)
+		extraDst := filepath.Join(extraDir, "steamclient_extra_x64.dll")
+		if err := os.Rename(extraDLL, extraDst); err != nil {
+			if copyErr := copyFile(extraDLL, extraDst); copyErr == nil {
+				os.Remove(extraDLL)
+			} else {
+				a.drmLog("gbe", fmt.Sprintf("移动 steamclient_extra_x64.dll 失败: %v", copyErr))
+			}
+		}
+		a.drmLog("gbe", "已将 steamclient_extra_x64.dll 移入 extra_dlls")
+	} else {
+		a.drmLog("gbe", "警告: 未找到 steamclient_extra_x64.dll，extra_dlls 将为空")
 	}
 
 	a.drmLog("gbe", fmt.Sprintf("GBE授权文件已生成: %s", patchDir))
@@ -530,7 +563,8 @@ func isAllDigits(s string) bool {
 }
 
 func (a *App) extractBIAO(settingsDir string) {
-	biaoZip := filepath.Join(a.drmResourceDir("DRM"), "BIAO.zip")
+	// BIAO.zip 位于 resources/DRM 或 resources/DRM/免steam补丁 下
+	biaoZip := filepath.Join(a.drmBaseDir(), "BIAO.zip")
 	if !fileExists(biaoZip) {
 		biaoZip = filepath.Join(a.drmResourceDir("免steam补丁"), "BIAO.zip")
 	}
@@ -609,7 +643,7 @@ func (a *App) AuthorizeGlMode(info CwInfo) DrmResult {
 func (a *App) deployCwTickets(info CwInfo, steamPath string) bool {
 	ticket, err1 := base64.StdEncoding.DecodeString(info.TicketB64)
 	encTicket, err2 := base64.StdEncoding.DecodeString(info.EncryptedTicketB64)
-	if err1 != nil || err2 != nil {
+	if err1 != nil || err2 != nil || len(ticket) == 0 || len(encTicket) == 0 {
 		a.drmLog("gl", "ticket 解码失败")
 		return false
 	}
@@ -620,23 +654,106 @@ func (a *App) deployCwTickets(info CwInfo, steamPath string) bool {
 	os.MkdirAll(encDir, 0755)
 
 	appidStr := strconv.FormatInt(info.AppID, 10)
-	os.WriteFile(filepath.Join(ownDir, "Ticket."+appidStr), ticket, 0644)
-	os.WriteFile(filepath.Join(encDir, "EncryptedTicket."+appidStr), encTicket, 0644)
+	ownTicket := filepath.Join(ownDir, "Ticket."+appidStr)
+	encTicketPath := filepath.Join(encDir, "EncryptedTicket."+appidStr)
+	if err := os.WriteFile(ownTicket, ticket, 0644); err != nil {
+		a.drmLog("gl", fmt.Sprintf("写入 %s 失败: %v", filepath.Base(ownTicket), err))
+	}
+	if err := os.WriteFile(encTicketPath, encTicket, 0644); err != nil {
+		a.drmLog("gl", fmt.Sprintf("写入 %s 失败: %v", filepath.Base(encTicketPath), err))
+	}
 	a.drmLog("gl", fmt.Sprintf("已生成 Ticket.%s & EncryptedTicket.%s", appidStr, appidStr))
 
+	// 需要入库的 AppID：主游戏 + DLC 条目 + 特殊 DLC
+	ids := []string{appidStr}
+	for _, entry := range info.dlcEntries() {
+		idx := strings.Index(entry, "=")
+		if idx <= 0 {
+			continue
+		}
+		id := strings.TrimSpace(entry[:idx])
+		if isAllDigits(id) {
+			ids = append(ids, id)
+		}
+	}
 	if dlcs, ok := drmSpecialAppList[appidStr]; ok {
 		for _, dlc := range dlcs {
-			ds := strconv.FormatInt(dlc, 10)
-			os.WriteFile(filepath.Join(ownDir, "Ticket."+ds), ticket, 0644)
-			os.WriteFile(filepath.Join(encDir, "EncryptedTicket."+ds), encTicket, 0644)
-			a.drmLog("gl", fmt.Sprintf("已生成特殊DLC Ticket: %s", ds))
+			ids = append(ids, strconv.FormatInt(dlc, 10))
 		}
 	}
 
+	// GreenLuma 读取 AppList/<idx>.txt，文件内容必须是 AppID（不是 "1"）
 	appListDir := filepath.Join(steamPath, "AppList")
 	os.MkdirAll(appListDir, 0755)
-	os.WriteFile(filepath.Join(appListDir, appidStr), []byte("1"), 0644)
+	writer := newAppListWriter(appListDir)
+	for _, id := range uniqueStrings(ids) {
+		if writer.add(id) {
+			a.drmLog("gl", fmt.Sprintf("AppList 已添加入库项: %s", id))
+		}
+	}
 	return true
+}
+
+// appListWriter 负责按 GreenLuma 的 <idx>.txt 约定写入 AppList 条目。
+type appListWriter struct {
+	dir   string
+	next  int
+	known map[string]bool
+}
+
+func newAppListWriter(dir string) *appListWriter {
+	w := &appListWriter{dir: dir, known: map[string]bool{}}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return w
+	}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(strings.ToLower(e.Name()), ".txt") {
+			continue
+		}
+		stem := strings.TrimSuffix(e.Name(), filepath.Ext(e.Name()))
+		if idx, convErr := strconv.Atoi(stem); convErr == nil && idx >= w.next {
+			w.next = idx + 1
+		}
+		if content, readErr := os.ReadFile(filepath.Join(dir, e.Name())); readErr == nil {
+			if v := strings.TrimSpace(string(content)); v != "" {
+				w.known[v] = true
+			}
+		}
+	}
+	return w
+}
+
+// add 登记一个 AppID；已存在时返回 false。
+func (w *appListWriter) add(appid string) bool {
+	if w.known[appid] {
+		return false
+	}
+	for {
+		path := filepath.Join(w.dir, fmt.Sprintf("%d.txt", w.next))
+		w.next++
+		if fileExists(path) {
+			continue
+		}
+		if err := os.WriteFile(path, []byte(appid), 0644); err != nil {
+			return false
+		}
+		w.known[appid] = true
+		return true
+	}
+}
+
+func uniqueStrings(in []string) []string {
+	seen := make(map[string]bool, len(in))
+	out := make([]string, 0, len(in))
+	for _, v := range in {
+		if v == "" || seen[v] {
+			continue
+		}
+		seen[v] = true
+		out = append(out, v)
+	}
+	return out
 }
 
 func (a *App) injectGl(steamPath string) bool {
@@ -646,21 +763,20 @@ func (a *App) injectGl(steamPath string) bool {
 		return false
 	}
 
-	a.backupFile(filepath.Join(steamPath, "hid.dll"))
-	a.backupFile(filepath.Join(steamPath, "bin", "x64launcher.exe"))
+	// 备份注入过程中可能被覆盖的 Steam 原始文件
+	a.backupFile(filepath.Join(steamPath, "xinput1_4.dll"))
+	a.backupFile(filepath.Join(steamPath, "dwmapi.dll"))
+	a.backupFile(filepath.Join(steamPath, "bin", "x86launcher.exe"))
 
 	fileList := []string{
 		"GreenLuma2026_Files", "DLLInjector.exe", "DLLInjector.ini",
-		"GreenLuma_2026_x64.dll", "GreenLuma_2026_x86.dll", "GreenLumaSettings_2026.exe",
-		"x64launcher.exe",
+		"GreenLuma_2026_x64.dll", "GreenLuma_2026_x86.dll",
+		"GreenLumaSettings_2026.exe", "x86launcher.exe",
 	}
 	for _, item := range fileList {
 		src := filepath.Join(srcGl, item)
 		dst := filepath.Join(steamPath, item)
 		if dirExists(src) {
-			if dirExists(dst) {
-				os.RemoveAll(dst)
-			}
 			if err := copyDir(src, dst); err != nil {
 				a.drmLog("gl", fmt.Sprintf("拷贝 %s 失败: %v", item, err))
 			}
@@ -673,19 +789,18 @@ func (a *App) injectGl(steamPath string) bool {
 		}
 	}
 
-	// 创建 hid.dll
-	hidSrc := filepath.Join(steamPath, "GreenLuma_2026_x64.dll")
-	hidDst := filepath.Join(steamPath, "hid.dll")
-	if fileExists(hidSrc) {
-		copyFile(hidSrc, hidDst)
-	}
-
-	// 替换 x64launcher.exe
-	launcherSrc := filepath.Join(steamPath, "x64launcher.exe")
-	launcherDst := filepath.Join(steamPath, "bin", "x64launcher.exe")
-	if fileExists(launcherSrc) && fileExists(launcherDst) {
-		a.backupFile(launcherDst)
-		copyFile(launcherSrc, launcherDst)
+	// x86launcher.exe 需要放在 bin 目录下才能接管 Steam 启动
+	launcherSrc := filepath.Join(steamPath, "x86launcher.exe")
+	launcherDst := filepath.Join(steamPath, "bin", "x86launcher.exe")
+	if fileExists(launcherSrc) {
+		os.MkdirAll(filepath.Dir(launcherDst), 0755)
+		if err := os.Rename(launcherSrc, launcherDst); err != nil {
+			if copyErr := copyFile(launcherSrc, launcherDst); copyErr == nil {
+				os.Remove(launcherSrc)
+			} else {
+				a.drmLog("gl", fmt.Sprintf("移动 x86launcher.exe 失败: %v", copyErr))
+			}
+		}
 	}
 
 	a.drmLog("gl", "GreenLuma注入完成")
@@ -704,22 +819,34 @@ func (a *App) backupFile(file string) {
 }
 
 func (a *App) restoreGlFiles(steamPath string) {
-	restore := func(original, backup string) {
-		if fileExists(backup) {
-			if fileExists(original) {
-				os.Remove(original)
-			}
-			os.Rename(backup, original)
+	restore := func(original, backup string) bool {
+		if !fileExists(backup) {
+			return false
+		}
+		if fileExists(original) {
+			os.Remove(original)
+		}
+		if err := os.Rename(backup, original); err == nil {
 			a.drmLog("gl", fmt.Sprintf("已恢复: %s", filepath.Base(original)))
+			return true
+		}
+		return false
+	}
+
+	// xinput1_4.dll / dwmapi.dll：有备份则还原，无备份说明是 GreenLuma 生成的，直接删除
+	for _, name := range []string{"xinput1_4.dll", "dwmapi.dll"} {
+		original := filepath.Join(steamPath, name)
+		if !restore(original, original+".bak") && fileExists(original) {
+			os.Remove(original)
 		}
 	}
-	restore(filepath.Join(steamPath, "hid.dll"), filepath.Join(steamPath, "hid.dll.bak"))
-	restore(filepath.Join(steamPath, "bin", "x64launcher.exe"), filepath.Join(steamPath, "bin", "x64launcher.exe.bak"))
+	restore(filepath.Join(steamPath, "bin", "x86launcher.exe"),
+		filepath.Join(steamPath, "bin", "x86launcher.exe.bak"))
 
 	glItems := []string{
 		"GreenLuma2026_Files", "DLLInjector.exe", "DLLInjector.ini",
 		"GreenLuma_2026_x64.dll", "GreenLuma_2026_x86.dll",
-		"GreenLumaSettings_2026.exe", "x64launcher.exe", "hid.dll",
+		"GreenLumaSettings_2026.exe", "x86launcher.exe", "hid.dll", "x64launcher.exe",
 	}
 	for _, item := range glItems {
 		p := filepath.Join(steamPath, item)
@@ -743,7 +870,8 @@ func (a *App) killSteamProcesses() {
 
 // ── OST 模式授权 ───────────────────────────────────────────────────────────
 
-// AuthorizeOstMode 将 ticket 写入 OpenSteamTools 对应的 lua 配置并重启 Steam。
+// AuthorizeOstMode 将 AppTicket / ETicket 以 OpenSteamTools 可识别的
+// setAppTicket / setETicket 语句写入对应 lua 配置并重启 Steam。
 func (a *App) AuthorizeOstMode(info CwInfo) DrmResult {
 	a.drmLog("ost", "开始OST模式授权...")
 
@@ -752,30 +880,52 @@ func (a *App) AuthorizeOstMode(info CwInfo) DrmResult {
 		return DrmResult{false, "未能在注册表找到Steam安装路径"}
 	}
 
-	if !a.deployCwTickets(info, steamPath) {
-		return DrmResult{false, "部署授权文件失败"}
+	appTicket, err1 := base64.StdEncoding.DecodeString(info.TicketB64)
+	encTicket, err2 := base64.StdEncoding.DecodeString(info.EncryptedTicketB64)
+	if err1 != nil || err2 != nil || len(appTicket) == 0 || len(encTicket) == 0 {
+		return DrmResult{false, "ticket 解码失败"}
 	}
 
 	luaDir := stLuaDir(steamPath, "opensteamtools")
 	if err := os.MkdirAll(luaDir, 0755); err != nil {
 		return DrmResult{false, fmt.Sprintf("创建 lua 目录失败: %v", err)}
 	}
-	encHex := strings.ToUpper(hex.EncodeToString(mustB64Decode(info.EncryptedTicketB64)))
-	luaContent := fmt.Sprintf("-- D加密授权 (OpenSteamTools)\nlocal appid = %d\nlocal encrypted_ticket = \"%s\"\n", info.AppID, encHex)
-	if err := os.WriteFile(filepath.Join(luaDir, fmt.Sprintf("%d.lua", info.AppID)), []byte(luaContent), 0644); err != nil {
+	luaPath := filepath.Join(luaDir, fmt.Sprintf("%d.lua", info.AppID))
+
+	// 保留原有的 addappid 入库配置，只替换与本次 AppID 相关的旧授权语句
+	var kept []string
+	if fileExists(luaPath) {
+		raw, readErr := os.ReadFile(luaPath)
+		if readErr != nil {
+			return DrmResult{false, fmt.Sprintf("读取 lua 失败: %v", readErr)}
+		}
+		legacyRe := denuvoLegacyLineRe(info.AppID)
+		for _, line := range strings.Split(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n") {
+			if legacyRe.MatchString(line) {
+				continue
+			}
+			kept = append(kept, line)
+		}
+	}
+
+	ticketLines := fmt.Sprintf(
+		"-- D加密授权 (OpenSteamTools)\nsetAppTicket(%d, \"%s\")\nsetETicket(%d, \"%s\")\n",
+		info.AppID, strings.ToUpper(hex.EncodeToString(appTicket)),
+		info.AppID, strings.ToUpper(hex.EncodeToString(encTicket)),
+	)
+	content := ticketLines
+	if body := strings.TrimSpace(strings.Join(kept, "\n")); body != "" {
+		content = ticketLines + body + "\n"
+	}
+	if err := writeTextAtomic(luaPath, content); err != nil {
 		return DrmResult{false, fmt.Sprintf("写入 lua 失败: %v", err)}
 	}
-	a.drmLog("ost", fmt.Sprintf("已写入 lua: %d.lua", info.AppID))
+	a.drmLog("ost", fmt.Sprintf("已写入 lua: %s", filepath.Base(luaPath)))
 
 	a.killSteamProcesses()
 	a.restartSteam(steamPath)
 
 	return DrmResult{true, "OST模式授权成功！Steam 正在重启..."}
-}
-
-func mustB64Decode(s string) []byte {
-	b, _ := base64.StdEncoding.DecodeString(s)
-	return b
 }
 
 func (a *App) restartSteam(steamPath string) {
@@ -797,13 +947,18 @@ func (a *App) FixE0Error(appid int64, steamid int64) DrmResult {
 		return DrmResult{false, "AppID 或 SteamID 格式非法"}
 	}
 	keyPath := fmt.Sprintf(`Software\Valve\Steam\Apps\%d`, appid)
-	key, _, err := registry.CreateKey(registry.CURRENT_USER, keyPath, registry.SET_VALUE|registry.WRITE)
+	key, _, err := registry.CreateKey(registry.CURRENT_USER, keyPath,
+		registry.SET_VALUE|registry.WRITE|regWOW64Key64)
 	if err != nil {
 		return DrmResult{false, fmt.Sprintf("修复失败: %v", err)}
 	}
 	defer key.Close()
 	if err := key.SetQWordValue("steamID", uint64(steamid)); err != nil {
 		return DrmResult{false, fmt.Sprintf("修复失败: %v", err)}
+	}
+	// OpenSteamTool 优先读取 REG_SZ 的 SteamID，同步写入以免落到旧账号
+	if err := key.SetStringValue("SteamID", strconv.FormatInt(steamid, 10)); err != nil {
+		a.drmLog("extractor", fmt.Sprintf("写入 SteamID(REG_SZ) 失败: %v", err))
 	}
 	msg := fmt.Sprintf("已写入注册表: HKCU\\%s -> steamID = %d", keyPath, steamid)
 	a.drmLog("extractor", msg)
@@ -864,35 +1019,47 @@ func (a *App) ExtractAuthCode(appid int64) DrmResult {
 // ExtractCwFile 在本地离线生成 CW 文件（CWSQ 格式）。
 func (a *App) ExtractCwFile(appid int64) DrmResult {
 	a.drmLog("extractor", fmt.Sprintf("正在为 AppID %d 本地提取 CW 文件...", appid))
-	api, err := a.newSteamAPI(func(m string) { a.drmLog("extractor", m) })
-	if err != nil {
-		return DrmResult{false, err.Error()}
-	}
-	defer api.shutdown()
 
-	if err := api.initialize(appid); err != nil {
-		return DrmResult{false, err.Error()}
+	if unsafe.Sizeof(uintptr(0)) != 8 {
+		return DrmResult{false, "CW 提取需要 64 位进程"}
 	}
-	encRes, err := api.getTicket()
-	if err != nil {
-		return DrmResult{false, err.Error()}
+	if !processesRunning("steam") {
+		return DrmResult{false, "请先启动 Steam 并登录拥有该游戏的账号"}
 	}
-	appRes, err := api.getAppTicket()
-	if err != nil {
-		return DrmResult{false, err.Error()}
+	steamPath := a.games.getSteamPath()
+	if steamPath == "" {
+		return DrmResult{false, "未能在注册表找到 Steam 安装路径"}
 	}
 
-	// 修剪 App Ticket 头部
-	appTicket := appRes.ticket
-	if idx := bytes.Index(appTicket, []byte{0x04, 0x00, 0x00, 0x00}); idx != -1 {
-		if idx-4 >= 0 {
-			appTicket = appTicket[idx-4:]
+	// 所有权票据必须通过 steamclient64.dll 的 GetAppOwnershipTicketData 获取：
+	// steam_api64 的 GetAuthSessionTicket 返回的是连接会话票据，无法用于授权。
+	payload, err := runDenuvoTicketWorker(context.Background(), appid, steamPath)
+	if err != nil {
+		return DrmResult{false, err.Error()}
+	}
+	appTicket, decErr := base64.StdEncoding.DecodeString(payload.AppTicketBase64)
+	if decErr != nil || len(appTicket) < 20 {
+		return DrmResult{false, "提取的所有权票据无效（过短）"}
+	}
+	encTicket, decErr := base64.StdEncoding.DecodeString(payload.ETicketBase64)
+	if decErr != nil || len(encTicket) == 0 {
+		return DrmResult{false, "提取结果缺少加密票据"}
+	}
+	steamID := int64(binary.LittleEndian.Uint64(appTicket[8:]))
+
+	// DLC 列表仍由 steam_api64 的 SteamApps 接口读取
+	owned := []string{}
+	if api, apiErr := a.newSteamAPI(func(m string) { a.drmLog("extractor", m) }); apiErr != nil {
+		a.drmLog("extractor", "扫描 DLC 失败: "+apiErr.Error())
+	} else {
+		if initErr := api.initialize(appid); initErr != nil {
+			a.drmLog("extractor", "扫描 DLC 失败: "+initErr.Error())
+		} else {
+			a.drmLog("extractor", "正在扫描已拥有的 DLC...")
+			owned = api.getOwnedDLCs()
 		}
+		api.shutdown()
 	}
-
-	// 扫描已拥有的 DLC
-	a.drmLog("extractor", "正在扫描已拥有的 DLC...")
-	owned := api.getOwnedDLCs()
 	dlcText := "[app::dlcs]\n"
 	if len(owned) > 0 {
 		dlcText += strings.Join(owned, "\n") + "\n"
@@ -910,7 +1077,7 @@ func (a *App) ExtractCwFile(appid int64) DrmResult {
 	os.MkdirAll(outDir, 0755)
 	outPath := filepath.Join(outDir, fmt.Sprintf("%d.cw", appid))
 
-	if err := writeCWSQFile(outPath, appid, int64(encRes.steamID), startTs, expireTs, encRes.ticket, appTicket, dlcText); err != nil {
+	if err := writeCWSQFile(outPath, appid, steamID, startTs, expireTs, encTicket, appTicket, dlcText); err != nil {
 		return DrmResult{false, fmt.Sprintf("生成 CW 文件失败: %v", err)}
 	}
 	a.drmLog("extractor", fmt.Sprintf("已生成 CW 文件: %s (DLC 数: %d)", outPath, len(owned)))
