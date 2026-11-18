@@ -62,11 +62,13 @@ func (a *App) getOSTKernelStatus() OSTKernelStatus {
 	}
 	status.SteamRunning = isSteamRunning()
 	status.InjectionMode = a.ostEntryState(steamPath)
-	status.Version = ostLocalVersion()
+	status.Version = a.ostLocalVersion()
 	return status
 }
 
 // InstallOSTKernel installs the OST kernel DLLs into the Steam directory.
+// It prefers to automatically download and install the latest version from
+// the cloud; the bundled resources are used only when the cloud is unresponsive.
 func (a *App) InstallOSTKernel(force bool) OSTKernelResult {
 	return a.installOSTKernel(force)
 }
@@ -75,17 +77,6 @@ func (a *App) installOSTKernel(force bool) OSTKernelResult {
 	steamPath := getSteamInstallPath()
 	if steamPath == "" {
 		return OSTKernelResult{Success: false, Message: "未找到 Steam 安装路径"}
-	}
-
-	var missing []string
-	for _, dll := range ostKernelDLLs {
-		src := "resources/dlls/" + dll
-		if _, err := ostDLLFS.Open(src); err != nil {
-			missing = append(missing, dll)
-		}
-	}
-	if len(missing) > 0 {
-		return OSTKernelResult{Success: false, Message: "缺少源文件: " + strings.Join(missing, ", ")}
 	}
 
 	var locked []string
@@ -105,6 +96,44 @@ func (a *App) installOSTKernel(force bool) OSTKernelResult {
 		time.Sleep(1000 * time.Millisecond)
 	}
 
+	// 安装默认删除 Steam 根目录下的 opensteamtool.toml，回到默认 config/lua 路径。
+	tomlPath := filepath.Join(steamPath, "opensteamtool.toml")
+	if fileExists(tomlPath) {
+		_ = os.Remove(tomlPath)
+	}
+
+	// 云端优先：自动下载并安装最新版。
+	info := a.CheckOSTUpdate()
+	if info.Error == "" && info.DownloadURL != "" && info.RemoteVersion != "" {
+		zipData, err := a.downloadOSTReleaseZip(info)
+		if err == nil && len(zipData) > 0 {
+			result := a.installFromOSTZip(zipData, steamPath, info.RemoteVersion)
+			result.Message = "已自动下载并安装最新版 OST 内核（版本 " + info.RemoteVersion + "）"
+			return result
+		}
+	}
+
+	// 云端无响应：回退到内置资源。
+	return a.installOSTKernelLocal()
+}
+
+func (a *App) installOSTKernelLocal() OSTKernelResult {
+	steamPath := getSteamInstallPath()
+	if steamPath == "" {
+		return OSTKernelResult{Success: false, Message: "未找到 Steam 安装路径"}
+	}
+
+	var missing []string
+	for _, dll := range ostKernelDLLs {
+		src := "resources/dlls/" + dll
+		if _, err := ostDLLFS.Open(src); err != nil {
+			missing = append(missing, dll)
+		}
+	}
+	if len(missing) > 0 {
+		return OSTKernelResult{Success: false, Message: "缺少内置源文件（云端不可用时回退资源缺失）: " + strings.Join(missing, ", ")}
+	}
+
 	var installed []string
 	var failed []string
 	for _, dll := range ostKernelDLLs {
@@ -122,23 +151,10 @@ func (a *App) installOSTKernel(force bool) OSTKernelResult {
 		installed = append(installed, dll)
 	}
 
-	tomlSrc := "resources/dlls/opensteamtool.toml"
-	tomlDest := filepath.Join(steamPath, "opensteamtool.toml")
-	tomlData, err := ostDLLFS.ReadFile(tomlSrc)
-	if err != nil {
-		failed = append(failed, "opensteamtool.toml (读取源文件失败: "+err.Error()+")")
-	} else {
-		if err := os.WriteFile(tomlDest, tomlData, 0644); err != nil {
-			failed = append(failed, "opensteamtool.toml (写入失败: "+err.Error()+")")
-		} else {
-			installed = append(installed, "opensteamtool.toml")
-		}
-	}
-
 	if len(installed) == 0 {
 		return OSTKernelResult{Success: false, Message: "安装失败", Failed: failed}
 	}
-	msg := fmt.Sprintf("成功安装 %d 个文件", len(installed))
+	msg := fmt.Sprintf("云端不可用，已回退使用内置资源，成功安装 %d 个文件", len(installed))
 	if len(failed) > 0 {
 		msg += fmt.Sprintf(" (%d 个失败)", len(failed))
 	}

@@ -48,6 +48,18 @@ func (a *App) newSteamAPI(logger func(string)) (*steamAPI, error) {
 // findSteamAPI64 依次在程序目录、上级 resources 目录寻找 steam_api64.dll，
 // 若均不存在则解压内嵌的 steam_api64.dll 到临时文件并返回其路径。
 func (a *App) findSteamAPI64() string {
+	return resolveSteamAPI64Path()
+}
+
+// extractEmbeddedSteamAPI 将内嵌的 steam_api64.dll 解压到系统临时目录（固定文件名，避免重复写入），
+// 返回解压后的路径；失败时返回空字符串。
+func (a *App) extractEmbeddedSteamAPI() string {
+	return writeEmbeddedSteamAPI()
+}
+
+// resolveSteamAPI64Path 与 findSteamAPI64 等价，但不依赖 App 实例，
+// 方便成就 worker 子进程复用（worker 启动时不初始化 App/UI）。
+func resolveSteamAPI64Path() string {
 	base := ""
 	if exe, err := os.Executable(); err == nil {
 		base = filepath.Dir(exe)
@@ -63,12 +75,11 @@ func (a *App) findSteamAPI64() string {
 		}
 	}
 	// 回退：解压内嵌的 steam_api64.dll 到临时目录
-	return a.extractEmbeddedSteamAPI()
+	return writeEmbeddedSteamAPI()
 }
 
-// extractEmbeddedSteamAPI 将内嵌的 steam_api64.dll 解压到系统临时目录（固定文件名，避免重复写入），
-// 返回解压后的路径；失败时返回空字符串。
-func (a *App) extractEmbeddedSteamAPI() string {
+// writeEmbeddedSteamAPI 将内嵌的 steam_api64.dll 写入临时目录并返回路径。
+func writeEmbeddedSteamAPI() string {
 	if len(steamAPI64DLL) == 0 {
 		return ""
 	}

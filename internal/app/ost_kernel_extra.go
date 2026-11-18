@@ -122,8 +122,14 @@ func (a *App) ostKernelDisabled() bool {
 	return false
 }
 
-// ostLocalVersion 读取内置 VERSION.txt 作为本地版本。
-func ostLocalVersion() string {
+// ostLocalVersion 返回当前已安装的 OST 内核版本。优先使用云端安装后
+// 持久化的版本（VERSION.txt 随云端拉取更新）；从未云端安装时回退读内置资源。
+func (a *App) ostLocalVersion() string {
+	if a != nil && a.config != nil {
+		if v := strings.TrimSpace(a.config.Get().OstInstalledVersion); v != "" {
+			return v
+		}
+	}
 	data, err := ostDLLFS.ReadFile("resources/dlls/VERSION.txt")
 	if err != nil {
 		return "0.0.0"
@@ -131,9 +137,22 @@ func ostLocalVersion() string {
 	return strings.TrimSpace(string(data))
 }
 
+// setOstInstalledVersion 持久化云端安装的内核版本。
+func (a *App) setOstInstalledVersion(v string) {
+	if a == nil || a.config == nil {
+		return
+	}
+	cur := a.config.Get()
+	if strings.TrimSpace(cur.OstInstalledVersion) == strings.TrimSpace(v) {
+		return
+	}
+	cur.OstInstalledVersion = strings.TrimSpace(v)
+	_ = a.config.Set(cur)
+}
+
 // CheckOSTUpdate queries the remote OpenSteamTool release and compares with the local version.
 func (a *App) CheckOSTUpdate() OSTRemoteInfo {
-	info := OSTRemoteInfo{LocalVersion: ostLocalVersion()}
+	info := OSTRemoteInfo{LocalVersion: a.ostLocalVersion()}
 
 	client := a.games.newHTTPClient()
 	client.Timeout = 10 * time.Second
@@ -367,6 +386,18 @@ func (a *App) UpdateOSTKernel(force bool) OSTKernelResult {
 		return OSTKernelResult{Success: false, Message: "Steam 正在运行，请先关闭后再更新"}
 	}
 
+	data, err := a.downloadOSTReleaseZip(info)
+	if err != nil || len(data) == 0 {
+		return OSTKernelResult{Success: false, Message: "下载失败: " + formatErr(err)}
+	}
+
+	return a.installFromOSTZip(data, steamPath, info.RemoteVersion)
+}
+
+// downloadOSTReleaseZip downloads the OST release package, trying the
+// upstream and mirrors in order. It returns an error only when every source
+// fails (i.e. the cloud is unresponsive).
+func (a *App) downloadOSTReleaseZip(info OSTRemoteInfo) ([]byte, error) {
 	client := a.games.newHTTPClient()
 	client.Timeout = 0
 	urls := []string{
@@ -374,7 +405,6 @@ func (a *App) UpdateOSTKernel(force bool) OSTKernelResult {
 		"https://gh-proxy.org/" + info.DownloadURL,
 		"https://ghp.ci/" + info.DownloadURL,
 	}
-	var data []byte
 	var lastErr string
 	for _, u := range urls {
 		req, err := http.NewRequest(http.MethodGet, u, nil)
@@ -393,19 +423,25 @@ func (a *App) UpdateOSTKernel(force bool) OSTKernelResult {
 			resp.Body.Close()
 			continue
 		}
-		data, err = io.ReadAll(resp.Body)
+		data, err := io.ReadAll(resp.Body)
 		resp.Body.Close()
 		if err != nil {
 			lastErr = err.Error()
 			continue
 		}
-		break
+		return data, nil
 	}
-	if len(data) == 0 {
-		return OSTKernelResult{Success: false, Message: "下载失败: " + lastErr}
+	if lastErr == "" {
+		lastErr = "远端无响应"
 	}
+	return nil, fmt.Errorf("%s", lastErr)
+}
 
-	return a.installFromOSTZip(data, steamPath, info.RemoteVersion)
+func formatErr(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
 }
 
 func (a *App) installFromOSTZip(zipData []byte, steamPath, version string) OSTKernelResult {
@@ -448,6 +484,9 @@ func (a *App) installFromOSTZip(zipData []byte, steamPath, version string) OSTKe
 	}
 	if !extractedEntry {
 		failed = append(failed, "缺少注入入口 DLL（dwmapi.dll / version.dll）")
+	}
+	if version != "" {
+		a.setOstInstalledVersion(version)
 	}
 
 	msg := fmt.Sprintf("更新成功，共写入 %d 个文件", len(installed))

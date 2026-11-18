@@ -21,15 +21,22 @@ var appIconFS embed.FS
 
 // App struct
 type App struct {
-	ctx        context.Context
-	app        *application.App
-	games      *gameBackend
-	config     *configManager
-	accounts   *steamAccountManager
-	accountBox *accountBoxManager
-	launcher   *launcherService
-	resources  *resourceBackend
-	tray       *application.SystemTray
+	ctx          context.Context
+	app          *application.App
+	games        *gameBackend
+	config       *configManager
+	accounts     *steamAccountManager
+	accountBox   *accountBoxManager
+	launcher     *launcherService
+	resources    *resourceBackend
+	achievements *achievementManager
+	tray         *application.SystemTray
+
+	// mainWindow is the primary UI window. Tracking it explicitly lets other
+	// entry points (tray menu, single-instance wake-up) restore the main window
+	// instead of whichever window happens to be "current".
+	mainWindowMu sync.RWMutex
+	mainWindow   application.Window
 
 	unlockCancelMu sync.Mutex
 	unlockCancel   context.CancelFunc
@@ -39,12 +46,13 @@ type App struct {
 func NewApp() *App {
 	cfg := newConfigManager()
 	app := &App{
-		games:      newGameBackend(cfg),
-		config:     cfg,
-		accounts:   newSteamAccountManager(),
-		accountBox: newAccountBoxManager(),
-		launcher:   newLauncherService(),
-		resources:  newResourceBackend(),
+		games:        newGameBackend(cfg),
+		config:       cfg,
+		accounts:     newSteamAccountManager(),
+		accountBox:   newAccountBoxManager(),
+		launcher:     newLauncherService(),
+		resources:    newResourceBackend(),
+		achievements: newAchievementManager(),
 	}
 	appInstance = app
 	return app
@@ -484,10 +492,7 @@ func (a *App) initTray() error {
 
 	menu := a.app.NewMenu()
 	menu.Add(labels.showMain).OnClick(func(ctx *application.Context) {
-		if window := a.app.Window.Current(); window != nil {
-			window.Show()
-			window.Focus()
-		}
+		a.RestoreMainWindow()
 	})
 	menu.AddSeparator()
 	menu.Add(labels.docs).OnClick(func(ctx *application.Context) {
@@ -509,10 +514,7 @@ func (a *App) initTray() error {
 	tray.SetMenu(menu)
 
 	tray.OnDoubleClick(func() {
-		if window := a.app.Window.Current(); window != nil {
-			window.Show()
-			window.Focus()
-		}
+		a.RestoreMainWindow()
 	})
 
 	tray.Run()

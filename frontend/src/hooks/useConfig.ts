@@ -27,6 +27,8 @@ export interface AppConfig {
   auto_check_update: boolean;
   st_fixed: boolean;
   st_fixed_manifest: boolean;
+  // 云端安装的 OST 内核版本（"" 表示从未云端安装）
+  ost_installed_version: string;
   manifest_source: string;
   manifest_sources: string[];
   manifest_listener: boolean;
@@ -55,6 +57,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   auto_check_update: true,
   st_fixed: false,
   st_fixed_manifest: true,
+  ost_installed_version: "",
   manifest_source: "",
   manifest_sources: [],
   manifest_listener: false,
@@ -64,9 +67,10 @@ export const DEFAULT_CONFIG: AppConfig = {
     { id: "launcher", visible: true, order: 0 },
     { id: "resources", visible: true, order: 1 },
     { id: "drm", visible: true, order: 2 },
-    { id: "steamless", visible: true, order: 3 },
-    { id: "uplay", visible: true, order: 4 },
-    { id: "donate", visible: true, order: 5 },
+    { id: "achievements", visible: true, order: 3 },
+    { id: "steamless", visible: true, order: 4 },
+    { id: "uplay", visible: true, order: 5 },
+    { id: "donate", visible: true, order: 6 },
   ],
   // 启动页面默认配置
   startup_page: "home",
@@ -155,6 +159,7 @@ export function useConfig() {
         auto_check_update: cfg.auto_check_update ?? DEFAULT_CONFIG.auto_check_update,
         st_fixed: cfg.st_fixed ?? DEFAULT_CONFIG.st_fixed,
         st_fixed_manifest: cfg.st_fixed_manifest ?? DEFAULT_CONFIG.st_fixed_manifest,
+        ost_installed_version: cfg.ost_installed_version ?? DEFAULT_CONFIG.ost_installed_version,
         manifest_source: cfg.manifest_source ?? DEFAULT_CONFIG.manifest_source,
         manifest_sources: (cfg.manifest_sources as string[]) ?? DEFAULT_CONFIG.manifest_sources,
         manifest_listener: cfg.manifest_listener ?? DEFAULT_CONFIG.manifest_listener,

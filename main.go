@@ -72,11 +72,28 @@ func main() {
 		UplayLoaderDLL:          uplayLoaderDLL,
 	})
 
+	// Achievement worker mode: a child process spawned by the UI process with a
+	// fixed SteamAppId. It must exit before any Wails/UI initialisation.
+	if app.IsAchievementWorkerRequest(os.Args[1:]) {
+		os.Exit(app.RunAchievementWorker(os.Args[1:]))
+	}
+
 	a := app.NewApp()
 
 	wailsApp := application.New(application.Options{
 		Name:        "FluentInstall",
 		Description: "Fluent Steam game installer/unlocker",
+		// 单实例：程序已在运行时，新进程只负责唤醒并置顶已有实例的主窗口，
+		// 随后由 Wails 直接退出新进程，避免出现多个托盘图标/重复窗口。
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID: "FluentInstallWails",
+			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
+				a.RestoreMainWindow()
+			},
+		},
+		Windows: application.WindowsOptions{
+			AdditionalBrowserArgs: []string{"--remote-debugging-port=9222"},
+		},
 		Services: []application.Service{
 			application.NewService(a),
 		},
@@ -103,6 +120,7 @@ func main() {
 		},
 	})
 
+	a.SetMainWindow(window)
 	a.RegisterWindowCloseHandler(window)
 	a.RegisterFileDropHandler(window)
 

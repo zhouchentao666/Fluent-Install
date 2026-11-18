@@ -17,7 +17,7 @@ func (a *App) HideToTray() {
 	if a.app == nil {
 		return
 	}
-	if w := a.app.Window.Current(); w != nil {
+	if w := a.primaryWindow(); w != nil {
 		w.Hide()
 	}
 }

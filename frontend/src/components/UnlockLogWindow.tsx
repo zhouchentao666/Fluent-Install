@@ -58,6 +58,7 @@ function useTheme() {
           auto_check_update: cfg.auto_check_update ?? DEFAULT_CONFIG.auto_check_update,
           st_fixed: cfg.st_fixed ?? DEFAULT_CONFIG.st_fixed,
           st_fixed_manifest: cfg.st_fixed_manifest ?? DEFAULT_CONFIG.st_fixed_manifest,
+          ost_installed_version: cfg.ost_installed_version ?? DEFAULT_CONFIG.ost_installed_version,
           manifest_source: cfg.manifest_source ?? DEFAULT_CONFIG.manifest_source,
           manifest_sources: (cfg.manifest_sources as string[]) ?? DEFAULT_CONFIG.manifest_sources,
           manifest_listener: cfg.manifest_listener ?? DEFAULT_CONFIG.manifest_listener,

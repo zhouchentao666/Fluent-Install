@@ -72,3 +72,16 @@
 18:41:24 [INFO] steamcmd success=false appid=7
 18:41:25 [INFO] cover cached appid=2483190 path=D:\zhouchentao\biancheng\Web\FluentInstall\FluentInstallWails\config\covers\2483190.jpg
 18:41:28 [INFO] steamstore no data appid=7
+08:57:39 [INFO] Fetch game name for appid=431960 lang=schinese
+08:57:39 [INFO] Fetch game name for appid=4348910 lang=schinese
+08:57:39 [INFO] Fetch game name for appid=4115450 lang=schinese
+08:57:39 [INFO] Fetch game name for appid=3009140 lang=schinese
+08:57:40 [INFO] Got name from xiaoheihe: Wallpaper Engine
+08:57:40 [INFO] Got name from xiaoheihe: 影之刃零
+08:57:40 [INFO] Got name from xiaoheihe: Salt Player
+08:57:40 [INFO] Got name from xiaoheihe: 深空当铺：可能是偷的
+08:57:40 [INFO] cover cached appid=431960 path=E:\ZCT\biancheng\Web\FluentInstall\FluentInstallWails\config\covers\431960.jpg
+08:57:40 [INFO] cover cached appid=4348910 path=E:\ZCT\biancheng\Web\FluentInstall\FluentInstallWails\config\covers\4348910.jpg
+08:57:40 [INFO] cover cached appid=3009140 path=E:\ZCT\biancheng\Web\FluentInstall\FluentInstallWails\config\covers\3009140.jpg
+08:57:40 [INFO] cover cached appid=4115450 path=E:\ZCT\biancheng\Web\FluentInstall\FluentInstallWails\config\covers\4115450.jpg
+08:57:44 [INFO] 当前已是最新版本 (3.1.6)

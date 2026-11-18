@@ -29,6 +29,9 @@ type AppConfig struct {
 	StFixed         bool `json:"st_fixed"`          // new ST/OST files default to fixed version
 	StFixedManifest bool `json:"st_fixed_manifest"` // auto-repair missing manifests when toggling to fixed version
 
+	// OST kernel version installed from the cloud ("" = never cloud-installed).
+	OstInstalledVersion string `json:"ost_installed_version"`
+
 	// Manifest source management.
 	ManifestSource  string   `json:"manifest_source"`  // selected manifest source id
 	ManifestSources []string `json:"manifest_sources"` // user-added custom manifest sources
@@ -83,9 +86,10 @@ func DefaultConfig() AppConfig {
 			{ID: "launcher", Visible: true, Order: 0},
 			{ID: "resources", Visible: true, Order: 1},
 			{ID: "drm", Visible: true, Order: 2},
-			{ID: "steamless", Visible: true, Order: 3},
-			{ID: "uplay", Visible: true, Order: 4},
-			{ID: "donate", Visible: true, Order: 5},
+			{ID: "achievements", Visible: true, Order: 3},
+			{ID: "steamless", Visible: true, Order: 4},
+			{ID: "uplay", Visible: true, Order: 5},
+			{ID: "donate", Visible: true, Order: 6},
 		},
 
 		StartupPage: "home",
@@ -179,6 +183,7 @@ func (cm *configManager) save() error {
 	all["auto_check_update"] = cm.config.AutoCheckUpdate
 	all["st_fixed"] = cm.config.StFixed
 	all["st_fixed_manifest"] = cm.config.StFixedManifest
+	all["ost_installed_version"] = cm.config.OstInstalledVersion
 	all["manifest_source"] = cm.config.ManifestSource
 	all["manifest_sources"] = cm.config.ManifestSources
 	all["manifest_listener"] = cm.config.ManifestListener
@@ -306,6 +311,27 @@ func mergeWithDefaults(cfg AppConfig) AppConfig {
 	}
 	if cfg.ManifestSources == nil {
 		cfg.ManifestSources = []string{}
+	}
+	if len(cfg.SidebarItems) == 0 {
+		cfg.SidebarItems = def.SidebarItems
+	} else {
+		// 旧配置可能缺少后来新增的侧栏项目（如 achievements），补齐并追加到末尾。
+		present := make(map[string]bool, len(cfg.SidebarItems))
+		maxOrder := -1
+		for _, item := range cfg.SidebarItems {
+			present[item.ID] = true
+			if item.Order > maxOrder {
+				maxOrder = item.Order
+			}
+		}
+		for _, item := range def.SidebarItems {
+			if present[item.ID] {
+				continue
+			}
+			maxOrder++
+			item.Order = maxOrder
+			cfg.SidebarItems = append(cfg.SidebarItems, item)
+		}
 	}
 	return cfg
 }
