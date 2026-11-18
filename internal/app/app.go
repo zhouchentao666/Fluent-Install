@@ -28,6 +28,7 @@ type App struct {
 	accounts     *steamAccountManager
 	accountBox   *accountBoxManager
 	launcher     *launcherService
+	onlinefix    *onlineFixService
 	resources    *resourceBackend
 	achievements *achievementManager
 	tray         *application.SystemTray
@@ -51,6 +52,7 @@ func NewApp() *App {
 		accounts:     newSteamAccountManager(),
 		accountBox:   newAccountBoxManager(),
 		launcher:     newLauncherService(),
+		onlinefix:    newOnlineFixService(cfg),
 		resources:    newResourceBackend(),
 		achievements: newAchievementManager(),
 	}
@@ -95,6 +97,10 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 			})
 		}
 	}
+
+	// Forward online launcher / patch logs and state changes to the frontend.
+	a.wireLauncherEvents()
+	a.wireOnlineFixEvents()
 
 	// Preload missing names and covers for installed games in the background.
 	go func() {

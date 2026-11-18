@@ -37,6 +37,8 @@ export interface AppConfig {
   sidebar_items: SidebarItemConfig[];
   // 启动页面配置
   startup_page: "home" | "search";
+  // OnlineFix 补丁站代理（"" = 跟随系统代理）
+  online_proxy: string;
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -74,6 +76,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   ],
   // 启动页面默认配置
   startup_page: "home",
+  online_proxy: "",
 };
 
 const ACCENT_COLORS: Record<string, string> = {
@@ -166,6 +169,7 @@ export function useConfig() {
         manifest_source_update_mode: (cfg.manifest_source_update_mode as AppConfig["manifest_source_update_mode"]) ?? DEFAULT_CONFIG.manifest_source_update_mode,
         sidebar_items: (cfg.sidebar_items as SidebarItemConfig[]) ?? DEFAULT_CONFIG.sidebar_items,
         startup_page: (cfg.startup_page as AppConfig["startup_page"]) ?? DEFAULT_CONFIG.startup_page,
+        online_proxy: cfg.online_proxy ?? DEFAULT_CONFIG.online_proxy,
       };
       setConfigState(merged);
       setLanguage((resolvedLang as Language) || DEFAULT_LANGUAGE);

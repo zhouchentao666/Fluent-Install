@@ -47,6 +47,9 @@ type AppConfig struct {
 
 	// Startup page configuration.
 	StartupPage string `json:"startup_page"` // 启动后打开的页面: home, search
+
+	// OnlineFix patch source proxy (empty = follow system proxy).
+	OnlineProxy string `json:"online_proxy"` // e.g. http://127.0.0.1:7890
 }
 
 // SidebarItemConfig represents a single sidebar item configuration.
@@ -190,6 +193,7 @@ func (cm *configManager) save() error {
 	all["manifest_source_update_mode"] = cm.config.ManifestSourceUpdateMode
 	all["sidebar_items"] = cm.config.SidebarItems
 	all["startup_page"] = cm.config.StartupPage
+	all["online_proxy"] = cm.config.OnlineProxy
 
 	data, err := json.MarshalIndent(all, "", "  ")
 	if err != nil {
