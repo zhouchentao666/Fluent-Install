@@ -3,7 +3,7 @@ import {
   GetInstalledGames,
   RefreshInstalledGames,
   FetchGameNameAuto,
-  GetGameCoverBase64,
+  GetGameCoverURL,
 } from "../../bindings/FluentInstallWails/internal/app/app";
 import { Events } from "@wailsio/runtime";
 import { Game, SortMode, VIEW_MODE_KEY, SORT_MODE_KEY } from "@/pages/homeTypes";
@@ -70,11 +70,13 @@ export function useGames(): UseGamesResult {
 
   const updateCoverMap = async (gameList: Game[]) => {
     const next: Record<string, string> = {};
+    // Loopback HTTP URLs (a few dozen bytes each) replace the former base64
+    // payloads, so preloading every local cover no longer balloons the JS heap.
     await Promise.all(
       gameList.map(async (g) => {
-        const dataUrl = await GetGameCoverBase64(g.appid);
-        if (dataUrl) {
-          next[g.appid] = dataUrl;
+        const coverUrl = await GetGameCoverURL(g.appid);
+        if (coverUrl) {
+          next[g.appid] = coverUrl;
         }
       })
     );
@@ -115,13 +117,12 @@ export function useGames(): UseGamesResult {
       );
     });
 
-    const unsubCover = Events.On("game:cover:updated", async (event) => {
-      const data = event.data as { appid: string; coverPath: string };
-      const dataUrl = await GetGameCoverBase64(data.appid);
-      if (dataUrl) {
+    const unsubCover = Events.On("game:cover:updated", (event) => {
+      const data = event.data as { appid: string; coverUrl: string };
+      if (data.coverUrl) {
         setCoverMap((prev) => ({
           ...prev,
-          [data.appid]: dataUrl,
+          [data.appid]: data.coverUrl,
         }));
       }
     });

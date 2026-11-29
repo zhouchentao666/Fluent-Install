@@ -98,7 +98,8 @@ func main() {
 			},
 		},
 		Windows: application.WindowsOptions{
-			AdditionalBrowserArgs: []string{"--remote-debugging-port=9222"},
+			DisabledFeatures:      webviewDisabledFeatures(),
+			AdditionalBrowserArgs: webviewBuildArgs(),
 		},
 		Services: []application.Service{
 			application.NewService(a),

@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -49,6 +50,7 @@ func (a *App) startWallpaperServer() {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/wallpaper", a.serveDynamicWallpaper)
+	mux.HandleFunc("/cover", a.serveCover)
 	ws.httpServer = &http.Server{
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
@@ -179,6 +181,58 @@ func (a *App) serveDynamicWallpaper(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	http.ServeContent(w, r, info.Name(), info.ModTime(), file)
+}
+
+// serveCover streams a locally cached cover image. Serving covers through the
+// loopback HTTP server (instead of base64 data URLs) keeps the image payload
+// out of the frontend JS heap entirely: the WebView fetches and decodes it in
+// its own image cache, which can be evicted under memory pressure.
+func (a *App) serveCover(w http.ResponseWriter, r *http.Request) {
+	if a.wallpaper == nil || r.URL.Query().Get("token") != a.wallpaper.token {
+		http.NotFound(w, r)
+		return
+	}
+	path := a.games.getGameCoverPath(r.URL.Query().Get("appid"))
+	if path == "" {
+		http.NotFound(w, r)
+		return
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer file.Close()
+
+	info, err := file.Stat()
+	if err != nil || info.IsDir() {
+		http.NotFound(w, r)
+		return
+	}
+
+	// The cache-busting v= query parameter guarantees a fresh URL whenever the
+	// cover is re-downloaded, so a long max-age is safe here.
+	w.Header().Set("Cache-Control", "public, max-age=2592000")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	http.ServeContent(w, r, info.Name(), info.ModTime(), file)
+}
+
+// coverURL returns a cache-busted loopback URL for the locally cached cover of
+// the given AppID, or an empty string when no cover is cached.
+func (a *App) coverURL(appid string) string {
+	if a.wallpaper == nil {
+		return ""
+	}
+	path := a.games.getGameCoverPath(appid)
+	if path == "" {
+		return ""
+	}
+	version := int64(0)
+	if info, err := os.Stat(path); err == nil {
+		version = info.ModTime().UnixNano()
+	}
+	return fmt.Sprintf("%s/cover?appid=%s&token=%s&v=%d",
+		a.wallpaper.baseURL, url.QueryEscape(appid), a.wallpaper.token, version)
 }
 
 // dynamicBackgroundDir returns the directory used to store wallpaper videos.
