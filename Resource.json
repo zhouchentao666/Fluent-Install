@@ -165,15 +165,7 @@
                 "tags": ["Steam", "302", "加速器", "自动架构"]
             }
         ],
-        "other_resources": [
-            {
-                "id": "other_001",
-                "name": "影之刃零学习版",
-                "size": "145.0GB",
-                "download_url": "https://gamedownloadmanager.com/goto?down=yPTXCvyUCEGmwaZHeA4kCjQkfndByEL4PrgbwzyE9K3Ir2Loj6HSWL2LtCfrgsLK",
-                "tags": ["学习版"]
-            }
-        ]
+        "other": []
     },
     "metadata": {
         "version": "1.0",
