@@ -45,9 +45,10 @@ interface MenuItem {
 
 interface AppSidebarProps {
   useMainBackground?: boolean;
+  useDynamicBg?: boolean;
 }
 
-export default function AppSidebar({ useMainBackground = false }: AppSidebarProps) {
+export default function AppSidebar({ useMainBackground = false, useDynamicBg = false }: AppSidebarProps) {
   const { language: lang, config } = useConfig();
   const location = useLocation();
   const pathName = location.pathname;
@@ -93,8 +94,15 @@ export default function AppSidebar({ useMainBackground = false }: AppSidebarProp
 
   return (
     <aside className={cn(
-      "fixed left-0 top-12 h-[calc(100%-3rem)] w-20 flex flex-col backdrop-blur z-40 select-none",
-      useMainBackground ? "bg-[var(--main-background)]" : "bg-[var(--sidebar)]"
+      "fixed left-0 top-12 h-[calc(100%-3rem)] w-20 flex flex-col z-40 select-none",
+      useDynamicBg
+        ? "backdrop-blur-[var(--dynamic-bg-blur)]"
+        : "backdrop-blur",
+      useMainBackground
+        ? "bg-[var(--main-background)]"
+        : useDynamicBg
+          ? "bg-white/[var(--dynamic-bg-alpha)] dark:bg-black/[var(--dynamic-bg-alpha)]"
+          : "bg-[var(--sidebar)]"
     )}>
       <div className="flex-1 overflow-y-auto py-2 px-1 custom-scrollbar">
         <nav className="flex flex-col gap-1">

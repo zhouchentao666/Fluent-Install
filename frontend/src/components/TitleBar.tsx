@@ -12,9 +12,10 @@ import { useConfig } from "@/hooks/useConfig";
 
 interface TitleBarProps {
   useMainBackground?: boolean;
+  useDynamicBg?: boolean;
 }
 
-export default function TitleBar({ useMainBackground = false }: TitleBarProps) {
+export default function TitleBar({ useMainBackground = false, useDynamicBg = false }: TitleBarProps) {
   const [isMaximized, setIsMaximized] = useState(false);
   const [iconUrl, setIconUrl] = useState("");
   const [version, setVersion] = useState("");
@@ -45,7 +46,11 @@ export default function TitleBar({ useMainBackground = false }: TitleBarProps) {
     <div
       className={cn(
         "w-full h-12 flex items-center justify-between select-none z-50",
-        useMainBackground ? "bg-[var(--main-background)]" : "bg-[var(--sidebar)]"
+        useMainBackground
+          ? "bg-[var(--main-background)]"
+          : useDynamicBg
+            ? "bg-white/[var(--dynamic-bg-alpha)] dark:bg-black/[var(--dynamic-bg-alpha)]"
+            : "bg-[var(--sidebar)]"
       )}
       data-wails-drag
       onDoubleClick={toggleMaximize}

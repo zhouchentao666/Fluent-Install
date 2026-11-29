@@ -9,21 +9,28 @@ import (
 
 // AppConfig holds user-editable application settings.
 type AppConfig struct {
-	Theme                  string            `json:"theme"`                     // light, dark, auto
-	AccentColor            string            `json:"accent_color"`              // black, blue, purple, green, orange, red, pink
-	WindowEffect           string            `json:"window_effect"`             // none, acrylic, custom
-	FontSize               string            `json:"font_size"`                 // small, medium, large
-	CustomBgPath           string            `json:"custom_bg_path"`            // local path to custom background image
-	CustomBgOverlayOpacity float64           `json:"custom_bg_overlay_opacity"` // 0.0 - 1.0
-	CustomBgBlur           float64           `json:"custom_bg_blur"`            // blur radius in pixels
-	ForceUnlockerType      string            `json:"force_unlocker_type"`       // auto, opensteamtools, steamtools, greenluma
-	Language               string            `json:"language"`                  // system, zh_CN, en_US, zh_TW
-	AccountNotes           map[string]string `json:"account_notes"`             // account_name -> note
-	AccountUnlockMode      map[string]bool   `json:"account_unlock_mode"`       // account_name -> load unlocker on restart
-	AutoStart              bool              `json:"auto_start"`                // launch on system login
-	TrayEnabled            bool              `json:"tray_enabled"`              // show system tray icon
-	CloseToTray            bool              `json:"close_to_tray"`             // hide to tray on close button
-	AutoCheckUpdate        bool              `json:"auto_check_update"`         // automatically check for updates on startup
+	Theme                  string  `json:"theme"`                     // light, dark, auto
+	AccentColor            string  `json:"accent_color"`              // black, blue, purple, green, orange, red, pink
+	WindowEffect           string  `json:"window_effect"`             // none, acrylic, mica, custom, dynamic
+	FontSize               string  `json:"font_size"`                 // small, medium, large
+	CustomBgPath           string  `json:"custom_bg_path"`            // local path to custom background image
+	CustomBgOverlayOpacity float64 `json:"custom_bg_overlay_opacity"` // 0.0 - 1.0
+	CustomBgBlur           float64 `json:"custom_bg_blur"`            // blur radius in pixels
+
+	// Dynamic wallpaper (video background) settings.
+	DynamicBgPath           string            `json:"dynamic_bg_path"`            // local path to dynamic wallpaper video
+	DynamicBgOverlayOpacity float64           `json:"dynamic_bg_overlay_opacity"` // 0.0 - 1.0
+	DynamicBgBlur           float64           `json:"dynamic_bg_blur"`            // blur radius in pixels
+	DynamicBgMuted          bool              `json:"dynamic_bg_muted"`           // mute the wallpaper audio
+	DynamicBgVolume         float64           `json:"dynamic_bg_volume"`          // 0.0 - 1.0
+	ForceUnlockerType       string            `json:"force_unlocker_type"`        // auto, opensteamtools, steamtools, greenluma
+	Language                string            `json:"language"`                   // system, zh_CN, en_US, zh_TW
+	AccountNotes            map[string]string `json:"account_notes"`              // account_name -> note
+	AccountUnlockMode       map[string]bool   `json:"account_unlock_mode"`        // account_name -> load unlocker on restart
+	AutoStart               bool              `json:"auto_start"`                 // launch on system login
+	TrayEnabled             bool              `json:"tray_enabled"`               // show system tray icon
+	CloseToTray             bool              `json:"close_to_tray"`              // hide to tray on close button
+	AutoCheckUpdate         bool              `json:"auto_check_update"`          // automatically check for updates on startup
 
 	// Version-mode settings (only meaningful for SteamTools / OpenSteamTools).
 	StFixed         bool `json:"st_fixed"`          // new ST/OST files default to fixed version
@@ -62,21 +69,26 @@ type SidebarItemConfig struct {
 // DefaultConfig returns the default application configuration.
 func DefaultConfig() AppConfig {
 	return AppConfig{
-		Theme:                  "auto",
-		AccentColor:            "blue",
-		WindowEffect:           "acrylic",
-		FontSize:               "medium",
-		CustomBgPath:           "",
-		CustomBgOverlayOpacity: 0.4,
-		CustomBgBlur:           0,
-		ForceUnlockerType:      "auto",
-		Language:               "system",
-		AccountNotes:           make(map[string]string),
-		AccountUnlockMode:      make(map[string]bool),
-		AutoStart:              false,
-		TrayEnabled:            true,
-		CloseToTray:            false,
-		AutoCheckUpdate:        true,
+		Theme:                   "auto",
+		AccentColor:             "blue",
+		WindowEffect:            "acrylic",
+		FontSize:                "medium",
+		CustomBgPath:            "",
+		CustomBgOverlayOpacity:  0.4,
+		CustomBgBlur:            0,
+		DynamicBgPath:           "",
+		DynamicBgOverlayOpacity: 0.4,
+		DynamicBgBlur:           0,
+		DynamicBgMuted:          true,
+		DynamicBgVolume:         0.5,
+		ForceUnlockerType:       "auto",
+		Language:                "system",
+		AccountNotes:            make(map[string]string),
+		AccountUnlockMode:       make(map[string]bool),
+		AutoStart:               false,
+		TrayEnabled:             true,
+		CloseToTray:             false,
+		AutoCheckUpdate:         true,
 
 		StFixed:                  false,
 		StFixedManifest:          true,
@@ -146,6 +158,15 @@ func (cm *configManager) load() {
 		if _, ok := raw["auto_check_update"]; !ok {
 			loaded.AutoCheckUpdate = true
 		}
+		if _, ok := raw["dynamic_bg_muted"]; !ok {
+			loaded.DynamicBgMuted = true
+		}
+		if _, ok := raw["dynamic_bg_volume"]; !ok {
+			loaded.DynamicBgVolume = 0.5
+		}
+		if _, ok := raw["dynamic_bg_overlay_opacity"]; !ok {
+			loaded.DynamicBgOverlayOpacity = 0.4
+		}
 	}
 	cm.config = mergeWithDefaults(loaded)
 }
@@ -176,6 +197,11 @@ func (cm *configManager) save() error {
 	all["custom_bg_path"] = cm.config.CustomBgPath
 	all["custom_bg_overlay_opacity"] = cm.config.CustomBgOverlayOpacity
 	all["custom_bg_blur"] = cm.config.CustomBgBlur
+	all["dynamic_bg_path"] = cm.config.DynamicBgPath
+	all["dynamic_bg_overlay_opacity"] = cm.config.DynamicBgOverlayOpacity
+	all["dynamic_bg_blur"] = cm.config.DynamicBgBlur
+	all["dynamic_bg_muted"] = cm.config.DynamicBgMuted
+	all["dynamic_bg_volume"] = cm.config.DynamicBgVolume
 	all["force_unlocker_type"] = cm.config.ForceUnlockerType
 	all["language"] = cm.config.Language
 	all["account_notes"] = cm.config.AccountNotes
@@ -300,6 +326,12 @@ func mergeWithDefaults(cfg AppConfig) AppConfig {
 	}
 	if cfg.CustomBgOverlayOpacity == 0 && cfg.CustomBgPath == "" && cfg.CustomBgBlur == 0 {
 		cfg.CustomBgOverlayOpacity = def.CustomBgOverlayOpacity
+	}
+	if cfg.DynamicBgOverlayOpacity == 0 && cfg.DynamicBgPath == "" && cfg.DynamicBgBlur == 0 {
+		cfg.DynamicBgOverlayOpacity = def.DynamicBgOverlayOpacity
+	}
+	if cfg.DynamicBgVolume == 0 && cfg.DynamicBgPath == "" {
+		cfg.DynamicBgVolume = def.DynamicBgVolume
 	}
 	if cfg.ForceUnlockerType == "" {
 		cfg.ForceUnlockerType = def.ForceUnlockerType

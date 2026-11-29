@@ -2,12 +2,15 @@ import SettingsExpandar, {
   SettingsExpandarDetail,
 } from "@/components/settings/SettingsExpandar";
 import WinUISelect from "@/components/settings/WinUISelect";
-import { Palette, Type, Info, RefreshCw, Image, Cpu, Sun, Moon, Monitor, Aperture, Globe, Power, Rss, ListPlus, Trash2, Plus, FolderOpen, GripVertical, Clock, Sparkles } from "lucide-react";
+import { Palette, Type, Info, RefreshCw, Image, Cpu, Sun, Moon, Monitor, Aperture, Globe, Power, Rss, ListPlus, Trash2, Plus, FolderOpen, GripVertical, Clock, Sparkles, Video } from "lucide-react";
 import { useConfig, type AppConfig, type SidebarItemConfig } from "@/hooks/useConfig";
 import FluentSwitch from "@/components/FluentSwitch";
 import { winuiConfirm } from "@/components/WinUIContentDialog";
 import {
   SelectCustomBackground,
+  SelectDynamicBackground,
+  RemoveDynamicBackground,
+  GetDynamicBackgroundURL,
   GetAppVersion,
   GetOSTKernelStatus,
   InstallOSTKernel,
@@ -71,6 +74,7 @@ const WINDOW_EFFECT_OPTIONS: { value: AppConfig["window_effect"]; labelKey: Para
   { value: "acrylic", labelKey: "effect_acrylic" },
   { value: "mica", labelKey: "effect_mica" },
   { value: "custom", labelKey: "effect_custom_bg" },
+  { value: "dynamic", labelKey: "effect_dynamic_bg" },
 ];
 
 const FONT_SIZE_OPTIONS: { value: AppConfig["font_size"]; labelKey: Parameters<typeof t>[0] }[] = [
@@ -205,6 +209,7 @@ function SidebarSettings() {
 export default function SettingsPage() {
   const { config, loaded, save, language: lang } = useConfig();
   const [previewUrl, setPreviewUrl] = useState<string>("");
+  const [dynamicPreviewUrl, setDynamicPreviewUrl] = useState<string>("");
   const [version, setVersion] = useState<string>("");
   const [ostStatus, setOstStatus] = useState<OSTKernelStatus | null>(null);
   const [ostLoading, setOstLoading] = useState(false);
@@ -245,6 +250,21 @@ export default function SettingsPage() {
   useEffect(() => {
     refreshOstStatus();
   }, []);
+
+  // Load the current dynamic wallpaper preview when that effect is selected.
+  useEffect(() => {
+    if (config.window_effect !== "dynamic") {
+      setDynamicPreviewUrl("");
+      return;
+    }
+    let cancelled = false;
+    GetDynamicBackgroundURL().then((url) => {
+      if (!cancelled) setDynamicPreviewUrl(url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [config.window_effect, config.dynamic_bg_path]);
 
   const refreshOstStatus = async () => {
     try {
@@ -533,7 +553,22 @@ export default function SettingsPage() {
     }
   };
 
+  const handleSelectDynamicBackground = async (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    const url = await SelectDynamicBackground();
+    if (url) {
+      setDynamicPreviewUrl(url);
+    }
+  };
+
+  const handleRemoveDynamicBackground = async (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    await RemoveDynamicBackground();
+    setDynamicPreviewUrl("");
+  };
+
   const showCustomBgSettings = config.window_effect === "custom";
+  const showDynamicBgSettings = config.window_effect === "dynamic";
 
   const themeOptions = THEME_OPTIONS.map((o) => ({ ...o, label: t(o.labelKey, lang) }));
   const windowEffectOptions = WINDOW_EFFECT_OPTIONS.map((o) => ({ ...o, label: t(o.labelKey, lang) }));
@@ -755,6 +790,113 @@ export default function SettingsPage() {
                       })
                     }
                     className="w-32 accent-primary"
+                  />
+                }
+              />
+            </SettingsExpandar>
+          )}
+
+          {showDynamicBgSettings && (
+            <SettingsExpandar
+              title={t("dynamic_bg_settings", lang)}
+              subtitle={t("dynamic_bg_settings_hint", lang)}
+              icon={<Video className="w-5 h-5 text-foreground/70" />}
+              trailing={
+                <div className="flex items-center gap-2">
+                  {config.dynamic_bg_path && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveDynamicBackground}
+                      className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 text-sm hover:bg-red-500/20 dark:hover:bg-red-500/20 transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      {t("remove_video", lang)}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleSelectDynamicBackground}
+                    className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-white/40 dark:bg-black/40 border border-white/30 dark:border-white/10 text-sm hover:bg-white/50 dark:hover:bg-black/50 transition-colors"
+                  >
+                    <Video className="w-4 h-4" />
+                    {config.dynamic_bg_path ? t("change_video", lang) : t("choose_video", lang)}
+                  </button>
+                </div>
+              }
+            >
+              {dynamicPreviewUrl && (
+                <div className="w-full h-32 rounded-lg overflow-hidden border border-white/30 dark:border-white/10 bg-black/5 dark:bg-white/5">
+                  <video
+                    src={dynamicPreviewUrl}
+                    className="w-full h-full object-cover"
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                  />
+                </div>
+              )}
+              <SettingsExpandarDetail
+                desc={`${t("dynamic_bg_opacity", lang)} ${Math.round(config.dynamic_bg_overlay_opacity * 100)}%`}
+                trailing={
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={config.dynamic_bg_overlay_opacity}
+                    onChange={(e) =>
+                      save({
+                        dynamic_bg_overlay_opacity: clamp(parseFloat(e.target.value), 0, 1),
+                      })
+                    }
+                    className="w-32 accent-primary"
+                  />
+                }
+              />
+              <SettingsExpandarDetail
+                desc={`${t("dynamic_bg_blur", lang)} ${config.dynamic_bg_blur}px`}
+                trailing={
+                  <input
+                    type="range"
+                    min={0}
+                    max={20}
+                    step={1}
+                    value={config.dynamic_bg_blur}
+                    onChange={(e) =>
+                      save({
+                        dynamic_bg_blur: clamp(parseInt(e.target.value, 10), 0, 20),
+                      })
+                    }
+                    className="w-32 accent-primary"
+                  />
+                }
+              />
+              <SettingsExpandarDetail
+                desc={t("dynamic_bg_mute", lang)}
+                trailing={
+                  <FluentSwitch
+                    checked={config.dynamic_bg_muted}
+                    onChange={(value) => save({ dynamic_bg_muted: value })}
+                  />
+                }
+              />
+              <SettingsExpandarDetail
+                desc={`${t("dynamic_bg_volume", lang)} ${Math.round(config.dynamic_bg_volume * 100)}%`}
+                trailing={
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={config.dynamic_bg_volume}
+                    disabled={config.dynamic_bg_muted}
+                    onChange={(e) =>
+                      save({
+                        dynamic_bg_volume: clamp(parseFloat(e.target.value), 0, 1),
+                      })
+                    }
+                    className="w-32 accent-primary disabled:opacity-40"
                   />
                 }
               />

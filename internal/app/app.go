@@ -32,6 +32,7 @@ type App struct {
 	resources    *resourceBackend
 	achievements *achievementManager
 	tray         *application.SystemTray
+	wallpaper    *wallpaperServer
 
 	// mainWindow is the primary UI window. Tracking it explicitly lets other
 	// entry points (tray menu, single-instance wake-up) restore the main window
@@ -56,6 +57,7 @@ func NewApp() *App {
 		resources:    newResourceBackend(),
 		achievements: newAchievementManager(),
 	}
+	app.startWallpaperServer()
 	appInstance = app
 	return app
 }
@@ -76,6 +78,17 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 
 	// Apply saved window effect.
 	a.applyWindowEffect(a.config.Get().WindowEffect)
+
+	// Clean up wallpaper videos left over from earlier selections and drop a
+	// stale config entry if the file was removed externally.
+	wallpaperCfg := a.config.Get()
+	if wallpaperCfg.DynamicBgPath != "" {
+		if _, err := os.Stat(wallpaperCfg.DynamicBgPath); err != nil {
+			wallpaperCfg.DynamicBgPath = ""
+			_ = a.config.Set(wallpaperCfg)
+		}
+	}
+	a.removeStaleDynamicBackgrounds(wallpaperCfg.DynamicBgPath)
 
 	// Re-apply the manifest source listener (manifest.lua) based on saved config.
 	a.ensureManifestListener()

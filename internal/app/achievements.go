@@ -428,6 +428,7 @@ func (a *App) CloseAchievementSession(appid string) {
 // ServiceShutdown stops all worker processes when the application exits.
 func (a *App) ServiceShutdown() error {
 	a.achievements.closeAll()
+	a.stopWallpaperServer()
 	return nil
 }
 

@@ -42,6 +42,17 @@ function useTheme() {
             cfg.custom_bg_overlay_opacity ??
             DEFAULT_CONFIG.custom_bg_overlay_opacity,
           custom_bg_blur: cfg.custom_bg_blur ?? DEFAULT_CONFIG.custom_bg_blur,
+          dynamic_bg_path:
+            cfg.dynamic_bg_path ?? DEFAULT_CONFIG.dynamic_bg_path,
+          dynamic_bg_overlay_opacity:
+            cfg.dynamic_bg_overlay_opacity ??
+            DEFAULT_CONFIG.dynamic_bg_overlay_opacity,
+          dynamic_bg_blur:
+            cfg.dynamic_bg_blur ?? DEFAULT_CONFIG.dynamic_bg_blur,
+          dynamic_bg_muted:
+            cfg.dynamic_bg_muted ?? DEFAULT_CONFIG.dynamic_bg_muted,
+          dynamic_bg_volume:
+            cfg.dynamic_bg_volume ?? DEFAULT_CONFIG.dynamic_bg_volume,
           force_unlocker_type:
             (cfg.force_unlocker_type as AppConfig["force_unlocker_type"]) ||
             DEFAULT_CONFIG.force_unlocker_type,

@@ -12,11 +12,16 @@ export interface SidebarItemConfig {
 export interface AppConfig {
   theme: "light" | "dark" | "auto";
   accent_color: "black" | "blue" | "purple" | "green" | "orange" | "red" | "pink";
-  window_effect: "none" | "acrylic" | "mica" | "custom";
+  window_effect: "none" | "acrylic" | "mica" | "custom" | "dynamic";
   font_size: "small" | "medium" | "large";
   custom_bg_path: string;
   custom_bg_overlay_opacity: number;
   custom_bg_blur: number;
+  dynamic_bg_path: string;
+  dynamic_bg_overlay_opacity: number;
+  dynamic_bg_blur: number;
+  dynamic_bg_muted: boolean;
+  dynamic_bg_volume: number;
   force_unlocker_type: "auto" | "opensteamtools" | "steamtools" | "greenluma";
   language: "system" | Language;
   account_notes: Record<string, string>;
@@ -49,6 +54,11 @@ export const DEFAULT_CONFIG: AppConfig = {
   custom_bg_path: "",
   custom_bg_overlay_opacity: 0.4,
   custom_bg_blur: 0,
+  dynamic_bg_path: "",
+  dynamic_bg_overlay_opacity: 0.4,
+  dynamic_bg_blur: 0,
+  dynamic_bg_muted: true,
+  dynamic_bg_volume: 0.5,
   force_unlocker_type: "auto",
   language: "system",
   account_notes: {},
@@ -152,6 +162,11 @@ export function useConfig() {
         custom_bg_path: cfg.custom_bg_path ?? DEFAULT_CONFIG.custom_bg_path,
         custom_bg_overlay_opacity: cfg.custom_bg_overlay_opacity ?? DEFAULT_CONFIG.custom_bg_overlay_opacity,
         custom_bg_blur: cfg.custom_bg_blur ?? DEFAULT_CONFIG.custom_bg_blur,
+        dynamic_bg_path: cfg.dynamic_bg_path ?? DEFAULT_CONFIG.dynamic_bg_path,
+        dynamic_bg_overlay_opacity: cfg.dynamic_bg_overlay_opacity ?? DEFAULT_CONFIG.dynamic_bg_overlay_opacity,
+        dynamic_bg_blur: cfg.dynamic_bg_blur ?? DEFAULT_CONFIG.dynamic_bg_blur,
+        dynamic_bg_muted: cfg.dynamic_bg_muted ?? DEFAULT_CONFIG.dynamic_bg_muted,
+        dynamic_bg_volume: cfg.dynamic_bg_volume ?? DEFAULT_CONFIG.dynamic_bg_volume,
         force_unlocker_type: (cfg.force_unlocker_type as AppConfig["force_unlocker_type"]) || DEFAULT_CONFIG.force_unlocker_type,
         language: (cfg.language as AppConfig["language"]) || DEFAULT_CONFIG.language,
         account_notes: (cfg.account_notes as Record<string, string>) || DEFAULT_CONFIG.account_notes,

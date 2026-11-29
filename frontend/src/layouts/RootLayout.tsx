@@ -4,10 +4,10 @@ import TitleBar from "@/components/TitleBar";
 import UpdateDialog from "@/components/UpdateDialog";
 import WinUIContentDialog, { useWinUIDialog } from "@/components/WinUIContentDialog";
 import { useConfig } from "@/hooks/useConfig";
-import { GetCustomBackgroundBase64, CheckForUpdate } from "../../bindings/FluentInstallWails/internal/app/app";
+import { GetCustomBackgroundBase64, GetDynamicBackgroundURL, CheckForUpdate } from "../../bindings/FluentInstallWails/internal/app/app";
 import type { UpdateCheckResult } from "../../bindings/FluentInstallWails/internal/app/models";
 import { Events } from "@wailsio/runtime";
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { createPortal } from "react-dom";
@@ -30,6 +30,8 @@ export default function RootLayout() {
   const navigate = useNavigate();
   const { dialog: globalDialog, handleClose: handleDialogClose } = useWinUIDialog();
   const [customBg, setCustomBg] = useState<string>("");
+  const [dynamicBgUrl, setDynamicBgUrl] = useState<string>("");
+  const dynamicVideoRef = useRef<HTMLVideoElement | null>(null);
   const [dragging, setDragging] = useState(false);
   const [dropToast, setDropToast] = useState<{ type: "success" | "error" | "info"; message: string } | null>(null);
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
@@ -37,6 +39,7 @@ export default function RootLayout() {
   const startupRedirectedRef = useRef(false);
 
   const showCustomBg = loaded && config.window_effect === "custom";
+  const showDynamicBg = loaded && config.window_effect === "dynamic";
   const isNone = loaded && config.window_effect === "none";
   const isAcrylic = loaded && config.window_effect === "acrylic";
   const isMica = loaded && config.window_effect === "mica";
@@ -63,6 +66,50 @@ export default function RootLayout() {
       cancelled = true;
     };
   }, [showCustomBg, config.custom_bg_path]);
+
+  // Resolve the dynamic wallpaper stream URL when the effect is active.
+  useEffect(() => {
+    if (!showDynamicBg) {
+      setDynamicBgUrl("");
+      return;
+    }
+    let cancelled = false;
+    GetDynamicBackgroundURL().then((url) => {
+      if (!cancelled) setDynamicBgUrl(url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [showDynamicBg, config.dynamic_bg_path]);
+
+  // Keep the video element in sync with the saved audio settings.
+  useEffect(() => {
+    const video = dynamicVideoRef.current;
+    if (!video) return;
+    video.volume = Math.max(0, Math.min(1, config.dynamic_bg_volume));
+    video.muted = config.dynamic_bg_muted;
+    video.play().catch(() => {
+      /* autoplay may be blocked until the user interacts */
+    });
+  }, [dynamicBgUrl, config.dynamic_bg_muted, config.dynamic_bg_volume]);
+
+  // Pause the wallpaper while the window is hidden to save resources.
+  useEffect(() => {
+    if (!showDynamicBg) return;
+    const handleVisibility = () => {
+      const video = dynamicVideoRef.current;
+      if (!video) return;
+      if (document.hidden) {
+        video.pause();
+      } else {
+        video.play().catch(() => {
+          /* ignore */
+        });
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
+  }, [showDynamicBg, dynamicBgUrl]);
 
   // Listen for backend drag-drop results and link drops.
   useEffect(() => {
@@ -163,6 +210,14 @@ export default function RootLayout() {
   return (
     <div
       className="h-screen flex flex-col overflow-hidden select-none bg-transparent"
+      style={
+        showDynamicBg
+          ? ({
+              "--dynamic-bg-alpha": config.dynamic_bg_overlay_opacity,
+              "--dynamic-bg-blur": `${config.dynamic_bg_blur}px`,
+            } as CSSProperties)
+          : undefined
+      }
       data-file-drop-target
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
@@ -189,15 +244,42 @@ export default function RootLayout() {
         </>
       )}
 
-      <TitleBar useMainBackground={isNone} />
+      {showDynamicBg && (
+        <>
+          {dynamicBgUrl && (
+            <video
+              ref={dynamicVideoRef}
+              src={dynamicBgUrl}
+              autoPlay
+              loop
+              playsInline
+              muted={config.dynamic_bg_muted}
+              className="fixed inset-0 -z-30 w-full h-full object-cover pointer-events-none"
+              style={{
+                filter: `blur(${config.dynamic_bg_blur}px)`,
+                transform: "scale(1.1)",
+                transformOrigin: "center",
+              }}
+            />
+          )}
+          <div
+            className="fixed inset-0 -z-10 bg-black pointer-events-none"
+            style={{ opacity: config.dynamic_bg_overlay_opacity }}
+          />
+        </>
+      )}
+
+      <TitleBar useMainBackground={isNone} useDynamicBg={showDynamicBg} />
       <div className="flex-1 flex overflow-hidden relative">
-        <AppSidebar useMainBackground={isNone} />
+        <AppSidebar useMainBackground={isNone} useDynamicBg={showDynamicBg} />
         <div
           className={cn(
             "relative flex flex-col flex-1 overflow-hidden border border-white/30 dark:border-white/10 border-b-0 border-l-0 border-t-0 ml-20 h-full",
             isNone
               ? "bg-[var(--main-background)]"
-              : "bg-white/50 dark:bg-black/50 backdrop-blur-xl"
+              : showDynamicBg
+                ? "bg-white/[var(--dynamic-bg-alpha)] dark:bg-black/[var(--dynamic-bg-alpha)] backdrop-blur-[var(--dynamic-bg-blur)]"
+                : "bg-white/50 dark:bg-black/50 backdrop-blur-xl"
           )}
         >
           <main className="flex-1 w-full h-full overflow-y-auto custom-scrollbar">

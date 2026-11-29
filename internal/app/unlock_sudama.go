@@ -214,7 +214,7 @@ func (ctx *unlockContext) getCachedSudamaKeys() (map[string]string, error) {
 			cacheTime := time.Unix(int64(cache.Timestamp), 0)
 			updateMode := ctx.a.config.Get().ManifestSourceUpdateMode
 			if updateMode == "never" {
-				ctx.logf("使用本地缓存的密钥库 (更新模式: 永不更新)", cacheTime.Format("2006-01-02 15:04:05"))
+				ctx.logf("使用本地缓存的密钥库 (更新模式: 永不更新, 缓存时间: %s)", cacheTime.Format("2006-01-02 15:04:05"))
 				return normalizeStringMap(cache.Data), nil
 			}
 			if time.Since(cacheTime) < 24*time.Hour {
