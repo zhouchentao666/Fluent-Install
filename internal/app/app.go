@@ -107,7 +107,6 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 			a.app.Event.Emit("game:cover:updated", map[string]string{
 				"appid":     appid,
 				"coverPath": localPath,
-				"coverUrl":  a.coverURL(appid),
 			})
 		}
 	}
@@ -285,14 +284,6 @@ func (a *App) GetGameCoverPath(appid string) string {
 	return a.games.getGameCoverPath(appid)
 }
 
-// GetGameCoverURL returns a loopback HTTP URL that streams the locally cached
-// cover for the AppID. Using an HTTP URL (instead of a base64 data URL) keeps
-// the image payload out of the frontend JS heap; the WebView decodes and caches
-// it in its own image cache. An empty string means no cover is cached yet.
-func (a *App) GetGameCoverURL(appid string) string {
-	return a.coverURL(appid)
-}
-
 // GetGameCoverBase64 returns the cached cover image as a base64 data URL.
 // If the cover has not been downloaded yet, it returns an empty string.
 func (a *App) GetGameCoverBase64(appid string) string {
@@ -308,10 +299,8 @@ func (a *App) GetGameCoverBase64(appid string) string {
 }
 
 // EnsureGameCover downloads the cover for the given appid (using multiple CDN
-// nodes plus the Xiaoheihe domestic source) and returns a loopback HTTP URL
-// that streams the cached file. An empty string means the cover could not be
-// fetched. A base64 data URL is used only as a defensive fallback when the
-// loopback streaming server is unavailable.
+// nodes plus the Xiaoheihe domestic source) and returns it as a base64 data URL.
+// An empty string means the cover could not be fetched.
 func (a *App) EnsureGameCover(appid string) string {
 	appid = strings.TrimSpace(appid)
 	if appid == "" {
@@ -321,9 +310,6 @@ func (a *App) EnsureGameCover(appid string) string {
 	if localPath := a.games.ensureCover(client, appid); localPath != "" {
 		if a.games.coverSub != nil {
 			a.games.coverSub(appid, localPath)
-		}
-		if u := a.coverURL(appid); u != "" {
-			return u
 		}
 		if data, err := os.ReadFile(localPath); err == nil {
 			return coverDataURL(data)
