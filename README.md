@@ -63,3 +63,9 @@ bin/FluentInstall-3.0.4-amd64-installer.exe
 ```
 
 Installer metadata (name, version, copyright) is read from `build/config.yml`.
+
+## License
+
+This project is licensed under the [GNU General Public License v3.0 (GPL-3.0)](./LICENSE).
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
