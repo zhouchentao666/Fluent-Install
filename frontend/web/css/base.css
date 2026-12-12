@@ -1,0 +1,108 @@
+/* ============================================================
+   base.css —— 基础重置、排版、动效与工具类
+   ============================================================ */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body { height: 100%; }
+
+body {
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui,
+               -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 0.8125rem;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+button, input, select, textarea { font-family: inherit; font-size: inherit; }
+button { border: none; background: none; color: inherit; cursor: pointer; }
+input, select, textarea { color: inherit; }
+a { color: var(--accent); text-decoration: none; }
+svg { flex-shrink: 0; }
+
+/* 细滚动条（对齐原工程 custom-scrollbar） */
+.custom-scrollbar, .content, .combo-pop, .dialog, .log-body, .menu-pop {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(128,128,128,0.35) transparent;
+}
+.custom-scrollbar::-webkit-scrollbar,
+.content::-webkit-scrollbar,
+.combo-pop::-webkit-scrollbar,
+.dialog::-webkit-scrollbar,
+.log-body::-webkit-scrollbar { width: 6px; height: 6px; }
+.custom-scrollbar::-webkit-scrollbar-thumb,
+.content::-webkit-scrollbar-thumb,
+.combo-pop::-webkit-scrollbar-thumb,
+.dialog::-webkit-scrollbar-thumb,
+.log-body::-webkit-scrollbar-thumb { background: rgba(128,128,128,0.3); border-radius: 4px; }
+.custom-scrollbar::-webkit-scrollbar-thumb:hover,
+.content::-webkit-scrollbar-thumb:hover { background: rgba(128,128,128,0.55); }
+
+/* ---------- 动效 ---------- */
+/* WinUI EntranceNavigationTransitionInfo：内容从下方 140px 滑入 + 淡入 */
+@keyframes entrance {
+  0% { opacity: 0; transform: translateY(140px); }
+  33.33% { opacity: 0; transform: translateY(140px); }
+  33.34% { opacity: 1; transform: translateY(140px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes flyout-enter {
+  from { opacity: 0; transform: translateY(-4px) scaleY(0.96); }
+  to { opacity: 1; transform: translateY(0) scaleY(1); }
+}
+@keyframes popIn { from { opacity: 0; transform: scale(0.94) translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes toggleThumbPulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); }
+  35% { transform: translate(-50%, -50%) scale(1.32); }
+}
+@keyframes chevron-press {
+  from { transform: translateY(0); animation-timing-function: cubic-bezier(0.167, 0.167, 0.65, 1); }
+  to { transform: translateY(1.875px); }
+}
+@keyframes chevron-release {
+  0% { transform: translateY(1.875px); animation-timing-function: cubic-bezier(0.55, 0, 0.75, 1); }
+  27.778% { transform: translateY(-0.75px); animation-timing-function: cubic-bezier(0.35, 0, 0, 1); }
+  100% { transform: translateY(0); }
+}
+@keyframes menu-press { from { transform: scaleX(1); } to { transform: scaleX(0.521); } }
+@keyframes menu-release {
+  0% { transform: scaleX(0.521); }
+  42% { transform: scaleX(1.048); }
+  100% { transform: scaleX(1); }
+}
+.animate-spin { animation: spin 0.9s linear infinite; }
+
+/* ---------- 工具类 ---------- */
+.row { display: flex; align-items: center; }
+.col { display: flex; flex-direction: column; }
+.row-top { display: flex; align-items: flex-start; }
+.wrap { flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+.spacer { flex: 1; }
+.gap-4 { gap: 4px; } .gap-6 { gap: 6px; } .gap-8 { gap: 8px; }
+.gap-10 { gap: 10px; } .gap-12 { gap: 12px; } .gap-16 { gap: 16px; }
+.gap-20 { gap: 20px; }
+.muted { color: var(--text-secondary); }
+.small { font-size: 0.75rem; }
+.tiny { font-size: 0.6875rem; }
+.strong { font-weight: 600; }
+.mono { font-family: Consolas, "Cascadia Code", "SFMono-Regular", Menlo, monospace; font-variant-numeric: tabular-nums; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hidden { display: none !important; }
+.divider { height: 1px; background: var(--border); margin: 12px 0; }
+.hr-v { width: 1px; align-self: stretch; background: var(--border); }
+.stack { display: flex; flex-direction: column; gap: 14px; }
+.stack-tight { display: flex; flex-direction: column; gap: 8px; }
+.center { display: flex; align-items: center; justify-content: center; }
+.mt-8 { margin-top: 8px; } .mt-12 { margin-top: 12px; } .mt-16 { margin-top: 16px; }
+.mb-8 { margin-bottom: 8px; } .mb-12 { margin-bottom: 12px; } .mb-16 { margin-bottom: 16px; }
+.nowrap { white-space: nowrap; }
+.max-720 { max-width: 720px; }
+.max-900 { max-width: 900px; }
+.max-1100 { max-width: 1100px; }

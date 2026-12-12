@@ -17,8 +17,8 @@ dev_mode:
     dir:
       - .git
       - node_modules
-      - frontend
       - bin
+      # frontend/web 已被 //go:embed 嵌入，需要监听它的改动以触发重新构建
     file:
       - .DS_Store
       - .gitignore
@@ -32,8 +32,6 @@ dev_mode:
   executes:
     - cmd: wails3 build DEV=true
       type: blocking
-    - cmd: wails3 task common:dev:frontend
-      type: background
     - cmd: wails3 task run
       type: primary
 

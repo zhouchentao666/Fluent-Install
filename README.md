@@ -6,9 +6,22 @@ FluentInstall is a modern Steam game management tool with a Fluent Design inspir
 
 You can configure the project by editing `build/config.yml`. More information about the project settings can be found here: https://wails.io/docs/reference/project-config
 
+## Frontend
+
+The UI is a dependency-free static site in `frontend/web` (plain HTML, CSS and JavaScript — no npm, Vite or build step):
+
+- `index.html` loads the CSS layers and the IIFE page modules.
+- `js/backend.js` is the only ES module and the only layer that touches the Wails runtime and generated bindings (`frontend/web/bindings`).
+- Pages register themselves with `FI.router.register(id, { render })`; all data and actions go through `FI.backend.call(...)` and `FI.backend.on(...)`.
+- The whole folder is embedded into the executable with `//go:embed all:frontend/web` and served by `application.BundledAssetFileServer`.
+
 ## Live Development
 
-To run in live development mode, run `wails3 dev -config ./build/config.yml` in the project directory. This will run a Vite development server that will provide very fast hot reload of your frontend changes.
+To run in live development mode, run `wails3 dev -config ./build/config.yml` in the project directory. The frontend is a dependency-free static site (plain HTML/CSS/JS) in `frontend/web` with no npm/Vite build step; it is embedded into the Go binary via `//go:embed all:frontend/web` and served through Wails' bundled asset server. After changing Go service methods, refresh the generated JS bindings with:
+
+```bash
+wails3 generate bindings -b -d frontend/web/bindings -clean=false
+```
 
 ## Building
 
@@ -29,24 +42,13 @@ The project uses NSIS to create a Windows installer.
 
 ### Build the installer
 
-Run the provided PowerShell script from the `fluentinstallwails` directory:
-
-```powershell
-.\scripts\build-installer.ps1
-```
-
-By default this builds a machine-wide (admin) installer for `amd64`. You can change the scope and architecture:
-
-```powershell
-.\scripts\build-installer.ps1 -InstallScope user -Arch amd64
-```
-
-Or use the npm script from the `frontend` directory:
+Run the packaging task from the project directory:
 
 ```bash
-cd frontend
-npm run build:installer
+wails3 task windows:package
 ```
+
+By default this builds a machine-wide (admin) installer for `amd64`.
 
 ### Output
 

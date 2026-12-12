@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="ui-win11" data-mode="light" data-mode-setting="auto" data-accent="blue" data-font="medium" data-effect="acrylic">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="theme-color" content="#f3f3f3" id="metaTheme" />
+<title>FluentInstall</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='2' width='20' height='20' rx='5' fill='%230067c0'/%3E%3Cpath d='M7 8.5h10M7 12h7M7 15.5h4' stroke='white' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E" />
+<!-- 样式按层拆分：主题变量 / 基础 / 布局 / 控件 / 页面 -->
+<link rel="stylesheet" href="css/theme.css" />
+<link rel="stylesheet" href="css/base.css" />
+<link rel="stylesheet" href="css/layout.css" />
+<link rel="stylesheet" href="css/components.css" />
+<link rel="stylesheet" href="css/pages.css" />
+<link rel="stylesheet" href="css/extra.css" />
+</head>
+<body>
+<div class="app">
+
+  <!-- ===== 左侧导航（NavigationView） ===== -->
+  <aside class="sidebar" id="sidebar">
+    <div class="nav-label" id="navAppName">FLUENTINSTALL</div>
+    <nav id="navMain" class="nav-main"></nav>
+    <div class="nav-indicator-track" id="navIndicatorTrack" aria-hidden="true">
+      <span class="nav-indicator" id="navIndicator"></span>
+    </div>
+    <div class="sidebar-foot">
+      <button class="nav-item" id="navRestart" data-act="restart-steam"></button>
+      <button class="theme-action" id="themeSwitch" title="切换主题" aria-label="切换主题"></button>
+    </div>
+  </aside>
+
+  <!-- 窄屏菜单遮罩 -->
+  <div class="nav-scrim" id="navScrim"></div>
+
+  <!-- ===== 主区域 ===== -->
+  <div class="main">
+    <div class="titlebar">
+      <button class="menu-btn" id="menuBtn" aria-label="打开菜单"></button>
+      <span class="app-mark" aria-hidden="true">F</span>
+      <span class="tb-title">FluentInstall</span>
+      <span class="tb-sub"></span>
+      <span class="spacer"></span>
+      <button class="tb-action" id="accountBtn" data-act="open-account" title="切换 Steam 账号" aria-label="切换 Steam 账号"></button>
+      <button class="tb-action" id="aboutBtn" data-act="open-about" title="关于" aria-label="关于"></button>
+      <button class="theme-action" id="themeBtn" title="切换主题" aria-label="切换主题"></button>
+      <div class="win-buttons">
+        <button class="win-btn" data-act="win-min" title="最小化" aria-label="最小化"></button>
+        <button class="win-btn" data-act="win-max" title="最大化" aria-label="最大化"></button>
+        <button class="win-btn win-close" data-act="win-close" title="关闭" aria-label="关闭"></button>
+      </div>
+    </div>
+
+    <div class="content" id="content">
+      <section class="view" id="view-home"></section>
+      <section class="view" id="view-search"></section>
+      <section class="view" id="view-launcher"></section>
+      <section class="view" id="view-resources"></section>
+      <section class="view" id="view-cloudsave"></section>
+      <section class="view" id="view-drm"></section>
+      <section class="view" id="view-achievements"></section>
+      <section class="view" id="view-steamless"></section>
+      <section class="view" id="view-uplay"></section>
+      <section class="view" id="view-donate"></section>
+      <section class="view" id="view-settings"></section>
+    </div>
+
+    <!-- 窄屏底部导航 -->
+    <div class="tabbar" id="tabbar"></div>
+  </div>
+</div>
+
+<!-- ===== 全局 ContentDialog ===== -->
+<div class="scrim" id="dialogScrim">
+  <div class="dialog" id="dialogBox" role="dialog" aria-modal="true"></div>
+</div>
+
+<!-- ===== 全局右键菜单 / 二级子菜单 ===== -->
+<div class="menu-pop" id="contextMenu"></div>
+<div class="menu-pop" id="submenuPop"></div>
+
+<!-- ===== 独立窗口（?view=unlocklog / manifestlog / kernelselect） ===== -->
+<div id="windowRoot" style="display:none"></div>
+
+<!-- ===== 全局 InfoBar Toast ===== -->
+<div class="toast" id="toast"><span class="toast-icon" id="toastIcon"></span><span id="toastMsg"></span></div>
+
+<!-- ===== 拖放提示 ===== -->
+<div class="drop-hint" id="dropHint"></div>
+
+<!--
+  UI 框架文件为普通脚本（IIFE，全局 FI 命名空间）；
+  backend.js 为 ES module：加载 Wails 捆绑运行时与生成的 JS 绑定，
+  就绪后触发 FI.boot() 启动应用。
+-->
+<script src="js/i18n.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/store.js"></script>
+<script src="js/data.js"></script>
+<script src="js/components.js"></script>
+<script src="js/router.js"></script>
+<script src="js/pages.home.js"></script>
+<script src="js/pages.search.js"></script>
+<script src="js/pages.library.js"></script>
+<script src="js/pages.tools.js"></script>
+<script src="js/pages.account.js"></script>
+<script src="js/pages.settings.js"></script>
+<script src="js/windows.js"></script>
+<script src="js/app.js"></script>
+<script type="module" src="js/backend.js"></script>
+</body>
+</html>

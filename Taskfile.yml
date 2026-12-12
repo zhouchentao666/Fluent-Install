@@ -3,8 +3,6 @@ version: '3'
 vars:
   APP_NAME: "FluentInstall"
   BIN_DIR: "bin"
-  PACKAGE_MANAGER: '{{.PACKAGE_MANAGER | default "npm"}}'
-  VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
 
 includes:
   common: ./build/Taskfile.yml
@@ -31,7 +29,7 @@ tasks:
   dev:
     summary: Runs the application in development mode
     cmds:
-      - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
+      - wails3 dev -config ./build/config.yml
 
   setup:docker:
     summary: Builds Docker image for cross-compilation (~800MB download)

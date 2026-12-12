@@ -1,0 +1,217 @@
+/* ============================================================
+   theme.css —— 设计令牌
+   四套 WinUI 主题变量照搬自参考文件《WinUI闹钟.html》，
+   强调色由 js/store.js 通过 html 行内变量覆盖（优先级最高）。
+   ============================================================ */
+
+/* ---------- Win11 浅色 ---------- */
+html.ui-win11[data-mode="light"] {
+  --radius-btn: 4px;
+  --radius-item: 5px;
+  --radius-card: 8px;
+
+  --bg: #f3f3f3;
+  --bg-content: #f9f9f9;
+  --nav-bg: #f3f3f3;
+  --text: #1b1b1b;
+  --text-secondary: #616161;
+  --hover: rgba(0,0,0,0.045);
+  --nav-active: rgba(0,0,0,0.06);
+  --nav-indicator: #0067c0;
+  --border: rgba(0,0,0,0.08);
+  --input-bg: rgba(0,0,0,0.035);
+
+  --btn-bg: #fdfdfd;
+  --btn-bg-hover: #f6f6f6;
+  --btn-bg-active: #ececec;
+  --btn-fn: #f0f0f0;
+  --btn-fn-hover: #e8e8e8;
+  --btn-fn-active: #dddddd;
+
+  --accent: #0067c0;
+  --accent-hover: #1975c5;
+  --accent-active: #3184ce;
+  --accent-soft: rgba(0,103,192,0.12);
+  --accent-text: #ffffff;
+
+  --card: #ffffff;
+  --card-bg: rgba(255,255,255,0.70);
+  --card-stroke: rgba(0,0,0,0.06);
+  --card-hover: #f9f9f9;
+  --shadow: 0 8px 32px rgba(0,0,0,0.18);
+  --scrim: rgba(0,0,0,0.4);
+
+  --topbar-bg: #f3f3f3;
+  --accent-pressed: #005a9e;
+  --toggle-thumb-color: #1f1f1f;
+  --success: #0f7b3f;
+  --warning: #9d5d00;
+  --danger: #c42b1c;
+}
+
+/* ---------- Win11 深色 ---------- */
+html.ui-win11[data-mode="dark"] {
+  --radius-btn: 4px;
+  --radius-item: 5px;
+  --radius-card: 8px;
+
+  --bg: #202020;
+  --bg-content: #272727;
+  --nav-bg: #202020;
+  --text: #ffffff;
+  --text-secondary: #a0a0a0;
+  --hover: rgba(255,255,255,0.06);
+  --nav-active: rgba(255,255,255,0.08);
+  --nav-indicator: #4cc2ff;
+  --border: rgba(255,255,255,0.08);
+  --input-bg: rgba(255,255,255,0.06);
+
+  --btn-bg: #3b3b3b;
+  --btn-bg-hover: #343434;
+  --btn-bg-active: #2c2c2c;
+  --btn-fn: #323232;
+  --btn-fn-hover: #2b2b2b;
+  --btn-fn-active: #242424;
+
+  --accent: #4cc2ff;
+  --accent-hover: #6ed0ff;
+  --accent-active: #8ddaff;
+  --accent-soft: rgba(76,194,255,0.16);
+  --accent-text: #00293f;
+
+  --card: #2b2b2b;
+  --card-bg: rgba(255,255,255,0.0512);
+  --card-stroke: rgba(0,0,0,0.10);
+  --card-hover: #323232;
+  --shadow: 0 8px 32px rgba(0,0,0,0.6);
+  --scrim: rgba(0,0,0,0.6);
+
+  --topbar-bg: #202020;
+  --accent-pressed: #2d8bb8;
+  --toggle-thumb-color: #e6e6e6;
+  --toggle-on-thumb: #101010;
+  --success: #6ccb5f;
+  --warning: #fce100;
+  --danger: #ff99a4;
+}
+
+/* ---------- Win10 浅色 ---------- */
+html.ui-win10[data-mode="light"] {
+  --radius-btn: 0px;
+  --radius-item: 0px;
+  --radius-card: 0px;
+
+  --bg: #e6e6e6;
+  --bg-content: #f2f2f2;
+  --nav-bg: #e6e6e6;
+  --text: #000000;
+  --text-secondary: #6b6b6b;
+  --hover: rgba(0,0,0,0.07);
+  --nav-active: #cccccc;
+  --nav-indicator: #0078d7;
+  --border: rgba(0,0,0,0.12);
+  --input-bg: rgba(0,0,0,0.06);
+
+  --btn-bg: #f2f2f2;
+  --btn-bg-hover: #e6e6e6;
+  --btn-bg-active: #d6d6d6;
+  --btn-fn: #e6e6e6;
+  --btn-fn-hover: #dcdcdc;
+  --btn-fn-active: #cccccc;
+
+  --accent: #0078d7;
+  --accent-hover: #106ebe;
+  --accent-active: #005a9e;
+  --accent-soft: rgba(0,120,215,0.12);
+  --accent-text: #ffffff;
+
+  --card: #ffffff;
+  --card-bg: #ffffff;
+  --card-stroke: rgba(0,0,0,0.12);
+  --card-hover: #f2f2f2;
+  --shadow: 0 8px 32px rgba(0,0,0,0.3);
+  --scrim: rgba(0,0,0,0.4);
+
+  --topbar-bg: #e6e6e6;
+  --accent-pressed: #005a9e;
+  --toggle-thumb-color: #1f1f1f;
+  --success: #0f7b3f;
+  --warning: #9d5d00;
+  --danger: #c42b1c;
+}
+
+/* ---------- Win10 深色 ---------- */
+html.ui-win10[data-mode="dark"] {
+  --radius-btn: 0px;
+  --radius-item: 0px;
+  --radius-card: 0px;
+
+  --bg: #1f1f1f;
+  --bg-content: #272727;
+  --nav-bg: #1f1f1f;
+  --text: #ffffff;
+  --text-secondary: #a0a0a0;
+  --hover: rgba(255,255,255,0.07);
+  --nav-active: #333333;
+  --nav-indicator: #4cc2ff;
+  --border: rgba(255,255,255,0.1);
+  --input-bg: rgba(255,255,255,0.07);
+
+  --btn-bg: #383838;
+  --btn-bg-hover: #444444;
+  --btn-bg-active: #505050;
+  --btn-fn: #2d2d2d;
+  --btn-fn-hover: #383838;
+  --btn-fn-active: #444444;
+
+  --accent: #4cc2ff;
+  --accent-hover: #6ed0ff;
+  --accent-active: #8ddaff;
+  --accent-soft: rgba(76,194,255,0.16);
+  --accent-text: #00293f;
+
+  --card: #2b2b2b;
+  --card-bg: #2b2b2b;
+  --card-stroke: rgba(255,255,255,0.12);
+  --card-hover: #333333;
+  --shadow: 0 8px 32px rgba(0,0,0,0.6);
+  --scrim: rgba(0,0,0,0.6);
+
+  --topbar-bg: #1f1f1f;
+  --accent-pressed: #2d8bb8;
+  --toggle-thumb-color: #e6e6e6;
+  --toggle-on-thumb: #101010;
+  --success: #6ccb5f;
+  --warning: #fce100;
+  --danger: #ff99a4;
+}
+
+/* ---------- 控件派生 token（WinUIonWeb theme.css 语义映射） ---------- */
+:root {
+  --fast-duration: 0.167s;
+  --normal-duration: 0.200s;
+  --fast-out-slow-in: cubic-bezier(0, 0, 0, 1);
+  --accent-base: var(--accent);
+  --toggle-border: var(--border);
+  --toggle-thumb: var(--toggle-thumb-color);
+  --toggle-thumb-hover: var(--toggle-thumb-color);
+  --toggle-on-thumb: #ffffff;
+  --subtle-secondary: rgba(128, 128, 128, 0.24);
+  --subtle-tertiary: rgba(128, 128, 128, 0.36);
+  --subtle-pressed: rgba(128, 128, 128, 0.5);
+  --ctrl-solid-fill: var(--btn-bg);
+  --ctrl-border: var(--border);
+  --success-soft: rgba(15,123,63,0.12);
+  --danger-soft: rgba(196,43,28,0.12);
+  --warning-soft: rgba(157,93,0,0.12);
+  font-size: 16px;
+}
+
+/* 字号档位：正文统一使用 rem，随 html font-size 缩放 */
+html[data-font="small"] { font-size: 14px; }
+html[data-font="medium"] { font-size: 16px; }
+html[data-font="large"] { font-size: 18px; }
+
+/* 深色模式下的开关圆钮反色（与参考文件一致） */
+html.ui-win11[data-mode="dark"] { --toggle-on-thumb: #101010; }
+html.ui-win10[data-mode="dark"] { --toggle-on-thumb: #101010; }

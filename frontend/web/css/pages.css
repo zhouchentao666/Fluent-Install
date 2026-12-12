@@ -1,0 +1,169 @@
+/* ============================================================
+   pages.css —— 各业务视图专属样式
+   游戏库 / 搜索入库 / 资源 / 工具页 / 账号 / 设置
+   ============================================================ */
+
+/* ---------- 游戏封面：纯 CSS 生成，离线可用 ---------- */
+.cover {
+  position: relative; border-radius: var(--radius-btn); overflow: hidden;
+  background: linear-gradient(135deg, var(--c1), var(--c2));
+  display: flex; align-items: flex-end; padding: 8px;
+  color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.45);
+  flex-shrink: 0; user-select: none;
+}
+.cover::after {
+  content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(115deg, rgba(255,255,255,0.09) 0 2px, transparent 2px 12px);
+}
+.cover .cover-name { position: relative; z-index: 1; font-size: 0.6875rem; font-weight: 600; line-height: 1.25; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cover .cover-mark { position: absolute; z-index: 1; top: 6px; left: 8px; font-size: 1.5rem; font-weight: 700; opacity: 0.55; line-height: 1; }
+.cover.cover-sm { width: 62px; height: 34px; }
+.cover.cover-row { width: 92px; height: 44px; }
+.cover.cover-card { width: 100%; height: 108px; }
+.cover.cover-lg { width: 100%; height: 150px; }
+.cover.cover-lg .cover-name { font-size: 0.875rem; }
+
+/* ---------- 主页：列表 / 网格 / 表格视图 ---------- */
+.game-list { display: flex; flex-direction: column; gap: 8px; }
+.game-row {
+  display: flex; align-items: center; gap: 14px; padding: 10px 14px;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card);
+  transition: background-color 0.12s, border-color 0.12s;
+  cursor: context-menu;
+}
+.game-row:hover { background: var(--card-hover); border-color: var(--accent-soft); }
+.game-row.disabled { opacity: 0.55; }
+.game-row .g-info { min-width: 0; flex: 1; }
+.game-row .g-name { font-size: 0.875rem; font-weight: 600; }
+.game-row .g-meta { font-size: 0.6875rem; color: var(--text-secondary); margin-top: 3px; display: flex; gap: 10px; flex-wrap: wrap; }
+.game-row .g-actions { display: flex; gap: 4px; align-items: center; }
+
+.game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.game-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card);
+  overflow: hidden; transition: transform 0.15s, background-color 0.12s, border-color 0.12s;
+  cursor: context-menu;
+}
+.game-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+.game-card .gc-body { padding: 10px 12px 12px; }
+.game-card .gc-name { font-size: 0.8125rem; font-weight: 600; }
+.game-card .gc-meta { font-size: 0.6875rem; color: var(--text-secondary); margin-top: 4px; display: flex; justify-content: space-between; gap: 6px; }
+.game-card.disabled { opacity: 0.55; }
+
+/* ---------- 推荐游戏 ---------- */
+.reco-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.reco-item { cursor: pointer; }
+.reco-item .cover { height: 76px; }
+.reco-item .r-name { font-size: 0.75rem; margin-top: 6px; font-weight: 600; }
+.reco-item .r-id { font-size: 0.6875rem; color: var(--text-secondary); }
+
+/* ---------- 搜索结果卡 ---------- */
+.result-card { display: flex; gap: 14px; align-items: center; padding: 14px 16px; }
+.result-card .cover { width: 130px; height: 68px; }
+.result-card .r-body { flex: 1; min-width: 0; }
+.result-card .r-title { font-size: 0.9375rem; font-weight: 600; }
+.result-card .r-desc { font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px; }
+
+/* ---------- 资源列表 ---------- */
+.res-icon {
+  width: 34px; height: 34px; border-radius: var(--radius-btn);
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--accent-soft); color: var(--accent); flex-shrink: 0;
+}
+.res-icon svg { width: 18px; height: 18px; }
+.res-name { display: flex; align-items: center; gap: 10px; }
+.res-name .rn-title { font-size: 0.8125rem; font-weight: 600; }
+.res-name .rn-sub { font-size: 0.6875rem; color: var(--text-secondary); }
+
+/* ---------- 工具页表单 ---------- */
+.tool-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.tool-form .full { grid-column: 1 / -1; }
+@media (max-width: 760px) { .tool-form { grid-template-columns: 1fr; } }
+.check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0 16px; }
+.step-title { display: flex; align-items: center; gap: 8px; font-size: 0.8125rem; font-weight: 600; margin: 4px 0 10px; }
+.step-no { width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--accent-text); display: inline-flex; align-items: center; justify-content: center; font-size: 0.6875rem; flex-shrink: 0; }
+.input-with-btn { display: flex; gap: 6px; }
+.input-with-btn .text-input { flex: 1; }
+
+/* ---------- 成就页 ---------- */
+.ach-game-list { display: flex; flex-direction: column; gap: 4px; max-height: 560px; overflow-y: auto; }
+.ach-game {
+  display: flex; align-items: center; gap: 10px; padding: 9px 10px;
+  border-radius: var(--radius-item); cursor: pointer; border: 1px solid transparent;
+}
+.ach-game:hover { background: var(--hover); }
+.ach-game.on { background: var(--accent-soft); border-color: var(--accent); }
+.ach-game .ag-name { font-size: 0.8125rem; font-weight: 600; }
+.ach-game .ag-meta { font-size: 0.6875rem; color: var(--text-secondary); }
+.ach-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.ach-row:last-child { border-bottom: none; }
+.ach-row .a-icon { width: 32px; height: 32px; border-radius: 50%; background: var(--input-bg); display: inline-flex; align-items: center; justify-content: center; color: var(--text-secondary); }
+.ach-row.unlocked .a-icon { background: var(--accent-soft); color: var(--accent); }
+.ach-row .a-name { font-size: 0.8125rem; font-weight: 600; }
+.ach-row .a-desc { font-size: 0.6875rem; color: var(--text-secondary); margin-top: 2px; }
+.ach-summary { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--input-bg); border-radius: var(--radius-card); }
+
+/* ---------- 账号盒子 ---------- */
+.account-avatar { width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 600; font-size: 0.75rem; flex-shrink: 0; }
+.note-input { width: 100%; min-width: 130px; height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius-btn); background: var(--input-bg); font-size: 0.75rem; outline: none; }
+.note-input:focus { border-color: var(--accent); }
+
+/* ---------- 捐赠页二维码占位 ---------- */
+.pay-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 720px; }
+@media (max-width: 620px) { .pay-grid { grid-template-columns: 1fr; } }
+.pay-card { padding: 20px; text-align: center; }
+.pay-card .pay-title { font-size: 1rem; font-weight: 600; }
+.qr {
+  width: 168px; height: 168px; margin: 16px auto; padding: 10px;
+  background: #fff; border-radius: var(--radius-card); border: 1px solid var(--border);
+  display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(9, 1fr); gap: 2px;
+  transition: transform 0.2s var(--fast-out-slow-in);
+}
+.pay-card:hover .qr { transform: scale(1.06); }
+.qr i { background: #101010; border-radius: 1px; }
+.qr i.blank { background: transparent; }
+.qr .finder { background: #101010; border: 3px solid #fff; outline: 2px solid #101010; outline-offset: -6px; border-radius: 2px; }
+
+/* ---------- 设置页 ---------- */
+.settings-wrap { max-width: 880px; }
+.accent-swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+.swatch {
+  width: 30px; height: 30px; border-radius: 50%; cursor: pointer;
+  border: 2px solid transparent; box-shadow: 0 0 0 1px var(--border);
+  display: inline-flex; align-items: center; justify-content: center; color: #fff;
+  transition: transform 0.12s;
+}
+.swatch:hover { transform: scale(1.1); }
+.swatch.on { border-color: var(--card); box-shadow: 0 0 0 2px var(--accent); }
+.swatch svg { width: 14px; height: 14px; }
+.sidebar-setting-row {
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px;
+  border: 1px solid var(--card-stroke); border-radius: var(--radius-btn);
+  background: var(--card-bg); margin-top: 6px;
+}
+.sidebar-setting-row .ss-name { flex: 1; font-size: 0.8125rem; }
+.sidebar-setting-row .ss-order { font-size: 0.6875rem; color: var(--text-secondary); width: 26px; text-align: center; }
+.kernel-status { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--card-stroke); border-radius: var(--radius-btn); background: var(--card-bg); }
+.about-logo { width: 54px; height: 54px; border-radius: 12px; background: var(--accent); color: var(--accent-text); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: 700; flex-shrink: 0; }
+.link-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- 详情弹窗 ---------- */
+.detail-head { display: flex; gap: 14px; align-items: flex-start; }
+.detail-head .cover { width: 150px; height: 78px; }
+.detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin-top: 14px; }
+.detail-grid .d-item { padding: 8px 10px; border-radius: var(--radius-btn); background: var(--input-bg); }
+.detail-grid .d-k { font-size: 0.6875rem; color: var(--text-secondary); }
+.detail-grid .d-v { font-size: 0.8125rem; font-weight: 600; margin-top: 2px; word-break: break-all; }
+
+/* ---------- 工具条 ---------- */
+.toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.toolbar .search-box { max-width: 320px; }
+.toolbar-right { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 700px) { .toolbar-right { margin-left: 0; width: 100%; } }
+.hero-banner {
+  padding: 18px 20px; margin-bottom: 16px; border-radius: var(--radius-card);
+  background: linear-gradient(100deg, var(--accent-soft), transparent 70%), var(--card);
+  border: 1px solid var(--card-stroke);
+}
+.hero-banner .h-title { font-size: 1.125rem; font-weight: 600; }
+.hero-banner .h-desc { font-size: 0.8125rem; color: var(--text-secondary); margin-top: 6px; line-height: 1.6; }

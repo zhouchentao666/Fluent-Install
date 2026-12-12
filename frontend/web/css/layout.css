@@ -1,0 +1,210 @@
+/* ============================================================
+   layout.css —— 标题栏、NavigationView、内容区、响应式
+   ============================================================ */
+.app {
+  display: flex;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+  transition: background-color 0.2s;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* ---------- 标题栏 ---------- */
+.titlebar {
+  flex-shrink: 0;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 0 16px;
+  background: var(--topbar-bg);
+  border-bottom: 1px solid var(--border);
+  -webkit-app-region: drag;
+}
+.app-mark {
+  width: 22px; height: 22px; border-radius: 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--accent); color: var(--accent-text);
+  font-size: 0.75rem; font-weight: 700; flex-shrink: 0;
+}
+.titlebar .tb-title { font-size: 0.8125rem; font-weight: 600; color: var(--text); }
+.titlebar .tb-sub { font-size: 0.75rem; color: var(--text-secondary); }
+.titlebar .spacer { flex: 1; }
+.win-buttons { display: flex; height: 100%; -webkit-app-region: no-drag; }
+.win-btn {
+  width: 44px; height: 100%;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--text-secondary);
+  transition: background-color 0.12s, color 0.12s;
+}
+.win-btn:hover { background: var(--hover); color: var(--text); }
+.win-btn.win-close:hover { background: #c42b1c; color: #fff; }
+.win-btn svg { width: 12px; height: 12px; }
+
+/* ---------- 侧边导航 ---------- */
+.sidebar {
+  position: relative;
+  flex-shrink: 0;
+  width: 232px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--nav-bg);
+  padding-top: 12px;
+  border-right: 1px solid var(--border);
+}
+.sidebar .nav-label {
+  font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em;
+  color: var(--text-secondary);
+  padding: 8px 20px 8px;
+}
+.nav-main { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 8px; }
+.nav-group-label { font-size: 0.6875rem; color: var(--text-secondary); padding: 14px 20px 6px; }
+.nav-sep { height: 1px; background: var(--border); margin: 6px 16px; }
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 1px 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-item);
+  font-size: 0.8125rem;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  transition: background-color 0.15s;
+  text-align: left;
+  width: calc(100% - 16px);
+}
+.nav-item svg { width: 18px; height: 18px; flex-shrink: 0; opacity: 0.85; }
+.nav-item:hover { background: var(--hover); }
+.nav-item.active { background: var(--nav-active); }
+.nav-item.active svg { color: var(--accent); opacity: 1; }
+.nav-item .nav-badge {
+  margin-left: auto; font-size: 0.625rem; padding: 1px 6px;
+  border-radius: 10px; background: var(--accent-soft); color: var(--accent);
+}
+.nav-indicator-track {
+  position: absolute; inset: 0;
+  pointer-events: none; overflow: visible; z-index: 3;
+}
+.nav-indicator {
+  position: absolute; left: 8px; top: 0;
+  width: 3px; height: 16px; border-radius: 2px;
+  background: var(--accent); opacity: 0; pointer-events: none;
+  contain: layout paint;
+  will-change: transform, height;
+  transition: opacity 0.2s cubic-bezier(0, 0, 0, 1);
+}
+.nav-indicator.visible { opacity: 1; }
+.sidebar .spacer { flex: 1; }
+.sidebar-foot { padding: 4px 0 10px; display: flex; flex-direction: column; gap: 2px; }
+.sidebar-foot .theme-action { margin: 6px 8px 0; align-self: flex-start; }
+
+.menu-btn { display: none; }
+.nav-scrim { display: none; }
+
+/* ---------- 内容区与视图 ---------- */
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--bg-content);
+  padding: 20px 24px 32px;
+  transition: background-color 0.2s;
+}
+/* 窗口效果：浏览器内用渐变模拟 Mica / Acrylic / 自定义背景 */
+html[data-effect="mica"] .content {
+  background-image: radial-gradient(1100px 420px at 12% -8%, var(--accent-soft), transparent 70%);
+}
+html[data-effect="acrylic"] .content {
+  background-image: radial-gradient(900px 380px at 88% -12%, var(--accent-soft), transparent 72%),
+                    linear-gradient(180deg, var(--hover), transparent 220px);
+}
+html[data-effect="custom"] .content,
+html[data-effect="dynamic"] .content {
+  background-image: linear-gradient(135deg, rgba(0,103,192,0.10), rgba(160,70,200,0.10) 55%, rgba(15,123,63,0.08));
+}
+
+.view { display: none; }
+.view.active { display: block; animation: entrance 0.5s cubic-bezier(0, 0, 0, 1) backwards; }
+.view.active .stagger > *,
+.view.active .card-grid > *,
+.view.active .stat-grid > * {
+  animation: entrance 0.5s cubic-bezier(0, 0, 0, 1) backwards;
+}
+.view.active .stagger > *:nth-child(2), .view.active .card-grid > *:nth-child(2), .view.active .stat-grid > *:nth-child(2) { animation-delay: 0.04s; }
+.view.active .stagger > *:nth-child(3), .view.active .card-grid > *:nth-child(3), .view.active .stat-grid > *:nth-child(3) { animation-delay: 0.08s; }
+.view.active .stagger > *:nth-child(4), .view.active .card-grid > *:nth-child(4), .view.active .stat-grid > *:nth-child(4) { animation-delay: 0.12s; }
+.view.active .stagger > *:nth-child(5), .view.active .card-grid > *:nth-child(5), .view.active .stat-grid > *:nth-child(5) { animation-delay: 0.16s; }
+
+.view-head {
+  display: flex; align-items: baseline; gap: 10px; margin-bottom: 18px; flex-wrap: wrap;
+}
+.view-head h1 { font-size: 1.625rem; font-weight: 600; }
+.view-head .sub { font-size: 0.8125rem; color: var(--text-secondary); }
+.view-head .head-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- 窄屏底部导航 ---------- */
+.tabbar { display: none; flex-shrink: 0; height: 58px; background: var(--card); border-top: 1px solid var(--border); z-index: 50; }
+.tabbar .tab {
+  position: relative; flex: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  font-size: 0.625rem; color: var(--text-secondary); cursor: pointer; user-select: none;
+}
+.tabbar .tab svg { width: 20px; height: 20px; }
+.tabbar .tab.active { color: var(--accent); }
+
+/* ---------- 响应式：窄屏侧栏抽屉 ---------- */
+@media (max-width: 959px) {
+  .sidebar {
+    display: flex; position: fixed; left: 0; top: 0; bottom: 0;
+    width: 260px; z-index: 120;
+    transform: translateX(-100%);
+    transition: transform 0.2s cubic-bezier(0, 0, 0, 1);
+    box-shadow: 8px 0 24px rgba(0,0,0,0.18);
+    overflow-y: auto;
+  }
+  .sidebar.open { transform: translateX(0); }
+  .menu-btn {
+    display: flex; align-items: center; justify-content: center;
+    width: 36px; height: 34px; padding: 0;
+    border-radius: 4px; color: var(--text); flex-shrink: 0;
+    transition: background var(--fast-duration) var(--fast-out-slow-in);
+  }
+  .menu-btn:hover { background: var(--hover); }
+  .menu-btn:active { background: var(--nav-active); }
+  .menu-btn .menu-icon { width: 16px; height: 16px; display: block; }
+  .menu-btn .menu-icon.pressing { animation: menu-press 0.15s cubic-bezier(0.167,0.167,0,1) forwards; }
+  .menu-btn .menu-icon.releasing { animation: menu-release 0.317s cubic-bezier(0.35,0,0,1) forwards; }
+  .nav-scrim {
+    display: block; position: fixed; inset: 0; z-index: 110;
+    background: rgba(0,0,0,0.4); opacity: 0; pointer-events: none;
+    transition: opacity 0.2s cubic-bezier(0,0,0,1);
+  }
+  .nav-scrim.show { opacity: 1; pointer-events: auto; }
+  .app { flex-direction: column; }
+  .content { padding: 14px 14px 24px; }
+  .view-head h1 { font-size: 1.375rem; }
+  .dialog { width: 100%; max-width: none; max-height: 92dvh; border-radius: 10px 10px 0 0; align-self: flex-end; }
+  .scrim { align-items: flex-end; }
+  .titlebar { padding-left: 10px; }
+  .titlebar .tb-sub { display: none; }
+  .win-buttons .win-btn { width: 38px; }
+}
+@media (max-width: 560px) {
+  .view-head .head-actions { width: 100%; margin-left: 0; }
+  .titlebar .tb-sub { display: none; }
+}

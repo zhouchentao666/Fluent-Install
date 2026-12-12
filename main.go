@@ -10,7 +10,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-//go:embed all:frontend/dist
+//go:embed all:frontend/web
 var assets embed.FS
 
 // 下列资源必须在模块根目录声明（//go:embed 只能引用当前目录及子目录），
@@ -104,7 +104,7 @@ func main() {
 			application.NewService(a),
 		},
 		Assets: application.AssetOptions{
-			Handler: application.AssetFileServerFS(assets),
+			Handler: application.BundledAssetFileServer(assets),
 		},
 	})
 
