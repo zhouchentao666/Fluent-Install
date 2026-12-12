@@ -26,7 +26,6 @@ type App struct {
 	games        *gameBackend
 	config       *configManager
 	accounts     *steamAccountManager
-	accountBox   *accountBoxManager
 	launcher     *launcherService
 	onlinefix    *onlineFixService
 	resources    *resourceBackend
@@ -51,7 +50,6 @@ func NewApp() *App {
 		games:        newGameBackend(cfg),
 		config:       cfg,
 		accounts:     newSteamAccountManager(),
-		accountBox:   newAccountBoxManager(),
 		launcher:     newLauncherService(),
 		onlinefix:    newOnlineFixService(cfg),
 		resources:    newResourceBackend(),

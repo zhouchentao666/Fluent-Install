@@ -62,7 +62,6 @@ export default function AppSidebar({ useMainBackground = false, useDynamicBg = f
   const allFeatureItems: MenuItem[] = [
     { id: "launcher", title: t("launcher", lang), url: "/launcher", icon: Games20Regular, activeIcon: Games20Filled },
     { id: "resources", title: t("resources", lang), url: "/resources", icon: Library20Regular, activeIcon: Library20Filled },
-    { id: "accountbox", title: t("account_box", lang), url: "/accountbox", icon: Cloud20Regular, activeIcon: Cloud20Filled },
     { id: "cloudsave", title: t("cloud_save", lang), url: "/cloudsave", icon: Cloud20Regular, activeIcon: Cloud20Filled },
     { id: "drm", title: t("drm", lang), url: "/drm", icon: Certificate20Regular, activeIcon: Certificate20Filled },
     { id: "achievements", title: t("achievements", lang), url: "/achievements", icon: Trophy20Regular, activeIcon: Trophy20Filled },

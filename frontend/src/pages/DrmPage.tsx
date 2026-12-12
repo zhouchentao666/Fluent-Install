@@ -1,16 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import {
-  DecryptCwFile,
-  DownloadCwByAuthCode,
-  SelectCwFile,
+  ParseTicketsTxt,
   SelectGameExecutable,
   AuthorizeGbeMode,
   AuthorizeGlMode,
   AuthorizeOstMode,
   FixE0Error,
-  ExtractAuthCode,
-  ExtractCwFile,
   ExtractDenuvoTicket,
   CancelDenuvoExtract,
   ImportDenuvoTicket,
@@ -24,9 +20,7 @@ import { t } from "@/i18n";
 import {
   AlertTriangle,
   CheckCircle2,
-  CloudDownload,
   Download,
-  ExternalLink,
   FileKey2,
   FileText,
   FolderOpen,
@@ -35,9 +29,7 @@ import {
   ListChecks,
   Loader2,
   RefreshCw,
-  Save,
   ShieldCheck,
-  Tag,
   Trash2,
   Upload,
   Wrench,
@@ -47,15 +39,11 @@ import {
 
 // ── 类型（与后端模型对应） ──────────────────────────────────────────────────
 
-interface CwInfo {
+interface DrmAuthInfo {
   appid: number;
   steam_id: number;
-  valid_from: string;
-  valid_to: string;
   ticket_b64: string;
   encrypted_ticket_b64: string;
-  raw_dlcs: string;
-  has_lua: boolean;
 }
 
 interface DrmResult {
@@ -300,22 +288,20 @@ export default function DrmPage() {
 
   const [activeTab, setActiveTab] = useState<TabKey>("plain");
 
-  // 各标签页独立的 CW 结果（解密后填充）
-  const [gbeCw, setGbeCw] = useState<CwInfo | null>(null);
-  const [glCw, setGlCw] = useState<CwInfo | null>(null);
-  const [ostCw, setOstCw] = useState<CwInfo | null>(null);
-  // 供 e0 修复使用的共享结果（任一标签页解密后更新）
-  const [e0Cw, setE0Cw] = useState<CwInfo | null>(null);
+  // 各标签页独立的 tickets.txt 解析结果
+  const [gbeInfo, setGbeInfo] = useState<DrmAuthInfo | null>(null);
+  const [glInfo, setGlInfo] = useState<DrmAuthInfo | null>(null);
+  const [ostInfo, setOstInfo] = useState<DrmAuthInfo | null>(null);
+  // 供 e0 修复使用的共享结果（任一标签页解析后更新）
+  const [e0Info, setE0Info] = useState<DrmAuthInfo | null>(null);
 
   // 路径与输入
-  const [gbeCwPath, setGbeCwPath] = useState("");
-  const [glCwPath, setGlCwPath] = useState("");
-  const [ostCwPath, setOstCwPath] = useState("");
+  const [gbeTicketsPath, setGbeTicketsPath] = useState("");
+  const [glTicketsPath, setGlTicketsPath] = useState("");
+  const [ostTicketsPath, setOstTicketsPath] = useState("");
   const [gbeExePath, setGbeExePath] = useState("");
   const [gbeDlc, setGbeDlc] = useState("");
-  const [gbeUseLua, setGbeUseLua] = useState(false);
-  const [authCode, setAuthCode] = useState("");
-  const [extractAppid, setExtractAppid] = useState("");
+  const [glDlc, setGlDlc] = useState("");
 
   // 明文授权
   const [plainAppid, setPlainAppid] = useState("");
@@ -335,7 +321,6 @@ export default function DrmPage() {
   const [gbeBusy, setGbeBusy] = useState(false);
   const [glBusy, setGlBusy] = useState(false);
   const [ostBusy, setOstBusy] = useState(false);
-  const [extBusy, setExtBusy] = useState(false);
 
   // 日志
   const [plainLogs, setPlainLogs] = useState<LogLine[]>([]);
@@ -393,52 +378,38 @@ export default function DrmPage() {
     if (ref) ref.scrollTop = ref.scrollHeight;
   }, [plainLogs, gbeLogs, glLogs, ostLogs, extLogs, activeTab]);
 
-  // ── 解密 / 下载 ──────────────────────────────────────────────────────────
-  const browseCw = async (setter: (p: string) => void) => {
-    const path = await SelectCwFile();
-    if (path) setter(path);
-  };
-
-  const decryptCw = async (
+  // ── 明文 tickets.txt 解析（GBE / GL / OST 数据源） ─────────────────────────
+  const parseTickets = async (
     path: string,
-    setter: (c: CwInfo | null) => void,
+    setInfo: (c: DrmAuthInfo | null) => void,
     logFn: (m: string) => void
   ) => {
     if (!path) {
-      logFn(`⚠ ${t("drm_tip_select_cw", lang)}`);
+      logFn(`⚠ ${t("drm_tip_select_tickets", lang)}`);
       return;
     }
     try {
-      const info = (await DecryptCwFile(path)) as CwInfo | null;
+      const info = (await ParseTicketsTxt(path)) as DrmAuthInfo | null;
       if (!info) throw new Error("null");
-      setter(info);
-      setE0Cw(info);
-      logFn(`✅ ${t("drm_decrypt", lang)}: AppID ${info.appid}, SteamID ${info.steam_id}`);
-      logFn(`   ${t("drm_valid_from", lang)}: ${info.valid_from}  |  ${t("drm_valid_to", lang)}: ${info.valid_to}`);
+      setInfo(info);
+      setE0Info(info);
+      logFn(`✅ ${t("drm_parse", lang)}: AppID ${info.appid}, SteamID ${info.steam_id}`);
     } catch (err) {
-      logFn(`❌ ${t("drm_decrypt_failed", lang)}: ${String(err)}`);
+      setInfo(null);
+      logFn(`❌ ${t("drm_parse_failed", lang)}: ${String(err)}`);
     }
   };
 
-  const downloadByCode = async (
-    code: string,
-    setter: (c: CwInfo | null) => void,
+  const pickAndParseTickets = async (
+    setPath: (p: string) => void,
+    setInfo: (c: DrmAuthInfo | null) => void,
     logFn: (m: string) => void
   ) => {
-    if (!code.trim()) {
-      logFn(`⚠ ${t("drm_tip_enter_code", lang)}`);
-      return;
-    }
-    try {
-      const info = (await DownloadCwByAuthCode(code.trim())) as CwInfo | null;
-      if (!info) throw new Error("null");
-      setter(info);
-      setE0Cw(info);
-      logFn(`✅ ${t("drm_download_decrypt", lang)}: AppID ${info.appid}`);
-      logFn(`   ${t("drm_valid_from", lang)}: ${info.valid_from}  |  ${t("drm_valid_to", lang)}: ${info.valid_to}`);
-    } catch (err) {
-      logFn(`❌ ${t("drm_download_failed", lang)}: ${String(err)}`);
-    }
+    const path = await PickDenuvoTicketsFile();
+    if (!path) return;
+    setPath(path);
+    setInfo(null);
+    await parseTickets(path, setInfo, logFn);
   };
 
   const browseGbeExe = async () => {
@@ -642,8 +613,8 @@ export default function DrmPage() {
 
   // ── 授权 ──────────────────────────────────────────────────────────────────
   const authorizeGbe = async () => {
-    if (!gbeCw) {
-      log(setGbeLogs, `⚠ ${t("drm_tip_decrypt_first", lang)}`);
+    if (!gbeInfo) {
+      log(setGbeLogs, `⚠ ${t("drm_tip_parse_first", lang)}`);
       return;
     }
     if (!gbeExePath) {
@@ -652,7 +623,7 @@ export default function DrmPage() {
     }
     setGbeBusy(true);
     try {
-      const res = (await AuthorizeGbeMode(gbeCw, gbeExePath, gbeDlc, gbeUseLua)) as DrmResult;
+      const res = (await AuthorizeGbeMode(gbeInfo, gbeExePath, gbeDlc)) as DrmResult;
       log(setGbeLogs, res.message);
     } catch (err) {
       log(setGbeLogs, `❌ ${t("drm_auth_failed", lang)}: ${String(err)}`);
@@ -662,13 +633,13 @@ export default function DrmPage() {
   };
 
   const authorizeGl = async () => {
-    if (!glCw) {
-      log(setGlLogs, `⚠ ${t("drm_tip_decrypt_first", lang)}`);
+    if (!glInfo) {
+      log(setGlLogs, `⚠ ${t("drm_tip_parse_first", lang)}`);
       return;
     }
     setGlBusy(true);
     try {
-      const res = (await AuthorizeGlMode(glCw)) as DrmResult;
+      const res = (await AuthorizeGlMode(glInfo, glDlc)) as DrmResult;
       log(setGlLogs, res.message);
     } catch (err) {
       log(setGlLogs, `❌ ${t("drm_auth_failed", lang)}: ${String(err)}`);
@@ -678,13 +649,13 @@ export default function DrmPage() {
   };
 
   const authorizeOst = async () => {
-    if (!ostCw) {
-      log(setOstLogs, `⚠ ${t("drm_tip_decrypt_first", lang)}`);
+    if (!ostInfo) {
+      log(setOstLogs, `⚠ ${t("drm_tip_parse_first", lang)}`);
       return;
     }
     setOstBusy(true);
     try {
-      const res = (await AuthorizeOstMode(ostCw)) as DrmResult;
+      const res = (await AuthorizeOstMode(ostInfo)) as DrmResult;
       log(setOstLogs, res.message);
     } catch (err) {
       log(setOstLogs, `❌ ${t("drm_auth_failed", lang)}: ${String(err)}`);
@@ -693,48 +664,14 @@ export default function DrmPage() {
     }
   };
 
-  // ── 提取工具 ──────────────────────────────────────────────────────────────
-  const extractAuthCode = async () => {
-    if (!extractAppid.trim() || !/^\d+$/.test(extractAppid.trim())) {
-      log(setExtLogs, `⚠ ${t("drm_tip_valid_appid", lang)}`);
-      return;
-    }
-    setExtBusy(true);
-    log(setExtLogs, `🔄 ${t("drm_extract_appid", lang)} ${extractAppid} ...`);
-    try {
-      const res = (await ExtractAuthCode(Number(extractAppid.trim()))) as DrmResult;
-      log(setExtLogs, res.message);
-    } catch (err) {
-      log(setExtLogs, `❌ ${String(err)}`);
-    } finally {
-      setExtBusy(false);
-    }
-  };
-
-  const extractCwFile = async () => {
-    if (!extractAppid.trim() || !/^\d+$/.test(extractAppid.trim())) {
-      log(setExtLogs, `⚠ ${t("drm_tip_valid_appid", lang)}`);
-      return;
-    }
-    setExtBusy(true);
-    log(setExtLogs, `🔄 ${t("drm_extract_cw", lang)} ${extractAppid} ...`);
-    try {
-      const res = (await ExtractCwFile(Number(extractAppid.trim()))) as DrmResult;
-      log(setExtLogs, res.message);
-    } catch (err) {
-      log(setExtLogs, `❌ ${String(err)}`);
-    } finally {
-      setExtBusy(false);
-    }
-  };
-
+  // ── 工具箱 ────────────────────────────────────────────────────────────────
   const fixE0 = async () => {
-    if (!e0Cw) {
-      log(setExtLogs, `⚠ ${t("drm_tip_decrypt_first", lang)}`);
+    if (!e0Info) {
+      log(setExtLogs, `⚠ ${t("drm_tip_parse_first", lang)}`);
       return;
     }
     try {
-      const res = (await FixE0Error(e0Cw.appid, e0Cw.steam_id)) as DrmResult;
+      const res = (await FixE0Error(e0Info.appid, e0Info.steam_id)) as DrmResult;
       log(setExtLogs, res.message);
     } catch (err) {
       log(setExtLogs, `❌ ${String(err)}`);
@@ -742,94 +679,45 @@ export default function DrmPage() {
   };
 
   // ── 渲染片段 ──────────────────────────────────────────────────────────────
-  const renderCwSource = (
-    cwPath: string,
-    setCwPath: (p: string) => void,
-    setCw: (c: CwInfo | null) => void,
-    logFn: (m: string) => void,
-    withLinks: boolean
+  const renderTicketsSource = (
+    ticketsPath: string,
+    setTicketsPath: (p: string) => void,
+    setInfo: (c: DrmAuthInfo | null) => void,
+    logFn: (m: string) => void
   ) => (
     <Card
       icon={<FileText className="w-4 h-4" />}
       title={t("drm_step1", lang)}
-      desc={t("drm_cw_file_hint", lang)}
+      desc={t("drm_tickets_hint", lang)}
     >
-      <Field label={t("drm_cw_file", lang)}>
+      <Field label="tickets.txt" hint={t("drm_tickets_parse_hint", lang)}>
         <div className="flex items-center gap-2">
           <input
             type="text"
             readOnly
-            value={cwPath}
-            placeholder={t("drm_cw_placeholder", lang)}
-            className={inputCls}
-          />
-          <button type="button" onClick={() => browseCw(setCwPath)} className={btnSecondary}>
-            {t("drm_browse", lang)}
-          </button>
-          <button
-            type="button"
-            onClick={() => decryptCw(cwPath, setCw, logFn)}
-            disabled={!cwPath}
-            className={btnPrimary}
-          >
-            {t("drm_decrypt", lang)}
-          </button>
-        </div>
-      </Field>
-
-      <Field label={t("drm_auth_code", lang)} hint={t("drm_auth_code_hint", lang)}>
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
-            value={authCode}
-            onChange={(e) => setAuthCode(e.target.value)}
-            placeholder={t("drm_auth_code_placeholder", lang)}
+            value={ticketsPath}
+            placeholder={t("drm_plain_tickets_placeholder", lang)}
             className={inputCls}
           />
           <button
             type="button"
-            onClick={() => downloadByCode(authCode, setCw, logFn)}
-            disabled={!authCode.trim()}
+            onClick={() => pickAndParseTickets(setTicketsPath, setInfo, logFn)}
             className={btnPrimary}
           >
-            <CloudDownload className="w-4 h-4" />
-            {t("drm_download_decrypt", lang)}
+            <FileKey2 className="w-4 h-4" />
+            {t("drm_parse", lang)}
           </button>
         </div>
       </Field>
-
-      {withLinks && (
-        <div className="flex items-center gap-4 pt-0.5">
-          <span className="text-xs text-muted-foreground">{t("drm_online_auth", lang)}</span>
-          <a
-            href="https://drm.steam.run"
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-          >
-            {t("drm_link_stool", lang)} <ExternalLink className="w-3 h-3" />
-          </a>
-          <a
-            href="https://steam.sakuranoyuki.de5.net"
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-          >
-            {t("drm_link_sixing", lang)} <ExternalLink className="w-3 h-3" />
-          </a>
-        </div>
-      )}
     </Card>
   );
 
-  const renderInfoCard = (cw: CwInfo | null) => (
+  const renderInfoCard = (info: DrmAuthInfo | null) => (
     <Card icon={<Info className="w-4 h-4" />} title={t("drm_info_title", lang)}>
-      {cw ? (
+      {info ? (
         <div className="flex flex-col gap-1.5">
-          <MetaRow label="AppID" value={String(cw.appid)} />
-          <MetaRow label="SteamID" value={String(cw.steam_id)} />
-          <MetaRow label={t("drm_valid_from", lang)} value={cw.valid_from} mono={false} />
-          <MetaRow label={t("drm_valid_to", lang)} value={cw.valid_to} mono={false} />
+          <MetaRow label="AppID" value={String(info.appid)} />
+          <MetaRow label="SteamID" value={String(info.steam_id)} />
         </div>
       ) : (
         <div className="text-xs text-muted-foreground">-</div>
@@ -842,7 +730,7 @@ export default function DrmPage() {
     { key: "gbe", label: t("drm_tab_gbe", lang), icon: <ShieldCheck className="w-3.5 h-3.5" /> },
     { key: "gl", label: t("drm_tab_gl", lang), icon: <ShieldCheck className="w-3.5 h-3.5" /> },
     { key: "ost", label: t("drm_tab_ost", lang), icon: <ShieldCheck className="w-3.5 h-3.5" /> },
-    { key: "extractor", label: t("drm_tab_extractor", lang), icon: <Wrench className="w-3.5 h-3.5" /> },
+    { key: "extractor", label: t("drm_tab_toolbox", lang), icon: <Wrench className="w-3.5 h-3.5" /> },
   ];
 
   return (
@@ -879,7 +767,7 @@ export default function DrmPage() {
               title={t("drm_plain_extract_card", lang)}
               desc={t("drm_plain_extract_desc", lang)}
             >
-              <Field label={t("drm_extract_appid", lang)} hint={t("drm_plain_extract_hint", lang)}>
+              <Field label={t("appid", lang)} hint={t("drm_plain_extract_hint", lang)}>
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
@@ -1083,8 +971,8 @@ export default function DrmPage() {
       {activeTab === "gbe" && (
         <>
           <div className="grid gap-4 xl:grid-cols-2">
-            {renderCwSource(gbeCwPath, setGbeCwPath, setGbeCw, (m) => log(setGbeLogs, m), true)}
-            {renderInfoCard(gbeCw)}
+            {renderTicketsSource(gbeTicketsPath, setGbeTicketsPath, setGbeInfo, (m) => log(setGbeLogs, m))}
+            {renderInfoCard(gbeInfo)}
           </div>
 
           <Card
@@ -1107,31 +995,20 @@ export default function DrmPage() {
               </div>
             </Field>
             <Field label={t("drm_dlcs", lang)} hint={t("drm_dlcs_hint", lang)}>
-              <div className="flex items-center gap-3">
-                <input
-                  type="text"
-                  value={gbeDlc}
-                  onChange={(e) => setGbeDlc(e.target.value)}
-                  placeholder="123,456,789"
-                  className={inputCls}
-                />
-                <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer select-none shrink-0">
-                  <input
-                    type="checkbox"
-                    checked={gbeUseLua}
-                    onChange={(e) => setGbeUseLua(e.target.checked)}
-                    className="w-4 h-4 accent-primary"
-                  />
-                  {t("drm_use_lua", lang)}
-                </label>
-              </div>
+              <input
+                type="text"
+                value={gbeDlc}
+                onChange={(e) => setGbeDlc(e.target.value)}
+                placeholder="123,456,789"
+                className={inputCls}
+              />
             </Field>
           </Card>
 
           <button
             type="button"
             onClick={authorizeGbe}
-            disabled={!gbeCw || !gbeExePath || gbeBusy}
+            disabled={!gbeInfo || !gbeExePath || gbeBusy}
             className="flex items-center justify-center gap-2 h-11 rounded-xl text-base font-medium bg-primary hover:bg-primary/90 text-primary-foreground transition-all shadow-sm disabled:opacity-50"
           >
             <ShieldCheck className="w-5 h-5" />
@@ -1145,15 +1022,24 @@ export default function DrmPage() {
       {activeTab === "gl" && (
         <>
           <div className="grid gap-4 xl:grid-cols-2">
-            {renderCwSource(glCwPath, setGlCwPath, setGlCw, (m) => log(setGlLogs, m), true)}
-            {renderInfoCard(glCw)}
+            {renderTicketsSource(glTicketsPath, setGlTicketsPath, setGlInfo, (m) => log(setGlLogs, m))}
+            {renderInfoCard(glInfo)}
           </div>
 
           <Card icon={<Info className="w-4 h-4" />} title={t("drm_step2_gl", lang)} desc={t("drm_gl_desc", lang)}>
+            <Field label={t("drm_dlcs", lang)} hint={t("drm_dlcs_hint", lang)}>
+              <input
+                type="text"
+                value={glDlc}
+                onChange={(e) => setGlDlc(e.target.value)}
+                placeholder="123,456,789"
+                className={inputCls}
+              />
+            </Field>
             <button
               type="button"
               onClick={authorizeGl}
-              disabled={!glCw || glBusy}
+              disabled={!glInfo || glBusy}
               className="flex items-center justify-center gap-2 h-11 rounded-xl text-base font-medium bg-primary hover:bg-primary/90 text-primary-foreground transition-all shadow-sm disabled:opacity-50"
             >
               <ShieldCheck className="w-5 h-5" />
@@ -1168,15 +1054,15 @@ export default function DrmPage() {
       {activeTab === "ost" && (
         <>
           <div className="grid gap-4 xl:grid-cols-2">
-            {renderCwSource(ostCwPath, setOstCwPath, setOstCw, (m) => log(setOstLogs, m), false)}
-            {renderInfoCard(ostCw)}
+            {renderTicketsSource(ostTicketsPath, setOstTicketsPath, setOstInfo, (m) => log(setOstLogs, m))}
+            {renderInfoCard(ostInfo)}
           </div>
 
           <Card icon={<Info className="w-4 h-4" />} title={t("drm_step2_ost", lang)} desc={t("drm_ost_desc", lang)}>
             <button
               type="button"
               onClick={authorizeOst}
-              disabled={!ostCw || ostBusy}
+              disabled={!ostInfo || ostBusy}
               className="flex items-center justify-center gap-2 h-11 rounded-xl text-base font-medium bg-primary hover:bg-primary/90 text-primary-foreground transition-all shadow-sm disabled:opacity-50"
             >
               <ShieldCheck className="w-5 h-5" />
@@ -1190,45 +1076,15 @@ export default function DrmPage() {
 
       {activeTab === "extractor" && (
         <>
-          <Card icon={<Tag className="w-4 h-4" />} title={t("drm_extract_title", lang)} desc={t("drm_extract_op_hint", lang)}>
-            <Field label={t("drm_extract_appid", lang)} hint={t("drm_extract_appid_hint", lang)}>
-              <input
-                type="text"
-                value={extractAppid}
-                onChange={(e) => setExtractAppid(e.target.value)}
-                placeholder={t("drm_extract_appid_hint", lang)}
-                className={cn(inputCls, "w-full flex-none")}
-              />
-            </Field>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={extractAuthCode}
-                disabled={extBusy}
-                className={btnSecondary}
-              >
-                <ShieldCheck className="w-4 h-4" />
-                {t("drm_gen_authcode", lang)}
-              </button>
-              <button
-                type="button"
-                onClick={extractCwFile}
-                disabled={extBusy}
-                className={btnPrimary}
-              >
-                <Save className="w-4 h-4" />
-                {t("drm_extract_cw", lang)}
-              </button>
-            </div>
-          </Card>
-
           <Card icon={<Heart className="w-4 h-4" />} title={t("drm_toolbox", lang)}>
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
                 <div className="text-sm text-foreground">{t("drm_fix_e0", lang)}</div>
-                <div className="text-[11px] text-muted-foreground">{t("drm_fix_e0_hint", lang)}</div>
+                <div className="text-[11px] text-muted-foreground">
+                  {e0Info ? t("drm_fix_e0_hint", lang) : t("drm_tip_parse_first", lang)}
+                </div>
               </div>
-              <button type="button" onClick={fixE0} className={btnSecondary}>
+              <button type="button" onClick={fixE0} disabled={!e0Info} className={btnSecondary}>
                 <AlertTriangle className="w-4 h-4" />
                 {t("drm_fix_e0", lang)}
               </button>

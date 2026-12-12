@@ -10,7 +10,6 @@ import UplayPage from "./pages/UplayPage";
 import ResourcePage from "./pages/ResourcePage";
 import SettingsPage from "./pages/SettingsPage";
 import DonatePage from "./pages/DonatePage";
-import AccountBoxPage from "./pages/AccountBoxPage";
 import CloudSavePage from "./pages/CloudSavePage";
 import AchievementPage from "./pages/AchievementPage";
 import UnlockLogWindow from "./components/UnlockLogWindow";
@@ -32,7 +31,6 @@ const router = createMemoryRouter([
       { path: "steamless", element: <SteamlessPage /> },
       { path: "uplay", element: <UplayPage /> },
       { path: "donate", element: <DonatePage /> },
-      { path: "accountbox", element: <AccountBoxPage /> },
       { path: "cloudsave", element: <CloudSavePage /> },
       { path: "achievements", element: <AchievementPage /> },
       { path: "settings", element: <SettingsPage /> },
