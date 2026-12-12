@@ -41,6 +41,9 @@
 .exp-sub { font-size: 0.75rem; color: var(--text-secondary); }
 .exp-chev { flex: none; transition: transform 0.2s; color: var(--text-secondary); display: flex; }
 .expander.open > .exp-head > .exp-chev { transform: rotate(180deg); }
+/* 固定展开分组：头部仅作标题展示，不可折叠 */
+.expander.static .exp-head { cursor: default; }
+.expander.static .exp-head:hover { background: transparent; }
 .exp-body { display: none; }
 .expander.open > .exp-body { display: block; animation: exp-in 0.2s cubic-bezier(0.1,0.9,0.2,1) both; }
 /* 不加 transform：否则祖先会形成包含块，令下拉浮层的 fixed 定位失效 */

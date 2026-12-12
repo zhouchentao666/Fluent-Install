@@ -114,6 +114,21 @@
     B = FI.backend;
     FI.ui.init();
 
+    /* 标题栏应用图标：恢复为 build/appicon.png */
+    B.call('GetAppIconBase64').then(function (url) {
+      if (!url) return;
+      var mark = $('#appMark');
+      if (mark) {
+        mark.innerHTML = '';
+        var img = document.createElement('img');
+        img.src = url;
+        img.alt = '';
+        mark.appendChild(img);
+      }
+      var fav = document.querySelector('link[rel="icon"]');
+      if (fav) fav.setAttribute('href', url);
+    }).catch(function () {});
+
     /* 标题栏账号 / 关于入口 */
     var accountBtn = $('#accountBtn'), aboutBtn = $('#aboutBtn');
     if (accountBtn) accountBtn.innerHTML = FI.icon('user', 16);
@@ -161,7 +176,6 @@
       FI.store.cycleMode();
       FI.router.renderSidebar();
     }
-    $('#themeSwitch').addEventListener('click', cycle);
     $('#themeBtn').addEventListener('click', cycle);
 
     /* 全局动作（不在具体视图内的按钮） */

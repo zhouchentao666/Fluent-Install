@@ -1,6 +1,8 @@
 {
   "accent_color": "blue",
-  "account_notes": {},
+  "account_notes": {
+    "zhouchentao666": "1232"
+  },
   "account_unlock_mode": {},
   "auto_check_update": true,
   "auto_start": false,
@@ -8,13 +10,20 @@
   "custom_bg_blur": 0,
   "custom_bg_overlay_opacity": 0.4,
   "custom_bg_path": "",
+  "dynamic_bg_blur": 0,
+  "dynamic_bg_muted": true,
+  "dynamic_bg_overlay_opacity": 0,
+  "dynamic_bg_path": "",
+  "dynamic_bg_volume": 0.5,
   "font_size": "medium",
   "force_unlocker_type": "auto",
   "language": "system",
   "manifest_listener": false,
-  "manifest_source": "",
+  "manifest_source": "github:zhouchentao666/ManifestHubFork",
   "manifest_source_update_mode": "auto",
   "manifest_sources": [],
+  "online_proxy": "",
+  "ost_installed_version": "",
   "sidebar_items": [
     {
       "id": "launcher",
@@ -55,7 +64,7 @@
   "st_fixed": false,
   "st_fixed_manifest": true,
   "startup_page": "home",
-  "theme": "auto",
+  "theme": "light",
   "tray_enabled": true,
   "window_effect": "acrylic"
 }

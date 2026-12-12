@@ -19,11 +19,11 @@
     { id: 'drm', icon: 'shield', key: 'drm' },
     { id: 'achievements', icon: 'trophy', key: 'achievements' },
     { id: 'steamless', icon: 'wrench', key: 'steamless' },
-    { id: 'uplay', icon: 'gamepad', key: 'uplay' },
-    { id: 'donate', icon: 'heart', key: 'donate' }
+    { id: 'uplay', icon: 'gamepad', key: 'uplay' }
   ];
   var BOTTOM_ITEMS = [
-    { id: 'settings', icon: 'settings', key: 'settings' }
+    { id: 'settings', icon: 'settings', key: 'settings' },
+    { id: 'donate', icon: 'heart', key: 'donate' }
   ];
   var TAB_ITEMS = ['home', 'search', 'resources', 'achievements', 'settings'];
 
@@ -73,10 +73,8 @@
     restart.className = 'nav-item';
 
     var themeBtnIcon = FI.store.resolvedMode() === 'dark' ? 'sun' : 'moon';
-    $('#themeSwitch').innerHTML = ICON(themeBtnIcon, 16);
     $('#themeBtn').innerHTML = ICON(themeBtnIcon, 16);
-    $('#themeSwitch').title = FI.store.resolvedMode() === 'dark' ? '切换为浅色' : '切换为深色';
-    $('#themeBtn').title = $('#themeSwitch').title;
+    $('#themeBtn').title = FI.store.resolvedMode() === 'dark' ? '切换为浅色' : '切换为深色';
     $('#menuBtn').innerHTML = '<svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>';
     $('.win-btn[data-act="win-min"]').innerHTML = ICON('minus', 12);
     $('.win-btn[data-act="win-max"]').innerHTML = ICON('maximize', 12);
@@ -164,9 +162,13 @@
   /* ---------- 路由 ---------- */
   function register(id, page) { pages[id] = page; }
 
+  var lastRendered = null; // 最近一次渲染的页面：同页 refresh 时跳过入场动画重播与滚动静默
+
   function goto(page, query, opts) {
     if (!pages[page]) page = 'home';
     query = query || {};
+    var isRefresh = page === lastRendered;
+    lastRendered = page;
     currentPage = page; currentQuery = query;
     $$('.nav-item[data-nav], .tab[data-nav]').forEach(function (el) { cls(el, 'active', el.dataset.page === page); });
     positionIndicator(page);
@@ -179,8 +181,9 @@
     });
     var view = $('#view-' + page);
     if (!view) return;
+    view.classList.toggle('no-anim', isRefresh); // 同页刷新不加动画（CSS 抑制重播）
     view.classList.remove('active');
-    void view.offsetWidth; // 强制重排以重播 entrance 动画
+    void view.offsetWidth; // 仅页面切换时重播 entrance 动画
     view.classList.add('active');
 
     try { view.innerHTML = pages[page].render(view, query) || ''; }
@@ -192,7 +195,7 @@
         ICON('restart', 14) + '重置本地数据并重试</button></div>';
     }
     FI.ui.bind(view);
-    $('#content').scrollTop = 0;
+    if (!isRefresh) $('#content').scrollTop = 0; // 同页刷新不打断滚动位置
 
     var sub = $('.titlebar .tb-sub');
     if (sub) sub.textContent = titleOf(page) + ' · FluentInstall · v' + (FI.data.version || '');

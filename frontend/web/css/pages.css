@@ -23,6 +23,14 @@
 .cover.cover-lg { width: 100%; height: 150px; }
 .cover.cover-lg .cover-name { font-size: 0.875rem; }
 
+/* 封面图片包装层（无 .cover 基类、直接承载 <img> 的版本）：
+   约束图片铺满容器，避免按原始 460×215 渲染把卡片撑成竖向长条 */
+.cover-card:not(.cover), .cover-row:not(.cover), .cover-table:not(.cover), .cover-lg:not(.cover) { display: block; overflow: hidden; flex-shrink: 0; }
+.cover-card:not(.cover), .cover-lg:not(.cover) { width: 100%; height: auto; aspect-ratio: 460 / 215; }
+.cover-row:not(.cover) { width: 92px; height: auto; aspect-ratio: 460 / 215; }
+.cover-table:not(.cover) { width: 62px; height: auto; aspect-ratio: 460 / 215; }
+.cover-card img, .cover-row img, .cover-table img, .cover-lg img { width: 100%; height: 100%; display: block; object-fit: cover; }
+
 /* ---------- 主页：列表 / 网格 / 表格视图 ---------- */
 .game-list { display: flex; flex-direction: column; gap: 8px; }
 .game-row {

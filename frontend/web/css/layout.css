@@ -29,18 +29,23 @@
   padding: 0 0 0 16px;
   background: var(--topbar-bg);
   border-bottom: 1px solid var(--border);
-  -webkit-app-region: drag;
+  /* Wails v3：通过 --wails-draggable 声明可拖拽区域 */
+  --wails-draggable: drag;
 }
+/* 标题栏内的交互控件不参与拖拽（--wails-draggable 会继承） */
+.titlebar button, .titlebar input { --wails-draggable: no-drag; }
 .app-mark {
   width: 22px; height: 22px; border-radius: 6px;
   display: inline-flex; align-items: center; justify-content: center;
   background: var(--accent); color: var(--accent-text);
   font-size: 0.75rem; font-weight: 700; flex-shrink: 0;
+  overflow: hidden;
 }
+.app-mark img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .titlebar .tb-title { font-size: 0.8125rem; font-weight: 600; color: var(--text); }
 .titlebar .tb-sub { font-size: 0.75rem; color: var(--text-secondary); }
 .titlebar .spacer { flex: 1; }
-.win-buttons { display: flex; height: 100%; -webkit-app-region: no-drag; }
+.win-buttons { display: flex; height: 100%; --wails-draggable: no-drag; }
 .win-btn {
   width: 44px; height: 100%;
   display: inline-flex; align-items: center; justify-content: center;
@@ -111,7 +116,6 @@
 .nav-indicator.visible { opacity: 1; }
 .sidebar .spacer { flex: 1; }
 .sidebar-foot { padding: 4px 0 10px; display: flex; flex-direction: column; gap: 2px; }
-.sidebar-foot .theme-action { margin: 6px 8px 0; align-self: flex-start; }
 
 .menu-btn { display: none; }
 .nav-scrim { display: none; }
@@ -125,18 +129,31 @@
   padding: 20px 24px 32px;
   transition: background-color 0.2s;
 }
-/* 窗口效果：浏览器内用渐变模拟 Mica / Acrylic / 自定义背景 */
-html[data-effect="mica"] .content {
-  background-image: radial-gradient(1100px 420px at 12% -8%, var(--accent-soft), transparent 70%);
-}
-html[data-effect="acrylic"] .content {
-  background-image: radial-gradient(900px 380px at 88% -12%, var(--accent-soft), transparent 72%),
-                    linear-gradient(180deg, var(--hover), transparent 220px);
-}
+/* 窗口效果：Mica / Acrylic 由系统 DWM 真实绘制，WebView 仅需保持透明透出，
+   不再叠加模拟渐变；自定义背景 / 动态壁纸由 app.js 注入的真实图层显示 */
+html[data-effect="mica"] body,
+html[data-effect="acrylic"] body { background: transparent; }
+html[data-effect="mica"] .app,
+html[data-effect="acrylic"] .app { background: transparent; }
+
+html[data-effect="mica"] .titlebar,
+html[data-effect="acrylic"] .titlebar { background-color: color-mix(in srgb, var(--topbar-bg) 55%, transparent); }
+html[data-effect="mica"] .sidebar,
+html[data-effect="acrylic"] .sidebar { background-color: color-mix(in srgb, var(--nav-bg) 60%, transparent); }
+html[data-effect="mica"] .content,
+html[data-effect="acrylic"] .content { background-color: color-mix(in srgb, var(--bg-content) 68%, transparent); }
+
+/* 自定义背景 / 动态壁纸：整窗透明，由 .fi-bg-layer 真实图片/视频显示 */
+html[data-effect="custom"] body,
+html[data-effect="dynamic"] body,
+html[data-effect="custom"] .app,
+html[data-effect="dynamic"] .app,
 html[data-effect="custom"] .content,
-html[data-effect="dynamic"] .content {
-  background-image: linear-gradient(135deg, rgba(0,103,192,0.10), rgba(160,70,200,0.10) 55%, rgba(15,123,63,0.08));
-}
+html[data-effect="dynamic"] .content { background: transparent; }
+html[data-effect="custom"] .titlebar,
+html[data-effect="dynamic"] .titlebar { background-color: color-mix(in srgb, var(--topbar-bg) 55%, transparent); }
+html[data-effect="custom"] .sidebar,
+html[data-effect="dynamic"] .sidebar { background-color: color-mix(in srgb, var(--nav-bg) 60%, transparent); }
 
 .view { display: none; }
 .view.active { display: block; animation: entrance 0.5s cubic-bezier(0, 0, 0, 1) backwards; }
@@ -149,6 +166,12 @@ html[data-effect="dynamic"] .content {
 .view.active .stagger > *:nth-child(3), .view.active .card-grid > *:nth-child(3), .view.active .stat-grid > *:nth-child(3) { animation-delay: 0.08s; }
 .view.active .stagger > *:nth-child(4), .view.active .card-grid > *:nth-child(4), .view.active .stat-grid > *:nth-child(4) { animation-delay: 0.12s; }
 .view.active .stagger > *:nth-child(5), .view.active .card-grid > *:nth-child(5), .view.active .stat-grid > *:nth-child(5) { animation-delay: 0.16s; }
+
+/* 同页 refresh 重绘时抑制入场动画重播（.no-anim 由 router 在同一页面刷新时临时添加） */
+.view.active.no-anim,
+.view.no-anim .stagger > *,
+.view.no-anim .card-grid > *,
+.view.no-anim .stat-grid > * { animation: none !important; }
 
 .view-head {
   display: flex; align-items: baseline; gap: 10px; margin-bottom: 18px; flex-wrap: wrap;

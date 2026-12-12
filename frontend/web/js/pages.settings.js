@@ -48,10 +48,6 @@
     newSource: ''           // 自定义清单源输入框
   };
 
-  /* 折叠状态等轻量 UI 偏好（localStorage） */
-  var settingsState = FI.store.getData('settings.state', { allCollapsed: false });
-  function saveSettingsState() { FI.store.setData('settings.state', settingsState); }
-
   /* 内置清单源（对齐 React BUILTIN_SOURCES） */
   var BUILTIN_SOURCES = [
     { value: 'github:Auiowu/ManifestAutoUpdate', label: 'GitHub: Auiowu/ManifestAutoUpdate' },
@@ -83,10 +79,9 @@
       (desc ? '<div class="set-row-desc">' + esc(desc) + '</div>' : '') +
       '</div><div class="set-row-actions">' + actions + '</div></div>';
   }
-  /** 折叠分组：默认全部展开，可用顶部按钮一键折叠 */
-  function exp(id, title, subtitle, icon, body, open) {
-    var isOpen = settingsState.allCollapsed ? false : (open === undefined ? true : !!open);
-    return UI.expandarHTML(id, title, subtitle, icon, body, isOpen);
+  /** 设置分组：所有选项直接展开显示，不再支持折叠 */
+  function exp(id, title, subtitle, icon, body) {
+    return UI.expandarHTML(id, title, subtitle, icon, body, true, false);
   }
   function swatch(value, label, color, active) {
     return '<button class="swatch' + (active ? ' on' : '') + '" style="background:' + color + '"' +
@@ -105,14 +100,12 @@
   function refreshOstStatus() {
     return B.call('GetOSTKernelStatus').then(function (status) {
       state.ostStatus = status || null;
-      if (status && status.injection_mode) state.ostMode = status.injection_mode;
-      else if (status) {
-        /* React 引入了 GetOSTInjectionMode：状态里没有注入模式时兜底查询 */
-        B.call('GetOSTInjectionMode').then(function (m) {
-          if (m) {
-            state.ostMode = String(m);
-            if (FI.router.current() === 'settings') FI.router.refresh();
-          }
+      if (status && status.injection_mode) {
+        state.ostMode = status.injection_mode;
+      } else if (status) {
+        /* 状态里没有注入模式时兜底查询，并链入本次 Promise，保证调用方在此之后渲染 */
+        return B.call('GetOSTInjectionMode').then(function (m) {
+          if (m) state.ostMode = String(m);
         }).catch(function () { /* ignore */ });
       }
     }).catch(function () { state.ostStatus = null; });
@@ -128,11 +121,11 @@
     }).catch(function () { /* ignore */ });
   }
 
-  /** 自定义背景 / 动态壁纸预览：对齐 React useEffect（effect 变化时重新加载） */
+  /** 自定义背景 / 动态壁纸预览：只要有配置就一直加载（分组始终显示） */
   function loadPreviews() {
     var cfg = FI.store.get();
-    if (cfg.effect !== 'custom') {
-      state.previewKey = '';
+    if (!cfg.customBgPath) {
+      state.previewUrl = ''; state.previewKey = '';
     } else if (state.previewKey !== 'custom') {
       state.previewKey = 'custom';
       B.call('GetCustomBackgroundBase64').then(function (url) {
@@ -140,8 +133,7 @@
         if (FI.router.current() === 'settings') FI.router.refresh();
       }).catch(function () { state.previewUrl = ''; });
     }
-    if (cfg.effect !== 'dynamic') {
-      /* 对齐 React：离开动态壁纸时清空预览 */
+    if (!cfg.dynamicBgPath) {
       if (state.dynamicPreviewUrl || state.dynamicKey) { state.dynamicPreviewUrl = ''; state.dynamicKey = ''; }
     } else {
       var key = 'dynamic:' + (cfg.dynamicBgPath || '');
@@ -176,11 +168,129 @@
     }).catch(function () { /* ignore */ });
 
     refreshOstStatus().then(function () {
-      if (FI.router.current() === 'settings') FI.router.refresh();
+      renderOstSection();
     });
     loadPathInfo().then(function () {
-      if (FI.router.current() === 'settings') FI.router.refresh();
+      renderSteamPathSection();
     });
+  }
+
+  /* ---------------- 就地区块重绘：替换指定 data-expander，避免整页刷新重放入场动画/丢失滚动 ---------------- */
+  function rerenderExp(id, title, subtitle, icon, body) {
+    if (FI.router.current() !== 'settings' || !root) return;
+    var host = root.querySelector('[data-expander="' + id + '"]');
+    if (!host || !host.parentNode) return;
+    var wrap = document.createElement('div');
+    wrap.innerHTML = exp(id, title, subtitle, icon, body);
+    var fresh = wrap.firstElementChild;
+    if (!fresh) return;
+    fresh.style.animation = 'none'; /* 就地替换不重播 stagger 入场动画 */
+    host.parentNode.replaceChild(fresh, host);
+  }
+
+  /** Steam 路径分组内容（含 OST Lua 路径） */
+  function steamPathBodyHTML() {
+    var pi = state.pathInfo || {};
+    return '<div class="stack-tight">' +
+      UI.groupRowHTML('folder', t('steam_path'), t('steam_path_hint'),
+        '<div class="input-with-btn">' +
+        '<input class="text-input" id="steamPathInput" value="' + esc(state.customSteamPath || pi.steam_path || '') + '" placeholder="' + esc(t('steam_path_default')) + '" />' +
+        '<button class="btn" data-act="steam-path-select">' + ICON('folder', 14) + esc(t('steam_path_select')) + '</button>' +
+        '<button class="btn" data-act="steam-path-apply">' + ICON('check', 14) + esc(t('apply_changes')) + '</button>' +
+        (state.customSteamPath ? '<button class="btn" data-act="steam-path-reset">' + ICON('restart', 14) + esc(t('steam_path_reset')) + '</button>' : '') +
+        '</div>') +
+      (pi.has_ost_kernel ?
+        UI.groupRowHTML('code', t('ost_lua_path'),
+          t('ost_lua_path_hint') + (pi.ost_toml_exists ? '' : ' · ' + t('ost_toml_not_found')),
+          '<div class="input-with-btn">' +
+          '<input class="text-input" id="ostLuaPathInput" value="' + esc(state.ostLuaPath) + '" placeholder="' + esc(t('ost_lua_path_default')) + '" />' +
+          '<button class="btn" data-act="lua-path-select">' + ICON('folder', 14) + esc(t('steam_path_select')) + '</button>' +
+          '<button class="btn" data-act="lua-path-apply"' + (state.pathLoading ? ' disabled' : '') + '>' + ICON('check', 14) + esc(t('apply_changes')) + '</button>' +
+          '</div>')
+        : '') +
+      '<div class="tiny ' + (state.pathMessage && state.pathMessage.indexOf(t('apply_success')) === 0 ? '' : 'err-text') + '" id="pathMsg">' + esc(state.pathMessage || '') + '</div>' +
+      '</div>';
+  }
+
+  function renderSteamPathSection() {
+    rerenderExp('sys-steam-path', t('steam_path_settings'), t('steam_path_settings_hint'), 'folder', steamPathBodyHTML());
+  }
+
+  /** OST 内核分组内容 */
+  function ostBodyHTML() {
+    var st = state.ostStatus;
+    var remote = state.ostRemote;
+    var hasPath = !!(st && st.steam_path);
+    var foundList = (state.foreignRes && state.foreignRes.found) || [];
+
+    var versionRow =
+      '<div class="meta-row"><span class="mr-k">' + esc(t('ost_kernel_version')) + '</span>' +
+      '<span class="mr-v mono">' + esc((st && st.version) || '-') +
+      (remote && remote.remote_version && remote.remote_version !== (st && st.version)
+        ? ' <span style="color:var(--accent);font-size:0.6875rem">(' + esc(t('ost_kernel_remote_version')) + ' ' + esc(remote.remote_version) + ')</span>'
+        : '') +
+      '</span></div>';
+
+    function modeBtn(m, label) {
+      var sel = state.ostMode === m;
+      return '<button class="btn small' + (sel ? ' btn-accent' : '') + '" data-act="ost-mode" data-value="' + m + '"' +
+        (state.ostLoading || !(st && st.installed) || sel ? ' disabled' : '') + '>' + esc(label) + '</button>';
+    }
+    var modeRow =
+      '<div class="meta-row"><span class="mr-k">' + esc(t('ost_kernel_mode')) + '</span>' +
+      '<span class="mr-v"><span class="row gap-8 wrap">' + modeBtn('dwmapi', 'dwmapi.dll') + modeBtn('version', 'version.dll') + '</span></span></div>';
+
+    var updateHint = remote
+      ? (remote.error ? remote.error : (remote.has_update ? t('ost_kernel_update_available') : t('ost_kernel_up_to_date')))
+      : t('ost_kernel_update_none');
+    var updateRow =
+      '<div class="meta-row"><span class="mr-k">' + esc(t('ost_kernel_update')) + '</span>' +
+      '<span class="mr-v"><span class="row gap-8 wrap">' +
+      '<button class="btn small" data-act="ost-check-update"' + (state.ostUpdateLoading || !hasPath ? ' disabled' : '') + '>' +
+      (state.ostUpdateLoading ? ICON('refresh', 13) : ICON('refresh', 13)) + esc(t('ost_kernel_check_update')) + '</button>' +
+      '<button class="btn small btn-accent" data-act="ost-update"' + (state.ostUpdateLoading || !hasPath || !remote || !remote.download_url ? ' disabled' : '') + '>' +
+      ICON('download', 13) + esc(t('ost_kernel_update_btn')) + '</button>' +
+      '</span></span></div>' +
+      '<div class="tiny muted">' + esc(updateHint) + '</div>';
+
+    var purifyRow =
+      '<div class="meta-row"><span class="mr-k">' + esc(t('ost_kernel_purify')) + '</span>' +
+      '<span class="mr-v"><span class="row gap-8 wrap">' +
+      '<button class="btn small" data-act="ost-scan"' + (state.foreignLoading || !hasPath ? ' disabled' : '') + '>' +
+      (state.foreignLoading ? ICON('refresh', 13) : ICON('search', 13)) + esc(t('ost_kernel_scan')) + '</button>' +
+      '<button class="btn small btn-danger" data-act="ost-purify"' + (state.foreignLoading || !foundList.length ? ' disabled' : '') + '>' +
+      ICON('shield', 13) + esc(t('ost_kernel_purify_btn')) + '</button>' +
+      '</span></span></div>';
+
+    return '<div class="stack-tight">' +
+      '<div class="row gap-8 wrap">' +
+      '<button class="btn btn-accent" data-act="ost-install"' + (state.ostLoading || !hasPath ? ' disabled' : '') + '>' +
+      (state.ostLoading ? ICON('refresh', 15) : ICON('download', 15)) + esc(t('ost_kernel_install')) + '</button>' +
+      '<button class="btn" data-act="ost-uninstall"' + (state.ostLoading || !hasPath ? ' disabled' : '') + '>' +
+      ICON('trash', 15) + esc(t('ost_kernel_uninstall')) + '</button>' +
+      '</div>' +
+      UI.metaRowHTML(t('ost_kernel_steam_path'), (st && st.steam_path) || '-', false) +
+      UI.metaRowHTML(t('ost_kernel_status'),
+        st ? (st.installed ? t('ost_kernel_installed') : t('ost_kernel_not_installed')) : t('loading'), false) +
+      versionRow + modeRow + updateRow + purifyRow +
+      (foundList.length
+        ? '<div><div class="tiny" style="color:var(--danger)">' + esc(fmt('ost_kernel_purify_found', foundList.length)) + '</div>' +
+          '<div class="row gap-8 wrap mt-8">' + foundList.map(function (f) {
+            return '<span class="badge err" title="' + esc(f.owner || '') + '">' + esc(f.relative_path) + '</span>';
+          }).join('') + '</div></div>'
+        : '') +
+      (st && st.steam_running
+        ? '<div class="meta-row"><span class="mr-k">' + esc(t('ost_kernel_steam_running')) + '</span>' +
+          '<span class="mr-v" style="color:var(--warning)">' + esc(t('ost_kernel_steam_running')) + '</span></div>'
+        : '') +
+      (state.ostMessage ? '<div class="tiny" style="color:var(--accent)">' + esc(state.ostMessage) + '</div>' : '') +
+      '<div><button class="btn btn-text small" data-act="ost-restart-steam"' + (!hasPath ? ' disabled' : '') + '>' +
+      ICON('restart', 14) + esc(t('restart_steam')) + '</button></div>' +
+      '</div>';
+  }
+
+  function renderOstSection() {
+    rerenderExp('kernel-ost', t('ost_kernel_title'), t('ost_kernel_subtitle'), 'cpu', ostBodyHTML());
   }
 
   /* ---------------- 配置变化签名：仅结构相关的键变化时才重绘 ---------------- */
@@ -263,27 +373,7 @@
           UI.segmentedHTML('setStartup', startupOpts, cfg.startup, 'startup')));
 
     /* ================= 系统 ================= */
-    var pi = state.pathInfo || {};
-    var steamPathBody =
-      '<div class="stack-tight">' +
-      UI.groupRowHTML('folder', t('steam_path'), t('steam_path_hint'),
-        '<div class="input-with-btn">' +
-        '<input class="text-input" id="steamPathInput" value="' + esc(state.customSteamPath || pi.steam_path || '') + '" placeholder="' + esc(t('steam_path_default')) + '" />' +
-        '<button class="btn" data-act="steam-path-select">' + ICON('folder', 14) + esc(t('steam_path_select')) + '</button>' +
-        '<button class="btn" data-act="steam-path-apply">' + ICON('check', 14) + esc(t('apply_changes')) + '</button>' +
-        (state.customSteamPath ? '<button class="btn" data-act="steam-path-reset">' + ICON('restart', 14) + esc(t('steam_path_reset')) + '</button>' : '') +
-        '</div>') +
-      (pi.has_ost_kernel ?
-        UI.groupRowHTML('code', t('ost_lua_path'),
-          t('ost_lua_path_hint') + (pi.ost_toml_exists ? '' : ' · ' + t('ost_toml_not_found')),
-          '<div class="input-with-btn">' +
-          '<input class="text-input" id="ostLuaPathInput" value="' + esc(state.ostLuaPath) + '" placeholder="' + esc(t('ost_lua_path_default')) + '" />' +
-          '<button class="btn" data-act="lua-path-select">' + ICON('folder', 14) + esc(t('steam_path_select')) + '</button>' +
-          '<button class="btn" data-act="lua-path-apply"' + (state.pathLoading ? ' disabled' : '') + '>' + ICON('check', 14) + esc(t('apply_changes')) + '</button>' +
-          '</div>')
-        : '') +
-      '<div class="tiny ' + (state.pathMessage && state.pathMessage.indexOf(t('apply_success')) === 0 ? '' : 'err-text') + '" id="pathMsg">' + esc(state.pathMessage || '') + '</div>' +
-      '</div>';
+    var steamPathBody = steamPathBodyHTML();
 
     var system =
       exp('sys-autostart', t('auto_start'), t('auto_start_hint'), 'sparkles',
@@ -309,43 +399,40 @@
       return swatch(k, FI.store.accentLabels[k] || k, accentColor(k), cfg.accent === k);
     }).join('');
 
-    var customBgBody = '';
-    if (cfg.effect === 'custom') {
-      customBgBody =
-        exp('pers-custom-bg', t('custom_bg_settings'), t('custom_bg_settings'), 'image',
-          '<div class="stack-tight">' +
-          '<div class="row gap-8"><button class="btn" data-act="choose-image">' + ICON('image', 15) +
-          esc(cfg.customBgPath ? t('change_image') : t('choose_image')) + '</button></div>' +
-          ((state.previewUrl || cfg.customBgPath) && state.previewUrl ? previewBox(state.previewUrl, 96) : '') +
-          UI.sliderHTML({ config: 'bgOpacity', value: cfg.bgOpacity, label: t('custom_bg_opacity'), suffix: '%' }) +
-          UI.sliderHTML({ config: 'bgBlur', value: cfg.bgBlur, label: t('custom_bg_blur'), suffix: 'px' }) +
-          '</div>');
-    }
-    var dynamicBgBody = '';
-    if (cfg.effect === 'dynamic') {
-      dynamicBgBody =
-        exp('pers-dynamic-bg', t('dynamic_bg_settings'), t('dynamic_bg_settings_hint'), 'image',
-          '<div class="stack-tight">' +
-          '<div class="row gap-8">' +
-          (cfg.dynamicBgPath ? '<button class="btn btn-danger" data-act="remove-video">' + ICON('trash', 15) + esc(t('remove_video')) + '</button>' : '') +
-          '<button class="btn" data-act="choose-video">' + ICON('image', 15) +
-          esc(cfg.dynamicBgPath ? t('change_video') : t('choose_video')) + '</button></div>' +
-          (state.dynamicPreviewUrl
-            ? '<div style="width:100%;height:128px;border-radius:8px;overflow:hidden;border:1px solid var(--border);background:var(--input-bg)">' +
-              '<video src="' + esc(state.dynamicPreviewUrl) + '" autoplay loop muted playsinline style="width:100%;height:100%;object-fit:cover"></video></div>'
-            : '') +
-          UI.sliderHTML({ config: 'bgOpacity', value: cfg.bgOpacity, label: t('dynamic_bg_opacity'), suffix: '%' }) +
-          UI.sliderHTML({ config: 'bgBlur', value: cfg.bgBlur, label: t('dynamic_bg_blur'), suffix: 'px' }) +
-          UI.toggleHTML({ config: 'muted', label: t('dynamic_bg_mute'), desc: t('dynamic_bg_mute') }) +
-          '<div' + (cfg.muted ? ' style="opacity:.45;pointer-events:none"' : '') + '>' +
-          UI.sliderHTML({ config: 'volume', value: cfg.volume, label: t('dynamic_bg_volume'), suffix: '%' }) + '</div>' +
-          '</div>');
-    }
+    var customBgBody =
+      exp('pers-custom-bg', t('custom_bg_settings'), t('custom_bg_settings'), 'image',
+        '<div class="stack-tight">' +
+        '<div class="row gap-8"><button class="btn" data-act="choose-image">' + ICON('image', 15) +
+        esc(cfg.customBgPath ? t('change_image') : t('choose_image')) + '</button>' +
+        (cfg.customBgPath ? '<button class="btn btn-danger" data-act="remove-image">' + ICON('trash', 15) + esc(t('remove_video')) + '</button>' : '') + '</div>' +
+        ((state.previewUrl || cfg.customBgPath) && state.previewUrl ? previewBox(state.previewUrl, 96) : '') +
+        UI.sliderHTML({ config: 'bgOpacity', value: cfg.bgOpacity, label: t('custom_bg_opacity'), suffix: '%' }) +
+        UI.sliderHTML({ config: 'bgBlur', value: cfg.bgBlur, label: t('custom_bg_blur'), suffix: 'px' }) +
+        '</div>');
+
+    var dynamicBgBody =
+      exp('pers-dynamic-bg', t('dynamic_bg_settings'), t('dynamic_bg_settings_hint'), 'image',
+        '<div class="stack-tight">' +
+        '<div class="row gap-8">' +
+        (cfg.dynamicBgPath ? '<button class="btn btn-danger" data-act="remove-video">' + ICON('trash', 15) + esc(t('remove_video')) + '</button>' : '') +
+        '<button class="btn" data-act="choose-video">' + ICON('image', 15) +
+        esc(cfg.dynamicBgPath ? t('change_video') : t('choose_video')) + '</button></div>' +
+        (state.dynamicPreviewUrl
+          ? '<div style="width:100%;height:128px;border-radius:8px;overflow:hidden;border:1px solid var(--border);background:var(--input-bg)">' +
+            '<video src="' + esc(state.dynamicPreviewUrl) + '" autoplay loop muted playsinline style="width:100%;height:100%;object-fit:cover"></video></div>'
+          : '') +
+        UI.sliderHTML({ config: 'bgOpacity', value: cfg.bgOpacity, label: t('dynamic_bg_opacity'), suffix: '%' }) +
+        UI.sliderHTML({ config: 'bgBlur', value: cfg.bgBlur, label: t('dynamic_bg_blur'), suffix: 'px' }) +
+        UI.toggleHTML({ config: 'muted', label: t('dynamic_bg_mute'), desc: t('dynamic_bg_mute') }) +
+        '<div' + (cfg.muted ? ' style="opacity:.45;pointer-events:none"' : '') + '>' +
+        UI.sliderHTML({ config: 'volume', value: cfg.volume, label: t('dynamic_bg_volume'), suffix: '%' }) + '</div>' +
+        '</div>');
 
     /* 侧栏排序 + 显隐（React 用 framer-motion Reorder，这里用上移/下移按钮实现同等能力） */
-    var sideItems = (cfg.sidebar || []).slice().sort(function (a, b) { return a.order - b.order; });
     var featureMap = {};
     FI.router.featureItems().forEach(function (x) { featureMap[x.id] = x; });
+    var sideItems = (cfg.sidebar || []).filter(function (it) { return featureMap[it.id]; })
+      .slice().sort(function (a, b) { return a.order - b.order; });
     var sidebarRows = sideItems.map(function (it, i) {
       var meta = featureMap[it.id];
       var name = meta ? t(meta.key) : it.id;
@@ -378,76 +465,7 @@
       exp('pers-sidebar', t('sidebar_settings'), t('sidebar_settings_hint') + ' · ' + t('sidebar_drag'), 'layout', sidebarRows);
 
     /* ================= 内核 ================= */
-    var st = state.ostStatus;
-    var remote = state.ostRemote;
-    var hasPath = !!(st && st.steam_path);
-    var foundList = (state.foreignRes && state.foreignRes.found) || [];
-
-    var versionRow =
-      '<div class="meta-row"><span class="mr-k">' + esc(t('ost_kernel_version')) + '</span>' +
-      '<span class="mr-v mono">' + esc((st && st.version) || '-') +
-      (remote && remote.remote_version && remote.remote_version !== (st && st.version)
-        ? ' <span style="color:var(--accent);font-size:0.6875rem">(' + esc(t('ost_kernel_remote_version')) + ' ' + esc(remote.remote_version) + ')</span>'
-        : '') +
-      '</span></div>';
-
-    function modeBtn(m, label) {
-      var sel = state.ostMode === m;
-      return '<button class="btn small' + (sel ? ' btn-accent' : '') + '" data-act="ost-mode" data-value="' + m + '"' +
-        (state.ostLoading || !(st && st.installed) || sel ? ' disabled' : '') + '>' + esc(label) + '</button>';
-    }
-    var modeRow =
-      '<div class="meta-row"><span class="mr-k">' + esc(t('ost_kernel_mode')) + '</span>' +
-      '<span class="mr-v"><span class="row gap-8 wrap">' + modeBtn('dwmapi', 'dwmapi.dll') + modeBtn('version', 'version.dll') + '</span></span></div>';
-
-    var updateHint = remote
-      ? (remote.error ? remote.error : (remote.has_update ? t('ost_kernel_update_available') : t('ost_kernel_up_to_date')))
-      : t('ost_kernel_update_none');
-    var updateRow =
-      '<div class="meta-row"><span class="mr-k">' + esc(t('ost_kernel_update')) + '</span>' +
-      '<span class="mr-v"><span class="row gap-8 wrap">' +
-      '<button class="btn small" data-act="ost-check-update"' + (state.ostUpdateLoading || !hasPath ? ' disabled' : '') + '>' +
-      (state.ostUpdateLoading ? ICON('refresh', 13) : ICON('refresh', 13)) + esc(t('ost_kernel_check_update')) + '</button>' +
-      '<button class="btn small btn-accent" data-act="ost-update"' + (state.ostUpdateLoading || !hasPath || !remote || !remote.download_url ? ' disabled' : '') + '>' +
-      ICON('download', 13) + esc(t('ost_kernel_update_btn')) + '</button>' +
-      '</span></span></div>' +
-      '<div class="tiny muted">' + esc(updateHint) + '</div>';
-
-    var purifyRow =
-      '<div class="meta-row"><span class="mr-k">' + esc(t('ost_kernel_purify')) + '</span>' +
-      '<span class="mr-v"><span class="row gap-8 wrap">' +
-      '<button class="btn small" data-act="ost-scan"' + (state.foreignLoading || !hasPath ? ' disabled' : '') + '>' +
-      (state.foreignLoading ? ICON('refresh', 13) : ICON('search', 13)) + esc(t('ost_kernel_scan')) + '</button>' +
-      '<button class="btn small btn-danger" data-act="ost-purify"' + (state.foreignLoading || !foundList.length ? ' disabled' : '') + '>' +
-      ICON('shield', 13) + esc(t('ost_kernel_purify_btn')) + '</button>' +
-      '</span></span></div>';
-
-    var ostBody =
-      '<div class="stack-tight">' +
-      '<div class="row gap-8 wrap">' +
-      '<button class="btn btn-accent" data-act="ost-install"' + (state.ostLoading || !hasPath ? ' disabled' : '') + '>' +
-      (state.ostLoading ? ICON('refresh', 15) : ICON('download', 15)) + esc(t('ost_kernel_install')) + '</button>' +
-      '<button class="btn" data-act="ost-uninstall"' + (state.ostLoading || !hasPath ? ' disabled' : '') + '>' +
-      ICON('trash', 15) + esc(t('ost_kernel_uninstall')) + '</button>' +
-      '</div>' +
-      UI.metaRowHTML(t('ost_kernel_steam_path'), (st && st.steam_path) || '-', false) +
-      UI.metaRowHTML(t('ost_kernel_status'),
-        st ? (st.installed ? t('ost_kernel_installed') : t('ost_kernel_not_installed')) : t('loading'), false) +
-      versionRow + modeRow + updateRow + purifyRow +
-      (foundList.length
-        ? '<div><div class="tiny" style="color:var(--danger)">' + esc(fmt('ost_kernel_purify_found', foundList.length)) + '</div>' +
-          '<div class="row gap-8 wrap mt-8">' + foundList.map(function (f) {
-            return '<span class="badge err" title="' + esc(f.owner || '') + '">' + esc(f.relative_path) + '</span>';
-          }).join('') + '</div></div>'
-        : '') +
-      (st && st.steam_running
-        ? '<div class="meta-row"><span class="mr-k">' + esc(t('ost_kernel_steam_running')) + '</span>' +
-          '<span class="mr-v" style="color:var(--warning)">' + esc(t('ost_kernel_steam_running')) + '</span></div>'
-        : '') +
-      (state.ostMessage ? '<div class="tiny" style="color:var(--accent)">' + esc(state.ostMessage) + '</div>' : '') +
-      '<div><button class="btn btn-text small" data-act="ost-restart-steam"' + (!hasPath ? ' disabled' : '') + '>' +
-      ICON('restart', 14) + esc(t('restart_steam')) + '</button></div>' +
-      '</div>';
+    var ostBody = ostBodyHTML();
 
     /* 清单源管理：自动 + 内置 + 自定义（可增删） */
     function sourceRow(value, label, custom) {
@@ -524,11 +542,7 @@
 
     var html =
       '<div class="view-head"><h1>' + esc(t('settings')) + '</h1>' +
-      '<span class="sub">' + esc(t('settings_general')) + ' · ' + esc(t('settings_personalization')) + ' · ' + esc(t('settings_kernel')) + '</span>' +
-      '<div class="head-actions"><button class="btn" data-act="settings-toggle-all">' +
-      ICON(settingsState.allCollapsed ? 'chevronUp' : 'chevron', 14) +
-      esc(settingsState.allCollapsed ? t('settings_expand_all') : t('settings_collapse_all')) +
-      '</button></div></div>' +
+      '<span class="sub">' + esc(t('settings_general')) + ' · ' + esc(t('settings_personalization')) + ' · ' + esc(t('settings_kernel')) + '</span></div>' +
       '<div class="settings-wrap stagger">' +
       '<div class="section-title">' + esc(t('settings_general')) + '</div>' + general +
       '<div class="section-title">' + esc(t('settings_system')) + '</div>' + system +
@@ -556,7 +570,7 @@
     }
     state[loadingKey] = false;
     refreshOstStatus().then(function () {
-      if (FI.router.current() === 'settings') FI.router.refresh();
+      renderOstSection();
     });
   }
 
@@ -567,7 +581,7 @@
     function call(force) { return B.call(binding, force); }
     state[loadingKey] = true;
     state.ostMessage = '';
-    FI.router.refresh(); // 立即进入 busy 态（按钮禁用 + 旋转图标）
+    renderOstSection(); // 立即进入 busy 态（按钮禁用 + 旋转图标，仅就地重绘 OST 分组）
 
     call(false).then(function (res) {
       res = res || {};
@@ -578,7 +592,7 @@
             .catch(function (err) { ostFinish(errMsg(err), loadingKey, null, kind); });
         }, t('ost_kernel_force_close_steam'));
         state[loadingKey] = false;
-        if (FI.router.current() === 'settings') FI.router.refresh();
+        renderOstSection();
         return;
       }
       ostFinish(res.message, loadingKey, res, kind);
@@ -591,7 +605,7 @@
     if (state.ostUpdateLoading) return;
     state.ostUpdateLoading = true;
     state.ostMessage = '';
-    FI.router.refresh();
+    renderOstSection();
     B.call('CheckOSTUpdate').then(function (info) {
       state.ostRemote = info || null;
       if (info && info.error) state.ostMessage = info.error;
@@ -599,7 +613,7 @@
       state.ostMessage = errMsg(err);
     }).then(function () {
       state.ostUpdateLoading = false;
-      if (FI.router.current() === 'settings') FI.router.refresh();
+      renderOstSection();
     });
   }
 
@@ -607,7 +621,7 @@
     if (state.ostLoading) return;
     state.ostLoading = true;
     state.ostMessage = '';
-    FI.router.refresh();
+    renderOstSection();
     B.call('SwitchOSTInjectionMode', m).then(function (res) {
       state.ostMessage = (res && res.message) || '';
       if (res && res.success) state.ostMode = m;
@@ -617,7 +631,7 @@
       state.ostMessage = errMsg(err);
       state.ostLoading = false;
     }).then(function () {
-      if (FI.router.current() === 'settings') FI.router.refresh();
+      renderOstSection();
     });
   }
 
@@ -625,14 +639,14 @@
     if (state.foreignLoading) return;
     state.foreignLoading = true;
     state.ostMessage = '';
-    FI.router.refresh();
+    renderOstSection();
     B.call('ScanForeignKernels').then(function (res) {
       state.foreignRes = res || { found: [], removed: 0, failed: [] };
     }).catch(function (err) {
       state.foreignRes = { found: [], removed: 0, failed: [errMsg(err)] };
     }).then(function () {
       state.foreignLoading = false;
-      if (FI.router.current() === 'settings') FI.router.refresh();
+      renderOstSection();
     });
   }
 
@@ -650,7 +664,7 @@
           if (state.foreignLoading) return;
           state.foreignLoading = true;
           state.ostMessage = '';
-          FI.router.refresh();
+          renderOstSection();
           B.call('PurifyForeignKernels', found.map(function (f) { return f.relative_path; })).then(function (res) {
             state.foreignRes = res || { found: [], removed: 0, failed: [] };
             var failed = (res && res.failed) || [];
@@ -662,7 +676,7 @@
             state.ostMessage = errMsg(err);
           }).then(function () {
             state.foreignLoading = false;
-            if (FI.router.current() === 'settings') FI.router.refresh();
+            renderOstSection();
           });
         } }
       ]
@@ -858,17 +872,6 @@
   root.addEventListener('fi:action', function (e) {
     var d = e.detail, id = d.id;
     switch (d.act) {
-      /* ---- 顶部：全部展开 / 折叠 ---- */
-      case 'settings-toggle-all': {
-        settingsState.allCollapsed = !settingsState.allCollapsed;
-        saveSettingsState();
-        $$('.expander', root).forEach(function (el) { cls(el, 'open', !settingsState.allCollapsed); });
-        $$('.combo-pop.open').forEach(function (p) { p.classList.remove('open'); });
-        if (d.el) d.el.innerHTML = ICON(settingsState.allCollapsed ? 'chevronUp' : 'chevron', 14) +
-          esc(settingsState.allCollapsed ? t('settings_expand_all') : t('settings_collapse_all'));
-        break;
-      }
-
       /* ---- 强调色（就地更新色块，避免整页重绘） ---- */
       case 'set-accent':
         FI.store.set({ accent: d.value });
@@ -995,6 +998,13 @@
           if (FI.router.current() === 'settings') FI.router.refresh();
         }).catch(function (err) { UI.toast(t('call_failed') + ': ' + errMsg(err), 'error'); });
         break;
+      case 'remove-image':
+        FI.store.set({ customBgPath: '' }).then(function () {
+          state.previewUrl = '';
+          state.previewKey = '';
+          if (FI.router.current() === 'settings') FI.router.refresh();
+        }).catch(function (err) { UI.toast(t('call_failed') + ': ' + errMsg(err), 'error'); });
+        break;
 
       /* ---- 侧栏排序 / 显隐（显隐开关走 fi:toggle） ---- */
       case 'sidebar-up': moveSidebar(id, -1); break;
@@ -1015,7 +1025,7 @@
         }).catch(function (err) {
           state.ostMessage = '重启 Steam 失败: ' + errMsg(err);
         }).then(function () {
-          if (FI.router.current() === 'settings') FI.router.refresh();
+          renderOstSection();
         });
         break;
 

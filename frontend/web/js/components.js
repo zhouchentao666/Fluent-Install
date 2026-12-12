@@ -284,14 +284,16 @@
     }).join('') + '</div>';
   }
 
-  /** 可折叠设置分组：对齐原工程 SettingsExpandar */
-  function expandarHTML(id, title, subtitle, icon, body, open) {
-    return '<div class="expander' + (open ? ' open' : '') + '" data-expander="' + esc(id) + '">' +
-      '<div class="exp-head" data-exp-head><span class="exp-icon">' + (icon ? ICON(icon, 18) : '') + '</span>' +
+  /** 可折叠设置分组：对齐原工程 SettingsExpandar（collapsible===false 时固定展开、不可折叠） */
+  function expandarHTML(id, title, subtitle, icon, body, open, collapsible) {
+    var isOpen = collapsible === false || !!open;
+    return '<div class="expander' + (isOpen ? ' open' : '') + (collapsible === false ? ' static' : '') + '" data-expander="' + esc(id) + '">' +
+      '<div class="exp-head"' + (collapsible === false ? '' : ' data-exp-head') + '>' +
+      '<span class="exp-icon">' + (icon ? ICON(icon, 18) : '') + '</span>' +
       '<span class="exp-text"><span class="exp-title">' + esc(title) + '</span>' +
       (subtitle ? '<span class="exp-sub">' + esc(subtitle) + '</span>' : '') + '</span>' +
-      '<span class="exp-chev">' + ICON('chevron', 14) + '</span></div>' +
-      '<div class="exp-body"><div class="exp-body-inner">' + body + '</div></div></div>';
+      (collapsible === false ? '' : '<span class="exp-chev">' + ICON('chevron', 14) + '</span>') +
+      '</div><div class="exp-body"><div class="exp-body-inner">' + body + '</div></div></div>';
   }
 
   /** 键值信息行：对齐原工程 MetaRow */

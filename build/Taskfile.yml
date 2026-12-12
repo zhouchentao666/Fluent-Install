@@ -9,7 +9,7 @@ tasks:
       - go mod tidy
 
   install:frontend:deps:
-    summary: Install frontend dependencies (no-op: the frontend is a dependency-free static site)
+    summary: "Install frontend dependencies (no-op: the frontend is a dependency-free static site)"
     run: once
     cmds:
       - cmd: echo "frontend has no external dependencies"
@@ -53,7 +53,7 @@ tasks:
       - wails3 generate icons -input appicon.png -macfilename darwin/icons.icns -windowsfilename windows/icon.ico
 
   dev:frontend:
-    summary: Runs the frontend in development mode (no-op: static site served from frontend/web)
+    summary: "Runs the frontend in development mode (no-op: static site served from frontend/web)"
     cmds:
       - cmd: echo "static frontend — no dev server needed"
 
