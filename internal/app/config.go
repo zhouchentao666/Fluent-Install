@@ -39,6 +39,9 @@ type AppConfig struct {
 	// OST kernel version installed from the cloud ("" = never cloud-installed).
 	OstInstalledVersion string `json:"ost_installed_version"`
 
+	// OST custom kernel repository ("owner/repo", "" = default pvzcxw/OpenSteamTool-plus).
+	OstKernelRepo string `json:"ost_kernel_repo"`
+
 	// Manifest source management.
 	ManifestSource  string   `json:"manifest_source"`  // selected manifest source id
 	ManifestSources []string `json:"manifest_sources"` // user-added custom manifest sources
@@ -213,6 +216,7 @@ func (cm *configManager) save() error {
 	all["st_fixed"] = cm.config.StFixed
 	all["st_fixed_manifest"] = cm.config.StFixedManifest
 	all["ost_installed_version"] = cm.config.OstInstalledVersion
+	all["ost_kernel_repo"] = cm.config.OstKernelRepo
 	all["manifest_source"] = cm.config.ManifestSource
 	all["manifest_sources"] = cm.config.ManifestSources
 	all["manifest_listener"] = cm.config.ManifestListener

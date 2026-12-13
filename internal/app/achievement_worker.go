@@ -109,7 +109,7 @@ func RunAchievementWorker(args []string) int {
 			_ = encoder.Encode(workerResponse{OK: true})
 			return 0
 		case "load":
-			_ = encoder.Encode(worker.load())
+			_ = encoder.Encode(worker.load(req.Lang))
 		case "save":
 			_ = encoder.Encode(worker.save(req.Changes))
 		default:
@@ -213,12 +213,18 @@ func (w *achievementWorker) runCallbacks() {
 }
 
 // waitForStats pumps callbacks until the game's achievement schema is loaded
-// or the timeout elapses.
-func (w *achievementWorker) waitForStats() {
+// or the timeout elapses. firstID lets games with a locally cached schema stop
+// waiting as soon as Steam reports that achievement as queryable.
+func (w *achievementWorker) waitForStats(firstID string) {
 	deadline := time.Now().Add(achievementStatsWaitTimeout)
 	for {
 		if w.numAchievements() > 0 {
 			return
+		}
+		if firstID != "" {
+			if ok, _ := w.achievementState(firstID); ok {
+				return
+			}
 		}
 		if time.Now().After(deadline) {
 			return
@@ -329,12 +335,54 @@ func (w *achievementWorker) iconDataURL(name string) string {
 }
 
 // load returns the full achievement list with unlock state and icons.
-func (w *achievementWorker) load() workerResponse {
+//
+// Metadata (localized name / description / hidden flag / icon hash) comes from
+// Steam's local UserGameStatsSchema_*.bin whenever available; only the unlock
+// state is queried through the API. This keeps the editor fast even for games
+// with hundreds of achievements, because the old code fetched every display
+// attribute and PNG-encoded every icon serially inside the worker.
+func (w *achievementWorker) load(lang string) workerResponse {
 	if err := w.init(); err != nil {
 		return workerResponse{OK: false, Message: err.Error()}
 	}
 
-	w.waitForStats()
+	appidText := strconv.FormatUint(uint64(w.appid), 10)
+	defs := loadAchievementSchema(os.Getenv("FI_STEAM_PATH"), appidText, lang)
+
+	firstID := ""
+	if len(defs) > 0 {
+		firstID = defs[0].ID
+	}
+	w.waitForStats(firstID)
+
+	if len(defs) > 0 {
+		items := make([]workerAchievement, 0, len(defs))
+		for _, def := range defs {
+			achieved, unlockTime := w.achievementState(def.ID)
+			if !achieved {
+				unlockTime = 0
+			}
+			iconHash := def.IconNormal
+			if !achieved && def.IconLocked != "" {
+				iconHash = def.IconLocked
+			}
+			items = append(items, workerAchievement{
+				ID:          def.ID,
+				Name:        def.Name,
+				Description: def.Description,
+				Hidden:      def.Hidden,
+				Achieved:    achieved,
+				UnlockTime:  unlockTime,
+				// URL instead of a base64 PNG: the WebView loads icons in
+				// parallel and the worker no longer blocks on image APIs.
+				Icon: achievementIconURL(w.appid, iconHash),
+			})
+		}
+		return workerResponse{OK: true, Achievements: items}
+	}
+
+	// Fallback for games whose local schema is unavailable: ask the Steam API
+	// for metadata, but still return icon URLs rather than expensive PNG data.
 	total := w.numAchievements()
 	if total == 0 {
 		return workerResponse{

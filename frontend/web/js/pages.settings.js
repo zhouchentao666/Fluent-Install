@@ -28,6 +28,7 @@
     ostMessage: '',         // OST 区块消息
     ostLoading: false,      // 安装/卸载/切换模式 busy
     ostUpdateLoading: false,// 检查更新/更新内核 busy
+    ostKernelRepo: '',      // 自定义内核仓库输入框
     foreignRes: null,       // ForeignKernelResult
     foreignLoading: false,
     pathInfo: null,         // SteamPathInfo
@@ -263,6 +264,16 @@
       '</span></span></div>' +
       '<div class="tiny muted">' + esc(updateHint) + '</div>';
 
+    var repoRow =
+      '<div class="meta-row"><span class="mr-k">' + esc(t('ost_kernel_repo')) + '</span>' +
+      '<span class="mr-v"><span class="row gap-8 wrap">' +
+      '<input class="text-input" id="ostKernelRepoInput" style="flex:1;min-width:160px" value="' + esc(state.ostKernelRepo) +
+      '" placeholder="' + esc(t('ost_kernel_repo_default')) + '" />' +
+      '<button class="btn small" data-act="ost-repo-save"' + (state.ostUpdateLoading ? ' disabled' : '') + '>' +
+      ICON('save', 13) + esc(t('save')) + '</button>' +
+      '</span></span></div>' +
+      '<div class="tiny muted">' + esc(t('ost_kernel_repo_hint')) + '</div>';
+
     var purifyRow =
       '<div class="meta-row"><span class="mr-k">' + esc(t('ost_kernel_purify')) + '</span>' +
       '<span class="mr-v"><span class="row gap-8 wrap">' +
@@ -282,7 +293,7 @@
       UI.metaRowHTML(t('ost_kernel_steam_path'), (st && st.steam_path) || '-', false) +
       UI.metaRowHTML(t('ost_kernel_status'),
         st ? (st.installed ? t('ost_kernel_installed') : t('ost_kernel_not_installed')) : t('loading'), false) +
-      versionRow + modeRow + updateRow + purifyRow +
+      versionRow + modeRow + updateRow + repoRow + purifyRow +
       (foundList.length
         ? '<div><div class="tiny" style="color:var(--danger)">' + esc(fmt('ost_kernel_purify_found', foundList.length)) + '</div>' +
           '<div class="row gap-8 wrap mt-8">' + foundList.map(function (f) {
@@ -323,6 +334,7 @@
       state.version = ''; state.autoStart = false;
       state.ostStatus = null; state.ostRemote = null; state.ostMode = 'dwmapi';
       state.ostMessage = ''; state.ostLoading = false; state.ostUpdateLoading = false;
+      state.ostKernelRepo = FI.store.get().ostKernelRepo || '';
       state.foreignRes = null; state.foreignLoading = false;
       state.pathInfo = null; state.customSteamPath = ''; state.ostLuaPath = '';
       state.pathLoading = false; state.pathMessage = '';
@@ -617,6 +629,24 @@
     }).then(function () {
       state.ostUpdateLoading = false;
       renderOstSection();
+    });
+  }
+
+  function saveOstKernelRepo() {
+    var val = (state.ostKernelRepo || '').trim().replace(/^https?:\/\/[^/]+\//i, '');
+    var invalid = val !== '' && !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(val);
+    if (invalid) {
+      UI.toast(t('ost_kernel_repo_invalid'), 'error');
+      return;
+    }
+    FI.store.set({ ostKernelRepo: val }).then(function () {
+      UI.toast(t('saved'));
+      state.ostKernelRepo = val;
+      state.ostRemote = null;
+      state.ostMessage = '';
+      renderOstSection();
+    }).catch(function (err) {
+      UI.toast(t('call_failed') + ': ' + errMsg(err), 'error');
     });
   }
 
@@ -1018,6 +1048,7 @@
       case 'ost-uninstall': runOstOp('uninstall'); break;
       case 'ost-update': runOstOp('update'); break;
       case 'ost-check-update': checkOstUpdate(); break;
+      case 'ost-repo-save': saveOstKernelRepo(); break;
       case 'ost-mode': switchOstMode(d.value); break;
       case 'ost-scan': scanForeign(); break;
       case 'ost-purify': purifyForeign(); break;
@@ -1084,6 +1115,7 @@
     var id = e.target.id;
     if (id === 'steamPathInput') state.customSteamPath = e.target.value;
     else if (id === 'ostLuaPathInput') state.ostLuaPath = e.target.value;
+    else if (id === 'ostKernelRepoInput') state.ostKernelRepo = e.target.value;
     else if (id === 'customSourceInput') state.newSource = e.target.value;
     else if (id === 'onlineProxyInput') state.proxy = e.target.value;
   });

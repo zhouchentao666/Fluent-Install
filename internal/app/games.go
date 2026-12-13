@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/sys/windows/registry"
@@ -14,7 +15,11 @@ import (
 
 // gameBackend reads installed games from SteamTools/OpenSteamTools/GreenLuma files.
 type gameBackend struct {
+	nameMu      sync.RWMutex
 	nameCache   map[string]string
+	nameSaveMu  sync.Mutex
+	nameDirty   atomic.Bool // true when nameCache has unsaved additions
+	appInfo     appInfoCache
 	gameNameSub func(appid string, name string)      // optional callback when a name is fetched
 	coverSub    func(appid string, localPath string) // optional callback when a cover is fetched
 	config      *configManager                       // config manager for language settings
@@ -82,8 +87,13 @@ func (gb *gameBackend) preloadMissingNamesAndCovers(games []Game) {
 						gb.gameNameSub(appid, name)
 					}
 				}
-				if localPath := gb.ensureCover(client, appid); localPath != "" && gb.coverSub != nil {
-					gb.coverSub(appid, localPath)
+				// Only announce newly downloaded covers: emitting for every
+				// already-cached cover made the frontend issue a full
+				// GetGameCoverBase64 round-trip per game at every startup.
+				if gb.getGameCoverPath(appid) == "" {
+					if localPath := gb.ensureCover(client, appid); localPath != "" && gb.coverSub != nil {
+						gb.coverSub(appid, localPath)
+					}
 				}
 			}(g)
 		}

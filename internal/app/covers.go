@@ -113,15 +113,11 @@ func (gb *gameBackend) ensureCoverLocked(client *http.Client, appid string) stri
 		return path
 	}
 
-	// 0. Xiaoheihe direct cover (国内无需梯子) plus the direct CDN header URLs are
-	// raced together: whichever node answers first wins, so one dead CDN can no
-	// longer stall the card for the whole timeout chain.
-	candidates := make([]string, 0, 9)
-	if hh := gb.fetchXiaoheiheCover(client, appid); hh != "" {
-		candidates = append(candidates, hh)
-	}
-	candidates = append(candidates, directHeaderCoverURLs(appid)...)
-	if path := gb.tryCacheCoverFast(client, appid, candidates, localPath); path != "" {
+	// 0. Xiaoheihe direct cover (国内无需梯子) and the direct CDN header URLs are
+	// raced together: whichever node answers first wins, so one dead CDN (or a
+	// slow Xiaoheihe detail lookup) can no longer stall the card for the whole
+	// timeout chain.
+	if path := gb.tryCacheCoverFast(client, appid, directHeaderCoverURLs(appid), localPath); path != "" {
 		return path
 	}
 
@@ -246,19 +242,20 @@ func (gb *gameBackend) writeCoverCache(appid string, body []byte, localPath stri
 	return localPath
 }
 
-// tryCacheCoverFast races the given candidate URLs and caches the first valid
-// image. Every URL points at the same Steam header, so the fastest healthy node
-// (usually Xiaoheihe or Akamai in mainland China) simply wins.
+// tryCacheCoverFast races the given candidate URLs (plus the Xiaoheihe lookup)
+// and caches the first valid image. Every source points at the same Steam
+// header, so the fastest healthy node (usually Xiaoheihe or Akamai in mainland
+// China) simply wins.
 func (gb *gameBackend) tryCacheCoverFast(client *http.Client, appid string, urls []string, localPath string) string {
 	urls = filterNonEmpty(urls)
-	if len(urls) == 0 {
-		return ""
-	}
+	// Reserve one slot for the Xiaoheihe lookup even when the template list is
+	// empty; capacity equal to the source count keeps senders non-blocking.
+	total := len(urls) + 1
 
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
 
-	ch := make(chan []byte, len(urls))
+	ch := make(chan []byte, total)
 	var wg sync.WaitGroup
 	for _, url := range urls {
 		wg.Add(1)
@@ -269,6 +266,17 @@ func (gb *gameBackend) tryCacheCoverFast(client *http.Client, appid string, urls
 			}
 		}(url)
 	}
+	// Xiaoheihe is an API lookup followed by an image download; run it in the
+	// race instead of before it, otherwise a slow endpoint delays every CDN.
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		if hh := gb.fetchXiaoheiheCover(client, appid); hh != "" {
+			if data, ok := gb.downloadCoverBytes(ctx, client, hh); ok {
+				ch <- data
+			}
+		}
+	}()
 	go func() {
 		wg.Wait()
 		close(ch)

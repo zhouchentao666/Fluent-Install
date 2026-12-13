@@ -113,6 +113,10 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 	a.wireLauncherEvents()
 	a.wireOnlineFixEvents()
 
+	// Parse Steam's local appinfo.vdf once in the background so game names are
+	// available offline (and instantly) when the home / achievement pages open.
+	go a.games.warmLocalAppNames()
+
 	// Preload missing names and covers for installed games in the background.
 	go func() {
 		result := a.games.getInstalledGames("default")

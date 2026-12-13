@@ -77,6 +77,14 @@
     };
   }
 
+  /** 把数组按固定长度切块（批量后端调用用） */
+  function chunk(list, size) {
+    var out = [];
+    size = size > 0 ? size : 1;
+    for (var i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+    return out;
+  }
+
   function copyText(text) {
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -117,6 +125,6 @@
   FI.utils = {
     $: $, $$: $$, esc: esc, cls: cls, pad: pad, nowTime: nowTime, fmtDate: fmtDate,
     fmtBytes: fmtBytes, uid: uid, coverStyle: coverStyle, coverHTML: coverHTML,
-    on: on, debounce: debounce, copyText: copyText, parseHash: parseHash, extractAppID: extractAppID
+    on: on, debounce: debounce, chunk: chunk, copyText: copyText, parseHash: parseHash, extractAppID: extractAppID
   };
 })(window.FI = window.FI || {});

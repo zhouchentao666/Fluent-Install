@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -8,76 +9,178 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"time"
 )
 
-// getGameName returns the cached name for an AppID using the app's configured language.
+// getGameName returns the cached name for an AppID using the app's configured
+// language. It is fully offline: after the memory cache it falls back to the
+// local appcache/appinfo.vdf name table, so listing hundreds of installed games
+// no longer depends on online API round-trips.
 func (gb *gameBackend) getGameName(appid string) string {
-	// Get app language
 	appLang := resolveLanguage(gb.config.Get().Language)
 	steamLang := getSteamLanguage(appLang)
+	key := cacheKey(appid, steamLang)
 
-	cacheKey := fmt.Sprintf("%s_%s", appid, steamLang)
-	if name, ok := gb.nameCache[cacheKey]; ok {
+	// Official local Chinese name wins for Chinese UIs over a stale English
+	// cache entry left by an older online lookup.
+	if strings.HasPrefix(appLang, "zh") {
+		if name := gb.localAppNameForUI(appid); name != "" {
+			gb.setCachedName(key, name)
+			return name
+		}
+	}
+	if name, ok := gb.cachedName(key); ok {
 		return name
 	}
-
-	// Fallback to schinese cache for backward compatibility
-	if name, ok := gb.nameCache[fmt.Sprintf("%s_schinese", appid)]; ok {
+	// Fallback to schinese cache for backward compatibility.
+	if strings.HasPrefix(appLang, "zh") {
+		if name, ok := gb.cachedName(fmt.Sprintf("%s_schinese", appid)); ok {
+			return name
+		}
+	}
+	if name := gb.localAppNameForUI(appid); name != "" {
+		gb.setCachedName(key, name)
 		return name
 	}
-
 	return fmt.Sprintf("AppID %s", appid)
 }
 
-// fetchGameName fetches the game name from the Steam Store API and caches it locally.
+// fetchGameName fetches the game name from local Steam metadata first, then
+// from the online sources, and caches the result locally.
 func (gb *gameBackend) fetchGameName(appid string, lang string) string {
-	if name, ok := gb.nameCache[cacheKey(appid, lang)]; ok {
+	return gb.fetchGameNameInternal(appid, lang, true)
+}
+
+// fetchGameNameInternal is fetchGameName with optional cache persistence, so a
+// batch can save the name cache only once after resolving many AppIDs.
+func (gb *gameBackend) fetchGameNameInternal(appid string, lang string, persist bool) string {
+	key := cacheKey(appid, lang)
+	// appinfo.vdf is local and authoritative; prefer it over a possibly stale
+	// online cache entry (e.g. an old English name for a Chinese UI), so local
+	// lookups are instant and consistent with getGameName.
+	if name := gb.localAppNameForLang(appid, lang); name != "" {
+		if cached, ok := gb.cachedName(key); !ok || cached != name {
+			gb.setCachedName(key, name)
+			if persist {
+				gb.saveNameCache()
+			}
+		}
+		return name
+	}
+	if name, ok := gb.cachedName(key); ok {
 		return name
 	}
 
 	name := gb.fetchGameNameFromAPI(appid, lang)
 	if name != "" {
-		gb.nameCache[cacheKey(appid, lang)] = name
-		gb.saveNameCache()
+		gb.setCachedName(key, name)
+		if persist {
+			gb.saveNameCache()
+		}
 	}
 	return name
 }
 
-// fetchGameNameFromAPI queries multiple sources and returns the game name.
-// Priority: xiaoheihe (Chinese) > steamCMD API > Steam official API.
+func (gb *gameBackend) cachedName(key string) (string, bool) {
+	gb.nameMu.RLock()
+	defer gb.nameMu.RUnlock()
+	name, ok := gb.nameCache[key]
+	return name, ok && strings.TrimSpace(name) != ""
+}
+
+func (gb *gameBackend) setCachedName(key, name string) {
+	if strings.TrimSpace(name) == "" {
+		return
+	}
+	gb.nameMu.Lock()
+	if gb.nameCache == nil {
+		gb.nameCache = make(map[string]string)
+	}
+	gb.nameCache[key] = name
+	gb.nameMu.Unlock()
+	gb.nameDirty.Store(true)
+}
+
+// fetchGameNameFromAPI races all enabled name sources instead of walking them
+// serially. Each source has a short timeout, so one blocked endpoint can no
+// longer stretch a single lookup to tens of seconds.
 func (gb *gameBackend) fetchGameNameFromAPI(appid string, lang string) string {
 	gb.logf("Fetch game name for appid=%s lang=%s", appid, lang)
 
-	client := gb.newHTTPClient()
+	useChinese := lang == "schinese" || lang == "tchinese"
+	const sourceTimeout = 4 * time.Second
 
-	// 1. 小黑盒API，优先获取中文名（仅当语言为中文时）
-	if lang == "schinese" || lang == "tchinese" {
-		if name := gb.fetchNameFromXiaoheihe(client, appid); name != "" {
-			gb.logf("Got name from xiaoheihe: %s", name)
-			return name
+	type nameResult struct {
+		name     string
+		priority int
+	}
+	results := make(chan nameResult, 4)
+	ctx, cancel := context.WithTimeout(context.Background(), sourceTimeout+500*time.Millisecond)
+	defer cancel()
+
+	var wg sync.WaitGroup
+	start := func(priority int, fetch func(client *http.Client) string) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			client := gb.newHTTPClientWithTimeout(sourceTimeout)
+			if name := strings.TrimSpace(fetch(client)); name != "" {
+				select {
+				case results <- nameResult{name: name, priority: priority}:
+				case <-ctx.Done():
+				}
+			}
+		}()
+	}
+
+	// 中文优先小黑盒，其次带语言的商店 API，最后 steamCMD；非中文商店优先。
+	storeURL := fmt.Sprintf("https://store.steampowered.com/api/appdetails?appids=%s&l=%s", appid, lang)
+	if useChinese {
+		start(0, func(client *http.Client) string { return gb.fetchNameFromXiaoheihe(client, appid) })
+		start(1, func(client *http.Client) string { return gb.fetchNameFromSteamStore(client, storeURL, appid) })
+		start(2, func(client *http.Client) string { return gb.fetchNameFromSteamCMD(client, appid) })
+	} else {
+		start(0, func(client *http.Client) string { return gb.fetchNameFromSteamStore(client, storeURL, appid) })
+		start(1, func(client *http.Client) string { return gb.fetchNameFromSteamCMD(client, appid) })
+	}
+
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+
+	best := 99
+	bestName := ""
+	for {
+		select {
+		case result := <-results:
+			if result.priority < best {
+				best = result.priority
+				bestName = result.name
+			}
+			// 最高优先级已返回，无需继续等待较慢的源。
+			if best == 0 {
+				gb.logf("Got name from fastest source: %s", bestName)
+				return bestName
+			}
+		case <-done:
+			if bestName != "" {
+				gb.logf("Got name from name source: %s", bestName)
+			} else {
+				gb.logf("All name sources failed or timed out for appid=%s", appid)
+			}
+			return bestName
+		case <-ctx.Done():
+			if bestName != "" {
+				gb.logf("Got name from name source (timeout): %s", bestName)
+			} else {
+				gb.logf("All name sources timed out for appid=%s", appid)
+			}
+			return bestName
 		}
 	}
-
-	// 2. steamCMD API
-	if name := gb.fetchNameFromSteamCMD(client, appid); name != "" {
-		gb.logf("Got name from steamCMD: %s", name)
-		return name
-	}
-
-	// 3. Steam官方API保底
-	urls := []string{
-		fmt.Sprintf("https://store.steampowered.com/api/appdetails?appids=%s&l=%s", appid, lang),
-		fmt.Sprintf("https://store.steampowered.com/api/appdetails?appids=%s&l=english", appid),
-		fmt.Sprintf("https://store.steampowered.com/api/appdetails?appids=%s", appid),
-	}
-	for _, url := range urls {
-		if name := gb.fetchNameFromSteamStore(client, url, appid); name != "" {
-			gb.logf("Got name from steam store: %s", name)
-			return name
-		}
-	}
-	gb.logf("All name sources failed for appid=%s", appid)
-	return ""
 }
 
 // fetchNameFromXiaoheihe returns the Chinese game name from the Xiaoheihe API.
@@ -229,20 +332,42 @@ func cacheKey(appid string, lang string) string {
 	return fmt.Sprintf("%s_%s", appid, lang)
 }
 
-// saveNameCache persists the current name cache to disk.
+// saveNameCache persists the current name cache to disk. It is called after
+// every batch/chunk, so it only rewrites the file when new names were added
+// since the previous save.
 func (gb *gameBackend) saveNameCache() {
 	path := gb.nameCachePath()
 	if path == "" {
 		return
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+	if !gb.nameDirty.CompareAndSwap(true, false) {
 		return
 	}
-	data, err := json.Marshal(gb.nameCache)
+
+	// Snapshot under the read lock, serialise writes so concurrent batches can
+	// never interleave a partially written JSON file.
+	gb.nameMu.RLock()
+	snapshot := make(map[string]string, len(gb.nameCache))
+	for k, v := range gb.nameCache {
+		snapshot[k] = v
+	}
+	gb.nameMu.RUnlock()
+
+	data, err := json.Marshal(snapshot)
 	if err != nil {
+		gb.nameDirty.Store(true)
 		return
 	}
-	_ = os.WriteFile(path, data, 0644)
+
+	gb.nameSaveMu.Lock()
+	defer gb.nameSaveMu.Unlock()
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		gb.nameDirty.Store(true)
+		return
+	}
+	if err := os.WriteFile(path, data, 0644); err != nil {
+		gb.nameDirty.Store(true)
+	}
 }
 
 // nameCachePath returns the path to the local name cache file.

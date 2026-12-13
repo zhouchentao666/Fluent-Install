@@ -30,6 +30,7 @@ export {
     Game,
     GameCategory,
     GameDetails,
+    GameInfoResult,
     GameMetacritic,
     GameMode,
     GamePlatforms,

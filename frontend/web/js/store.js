@@ -44,6 +44,7 @@
     accountNotes: {},              //                            ↔ account_notes
     accountUnlockMode: {},         //                            ↔ account_unlock_mode
     ostInstalledVersion: '',       //                            ↔ ost_installed_version
+    ostKernelRepo: '',             //                            ↔ ost_kernel_repo
     manifestSources: [],           //                            ↔ manifest_sources
     onlineProxy: '',               //                            ↔ online_proxy
     sidebar: [                     //                            ↔ sidebar_items（账号盒子已移除）
@@ -85,6 +86,7 @@
     accountNotes: 'account_notes',
     accountUnlockMode: 'account_unlock_mode',
     ostInstalledVersion: 'ost_installed_version',
+    ostKernelRepo: 'ost_kernel_repo',
     manifestSources: 'manifest_sources',
     onlineProxy: 'online_proxy',
     sidebar: 'sidebar_items'

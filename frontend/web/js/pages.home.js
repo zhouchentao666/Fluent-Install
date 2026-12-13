@@ -53,51 +53,103 @@
   }
 
   /* ---------------- 数据加载（对齐 useGames） ---------------- */
-  function updateCoverMap(games) {
-    games.forEach(function (g) {
-      if (state.coverMap[g.appid]) return;
-      B.call('GetGameCoverBase64', g.appid).then(function (dataUrl) {
-        if (!dataUrl) return;
-        state.coverMap[g.appid] = dataUrl;
-        if (FI.router.current() === 'home') FI.router.refresh();
-      }).catch(function () { /* 封面失败回退 CDN */ });
+  function gameById(id) {
+    return state.games.filter(function (g) { return g.appid === id; })[0];
+  }
+
+  /* 批量补全名称/封面：后端并发解析，前端按块请求并局部更新 DOM，
+     不再为每个游戏串行等待，也不再每拿到一张封面就整页重绘。 */
+  var infoSeq = 0;
+  function fetchGameInfo(games) {
+    var seq = ++infoSeq;
+    var ids = (games || []).filter(function (g) {
+      return g && g.appid && !g.is_listener;
+    }).map(function (g) { return g.appid; });
+    ids = ids.filter(function (id) {
+      var g = gameById(id);
+      return !state.coverMap[id] || (g && String(g.game_name || '').indexOf('AppID ') === 0);
+    });
+    if (!ids.length) return;
+
+    var chunks = U.chunk(ids, 12);
+    var next = 0;
+    function worker() {
+      if (seq !== infoSeq || next >= chunks.length) return Promise.resolve();
+      var part = chunks[next++];
+      return B.call('FetchGamesInfoBatch', part).then(function (map) {
+        if (seq === infoSeq) applyGameInfo(map || {});
+        return worker();
+      }).catch(function () { return worker(); });
+    }
+    /* 两块并发：名称/封面都由后端限流，前端无需再排队 */
+    Promise.all([worker(), worker()]);
+  }
+
+  function applyGameInfo(map) {
+    Object.keys(map).forEach(function (id) {
+      var info = map[id];
+      if (!info) return;
+      var g = gameById(id);
+      if (g && info.name && g.game_name !== info.name) g.game_name = info.name;
+      if (info.cover) state.coverMap[id] = info.cover;
+      patchGameCard(id);
+    });
+  }
+
+  /* 只更新一张卡片，避免 router.refresh() 把所有图片重新加载一遍 */
+  function patchGameCard(id) {
+    var g = gameById(id);
+    if (!g) return;
+    $$('[data-context="game"][data-appid="' + id + '"]', root).forEach(function (el) {
+      el.dataset.search = (g.game_name + ' ' + id).toLowerCase();
+      $$('.gc-name, .g-name, .g-name-cell', el).forEach(function (nameEl) {
+        if (nameEl.textContent !== g.game_name) nameEl.textContent = g.game_name;
+      });
+      var img = $('img', el);
+      /* CDN 已经加载成功时不再替换为 base64，避免重复解码大图 */
+      if (img && state.coverMap[id] && img.src !== state.coverMap[id] &&
+        (!img.complete || img.naturalWidth === 0)) {
+        img.src = state.coverMap[id];
+        img.style.display = '';
+      }
     });
   }
 
   function loadGames(sort, isRefresh) {
     state.loading = true;
+    infoSeq++; // 让上一轮批量补全结果失效
     if (FI.router.current() === 'home') refreshListOnly();
     var fn = isRefresh ? 'RefreshInstalledGames' : 'GetInstalledGames';
     B.call(fn, sort).then(function (result) {
       state.games = (result && result.games) || [];
       state.unlockerType = (result && result.unlocker_type) || 'steamtools';
-      updateCoverMap(state.games);
     }).catch(function (err) {
       if (window.console) console.error('[home] load games failed:', err);
     }).then(function () {
       state.loading = false;
-      if (FI.router.current() === 'home') FI.router.refresh();
+      if (FI.router.current() === 'home') {
+        FI.router.refresh();
+        /* 首屏先用 CDN 占位，随后批量替换为本地缓存封面与本地化名称 */
+        fetchGameInfo(state.games);
+      }
     });
   }
 
   function fetchMissingNames() {
     var missing = state.games.filter(function (g) { return g.game_name.indexOf('AppID ') === 0; });
     if (!missing.length) { UI.toast(t('get_names') + '：0', 'success'); return; }
-    state.loading = true;
-    FI.router.refresh();
-    var chain = Promise.resolve();
-    missing.forEach(function (g) {
-      chain = chain.then(function () {
-        return B.call('FetchGameNameAuto', g.appid).then(function (name) {
-          if (name && name.indexOf('AppID ') !== 0) g.game_name = name;
-        });
+
+    B.call('FetchGameNamesBatch', missing.map(function (g) { return g.appid; })).then(function (map) {
+      var updated = 0;
+      Object.keys(map || {}).forEach(function (id) {
+        var g = gameById(id);
+        if (!g || !map[id] || g.game_name === map[id]) return;
+        g.game_name = map[id];
+        updated += 1;
+        patchGameCard(id);
       });
-    });
-    chain.catch(function (err) { console.error('[home] fetch names failed:', err); })
-      .then(function () {
-        state.loading = false;
-        if (FI.router.current() === 'home') FI.router.refresh();
-      });
+      UI.toast(t('get_names') + '：' + updated, 'success');
+    }).catch(function (err) { console.error('[home] fetch names failed:', err); });
   }
 
   /* ---------------- 渲染 ---------------- */
@@ -427,17 +479,15 @@
   FI.events.subs.push(function (B) {
     B.on('game:name:updated', function (data) {
       if (!data) return;
-      state.games.forEach(function (g) {
-        if (g.appid === data.appid) g.game_name = data.name;
-      });
-      if (FI.router.current() === 'home') FI.router.refresh();
+      var g = gameById(data.appid);
+      if (g) { g.game_name = data.name; patchGameCard(data.appid); }
     });
     B.on('game:cover:updated', function (data) {
-      if (!data || !data.appid) return;
+      if (!data || !data.appid || state.coverMap[data.appid]) return;
       B.call('GetGameCoverBase64', data.appid).then(function (dataUrl) {
         if (!dataUrl) return;
         state.coverMap[data.appid] = dataUrl;
-        if (FI.router.current() === 'home') FI.router.refresh();
+        patchGameCard(data.appid);
       }).catch(function () {});
     });
   });

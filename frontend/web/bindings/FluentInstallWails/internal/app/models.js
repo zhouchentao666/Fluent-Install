@@ -60,7 +60,7 @@ export class Achievement {
         }
         if (!("icon" in $$source)) {
             /**
-             * PNG data URL，可能为空
+             * 图标 URL（本地 schema 为 CDN 地址；API 回退时为 PNG data URL）
              * @member
              * @type {string}
              */
@@ -504,6 +504,14 @@ export class AppConfig {
              */
             this["ost_installed_version"] = "";
         }
+        if (!("ost_kernel_repo" in $$source)) {
+            /**
+             * OST custom kernel repository ("owner/repo", "" = default pvzcxw/OpenSteamTool-plus).
+             * @member
+             * @type {string}
+             */
+            this["ost_kernel_repo"] = "";
+        }
         if (!("manifest_source" in $$source)) {
             /**
              * Manifest source management.
@@ -577,8 +585,8 @@ export class AppConfig {
     static createFrom($$source = {}) {
         const $$createField14_0 = $$createType4;
         const $$createField15_0 = $$createType5;
-        const $$createField24_0 = $$createType6;
-        const $$createField27_0 = $$createType8;
+        const $$createField25_0 = $$createType6;
+        const $$createField28_0 = $$createType8;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("account_notes" in $$parsedSource) {
             $$parsedSource["account_notes"] = $$createField14_0($$parsedSource["account_notes"]);
@@ -587,10 +595,10 @@ export class AppConfig {
             $$parsedSource["account_unlock_mode"] = $$createField15_0($$parsedSource["account_unlock_mode"]);
         }
         if ("manifest_sources" in $$parsedSource) {
-            $$parsedSource["manifest_sources"] = $$createField24_0($$parsedSource["manifest_sources"]);
+            $$parsedSource["manifest_sources"] = $$createField25_0($$parsedSource["manifest_sources"]);
         }
         if ("sidebar_items" in $$parsedSource) {
-            $$parsedSource["sidebar_items"] = $$createField27_0($$parsedSource["sidebar_items"]);
+            $$parsedSource["sidebar_items"] = $$createField28_0($$parsedSource["sidebar_items"]);
         }
         return new AppConfig(/** @type {Partial<AppConfig>} */($$parsedSource));
     }
@@ -1487,6 +1495,46 @@ export class GameDetails {
             $$parsedSource["categories"] = $$createField13_0($$parsedSource["categories"]);
         }
         return new GameDetails(/** @type {Partial<GameDetails>} */($$parsedSource));
+    }
+}
+
+/**
+ * GameInfoResult is the per-AppID payload returned by FetchGamesInfoBatch:
+ * the resolved localized name plus the cover as a base64 data URL. An empty
+ * field means that particular piece could not be obtained yet.
+ */
+export class GameInfoResult {
+    /**
+     * Creates a new GameInfoResult instance.
+     * @param {Partial<GameInfoResult>} [$$source = {}] - The source object to create the GameInfoResult.
+     */
+    constructor($$source = {}) {
+        if (!("name" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["name"] = "";
+        }
+        if (!("cover" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["cover"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new GameInfoResult instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {GameInfoResult}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new GameInfoResult(/** @type {Partial<GameInfoResult>} */($$parsedSource));
     }
 }
 

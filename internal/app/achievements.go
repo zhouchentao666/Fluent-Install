@@ -52,7 +52,7 @@ type Achievement struct {
 	Hidden      bool   `json:"hidden"`
 	Achieved    bool   `json:"achieved"`
 	UnlockTime  int64  `json:"unlock_time"` // Unix 秒，未解锁时为 0
-	Icon        string `json:"icon"`        // PNG data URL，可能为空
+	Icon        string `json:"icon"`        // 图标 URL（本地 schema 为 CDN 地址；API 回退时为 PNG data URL）
 }
 
 // AchievementListResult is returned by LoadGameAchievements.
@@ -86,6 +86,7 @@ type AchievementSaveResult struct {
 // workerRequest is one command sent to the worker process over stdin.
 type workerRequest struct {
 	Cmd     string              `json:"cmd"` // load, save, exit
+	Lang    string              `json:"lang,omitempty"`
 	Changes []AchievementChange `json:"changes,omitempty"`
 }
 
@@ -132,14 +133,14 @@ func newAchievementManager() *achievementManager {
 }
 
 // get returns a cached session or starts a new worker process.
-func (m *achievementManager) get(appid string) (*achievementSession, error) {
+func (m *achievementManager) get(appid string, steamPath string) (*achievementSession, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	if s, ok := m.sessions[appid]; ok {
 		return s, nil
 	}
-	s, err := startAchievementSession(appid)
+	s, err := startAchievementSession(appid, steamPath)
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +172,7 @@ func (m *achievementManager) closeAll() {
 }
 
 // startAchievementSession spawns the current executable in worker mode.
-func startAchievementSession(appid string) (*achievementSession, error) {
+func startAchievementSession(appid string, steamPath string) (*achievementSession, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return nil, fmt.Errorf("无法定位程序路径: %v", err)
@@ -182,6 +183,11 @@ func startAchievementSession(appid string) (*achievementSession, error) {
 		"SteamAppId="+appid,
 		"SteamGameId="+appid,
 	)
+	// The worker reads achievement names/descriptions/icons from Steam's local
+	// UserGameStatsSchema_*.bin instead of querying the API for every entry.
+	if strings.TrimSpace(steamPath) != "" {
+		cmd.Env = append(cmd.Env, "FI_STEAM_PATH="+steamPath)
+	}
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, fmt.Errorf("创建 worker 输入管道失败: %v", err)
@@ -366,12 +372,13 @@ func (a *App) LoadGameAchievements(appid string) AchievementListResult {
 		return result
 	}
 
-	session, err := a.achievements.get(appid)
+	session, err := a.achievements.get(appid, a.games.getSteamPath())
 	if err != nil {
 		result.Error = err.Error()
 		return result
 	}
-	resp, err := session.call(workerRequest{Cmd: "load"}, achievementLoadTimeout)
+	lang := getSteamLanguage(resolveLanguage(a.config.Get().Language))
+	resp, err := session.call(workerRequest{Cmd: "load", Lang: lang}, achievementLoadTimeout)
 	if err != nil {
 		a.achievements.drop(appid)
 		result.Error = err.Error()
@@ -408,7 +415,7 @@ func (a *App) SaveGameAchievements(req AchievementSaveRequest) AchievementSaveRe
 		return AchievementSaveResult{Success: true, Message: ""}
 	}
 
-	session, err := a.achievements.get(appid)
+	session, err := a.achievements.get(appid, a.games.getSteamPath())
 	if err != nil {
 		return AchievementSaveResult{Success: false, Message: err.Error()}
 	}

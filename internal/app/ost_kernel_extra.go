@@ -18,8 +18,8 @@ import (
 // 参考 Fluent-Steam-Lua 的 IOpenSteamToolService 实现。
 
 // OST 上游发布源
-const ostGitHubOwner = "huanyuejue"
-const ostGitHubRepo = "OpenSteamTool"
+const ostGitHubOwner = "pvzcxw"
+const ostGitHubRepo = "OpenSteamTool-plus"
 
 // 注入入口（二选一）：dwmapi 反作弊友好（默认），version 用于首载隔离
 const ostEntryDwmapi = "dwmapi.dll"
@@ -150,6 +150,20 @@ func (a *App) setOstInstalledVersion(v string) {
 	_ = a.config.Set(cur)
 }
 
+// OST 上游仓库（owner/repo）：优先使用配置中的自定义仓库，空则回退默认。
+func (a *App) ostKernelRepo() (string, string) {
+	owner, repo := ostGitHubOwner, ostGitHubRepo
+	if a != nil && a.config != nil {
+		raw := strings.TrimSpace(a.config.Get().OstKernelRepo)
+		if raw != "" {
+			if i := strings.IndexByte(raw, '/'); i > 0 && i < len(raw)-1 {
+				owner, repo = raw[:i], raw[i+1:]
+			}
+		}
+	}
+	return owner, repo
+}
+
 // CheckOSTUpdate queries the remote OpenSteamTool release and compares with the local version.
 func (a *App) CheckOSTUpdate() OSTRemoteInfo {
 	info := OSTRemoteInfo{LocalVersion: a.ostLocalVersion()}
@@ -157,10 +171,11 @@ func (a *App) CheckOSTUpdate() OSTRemoteInfo {
 	client := a.games.newHTTPClient()
 	client.Timeout = 10 * time.Second
 
+	owner, repo := a.ostKernelRepo()
 	apiURLs := []string{
-		fmt.Sprintf("https://api.github.com/repos/%s/%s/releases/latest", ostGitHubOwner, ostGitHubRepo),
-		fmt.Sprintf("https://gh-proxy.org/https://api.github.com/repos/%s/%s/releases/latest", ostGitHubOwner, ostGitHubRepo),
-		fmt.Sprintf("https://ghp.ci/https://api.github.com/repos/%s/%s/releases/latest", ostGitHubOwner, ostGitHubRepo),
+		fmt.Sprintf("https://api.github.com/repos/%s/%s/releases/latest", owner, repo),
+		fmt.Sprintf("https://gh-proxy.org/https://api.github.com/repos/%s/%s/releases/latest", owner, repo),
+		fmt.Sprintf("https://ghp.ci/https://api.github.com/repos/%s/%s/releases/latest", owner, repo),
 	}
 
 	var data *ostRelease
@@ -212,7 +227,8 @@ func (a *App) CheckOSTUpdate() OSTRemoteInfo {
 	info.RemoteVersion = remote
 	info.ReleaseURL = data.HTMLURL
 	if info.ReleaseURL == "" {
-		info.ReleaseURL = fmt.Sprintf("https://github.com/%s/%s/releases", ostGitHubOwner, ostGitHubRepo)
+		owner, repo := a.ostKernelRepo()
+		info.ReleaseURL = fmt.Sprintf("https://github.com/%s/%s/releases", owner, repo)
 	}
 	for _, asset := range data.Assets {
 		name := asset.Name

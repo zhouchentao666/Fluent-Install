@@ -2,13 +2,14 @@
    pages.account.js —— 云存档 / 成就
    对应原 React 工程：
    - pages/CloudSavePage.tsx   → 路由 'cloudsave'
-       GetCloudSaveStatus / GetRedirectedApps / FetchGameNameAuto /
+       GetCloudSaveStatus / GetRedirectedApps / FetchGameNamesBatch /
        EnableCloudSave / DisableCloudSave / SelectFolder / SetCloudSyncPath /
        ResetCloudSyncPath / OpenCloudSaveFolder /
        PreviewDeleteAppSaves / DeleteAppSaves
    - pages/AchievementPage.tsx → 路由 'achievements'
-       ListAchievementGames / FetchGameNameAuto / EnsureGameCover /
-       LoadGameAchievements / SaveGameAchievements / CloseAchievementSession
+       ListAchievementGames / FetchGameNamesBatch / FetchGamesInfoBatch /
+       EnsureGameCover / LoadGameAchievements / SaveGameAchievements /
+       CloseAchievementSession
    全部动作来自真实后端绑定（FI.backend.call），无演示数据。
    ============================================================ */
 (function (FI) {
@@ -72,6 +73,13 @@
       return R.names[app.app_id] || ('AppID ' + app.app_id);
     }
 
+    function patchCloudName(appid, name) {
+      var entry = $('[data-cloud-id="' + appid + '"]', root);
+      if (!entry) return;
+      var el = $('.cloud-name', entry);
+      if (el && el.textContent !== name) el.textContent = name;
+    }
+
     /* ---------- 数据加载（对齐 React refreshStatus + refreshApps） ---------- */
     function refreshAll(silent) {
       if (R.loading) return;
@@ -85,18 +93,24 @@
         R.status = rs[0] || null;
         R.apps = rs[1] || [];
         patch();
-        /* 逐个解析游戏名（并发、失败保留 AppID 占位） */
-        R.apps.forEach(function (app) {
-          if (R.names[app.app_id] != null) return;
+        /* 批量解析游戏名：一次 RPC 由后端并发解析，只回填对应行 */
+        var pending = R.apps.filter(function (app) {
+          return R.names[app.app_id] == null;
+        }).map(function (app) {
           R.names[app.app_id] = null;
-          B().call('FetchGameNameAuto', String(app.app_id)).then(function (name) {
-            if (name) {
-              R.names[app.app_id] = name;
-              var entry = $('#cloudBody', root);
-              if (entry) patch();
-            }
-          }).catch(function () { /* 名称解析失败保留占位 */ });
+          return String(app.app_id);
         });
+        if (pending.length) {
+          B().call('FetchGameNamesBatch', pending).then(function (map) {
+            map = map || {};
+            Object.keys(map).forEach(function (appid) {
+              var name = map[appid];
+              if (!name) return;
+              R.names[appid] = name;
+              patchCloudName(appid, name);
+            });
+          }).catch(function () { /* 名称解析失败保留 AppID 占位 */ });
+        }
       }).catch(function (err) {
         R.message = { kind: 'error', title: t('load_failed'), message: errText(err) };
       }).then(function () {
@@ -147,9 +161,9 @@
             : '请先开启云存档功能') + '</div>';
       } else {
         body = '<div class="stack-tight">' + list.map(function (app) {
-          return '<div class="cloud-entry">' +
+          return '<div class="cloud-entry" data-cloud-id="' + esc(app.app_id) + '">' +
             '<div class="grow">' +
-            '<div class="strong small ellipsis">' + esc(appName(app)) + '</div>' +
+            '<div class="strong small ellipsis cloud-name">' + esc(appName(app)) + '</div>' +
             (app.last_save_time
               ? '<div class="muted tiny mono">上次存档: ' + esc(app.last_save_time) + '</div>'
               : '') +
@@ -404,11 +418,9 @@
             });
           } else {
             st.failed = true;
-            patchGrid();
           }
         }).catch(function () {
           st.failed = true;
-          patchGrid();
         });
       } else {
         st.failed = true;
@@ -427,6 +439,7 @@
         R.loading = false;
         patchGrid();
         resolveNames();
+        prefetchCovers();
       }).catch(function (err) {
         R.loading = false;
         R.error = t('load_failed') + ': ' + errText(err);
@@ -434,30 +447,80 @@
       });
     }
 
-    /* 三个 worker 并发解析占位名（对齐 React resolveNames） */
+    /* 批量解析占位名：一次 RPC 由后端 8 并发解析，替代原来的串行链 */
     function resolveNames() {
       var pending = R.games.filter(function (g) { return isPlaceholderName(g.name); });
       if (!pending.length) return;
-      var idx = 0;
-      function worker() {
-        if (idx >= pending.length) return Promise.resolve();
-        var game = pending[idx++];
-        return B().call('FetchGameNameAuto', game.appid).then(function (name) {
-          if (name) {
-            var g = R.games.filter(function (x) { return x.appid === game.appid; })[0];
-            if (g) {
-              g.name = name;
-              if (R.editor && R.editor.game && R.editor.game.appid === game.appid) {
-                R.editor.game.name = name;
-                renderEditor();
-              }
-              patchGrid();
-            }
+      B().call('FetchGameNamesBatch', pending.map(function (g) { return g.appid; })).then(function (map) {
+        Object.keys(map || {}).forEach(function (appid) {
+          var name = map[appid];
+          if (!name) return;
+          var g = R.games.filter(function (x) { return x.appid === appid; })[0];
+          if (g) g.name = name;
+          if (R.editor && R.editor.game && R.editor.game.appid === appid) {
+            R.editor.game.name = name;
+            renderEditor();
           }
+          patchGameName(appid, name);
+        });
+      }).catch(function () { /* 名称获取失败保留占位 */ });
+    }
+
+    /* 批量补全封面：后端 6 并发、本地缓存优先，结果直接替换 img，不重绘整页 */
+    var coverSeq = 0;
+    function prefetchCovers() {
+      var seq = ++coverSeq;
+      var ids = R.games.map(function (g) { return g.appid; }).filter(function (id) {
+        var st = R.cover[id];
+        return id && !(st && st.fallback);
+      });
+      if (!ids.length) return;
+      var chunks = U.chunk(ids, 12);
+      var next = 0;
+      function worker() {
+        if (seq !== coverSeq || next >= chunks.length) return Promise.resolve();
+        var part = chunks[next++];
+        return B().call('FetchGamesInfoBatch', part).then(function (map) {
+          if (seq === coverSeq) applyBatchInfo(map || {});
           return worker();
         }).catch(function () { return worker(); });
       }
-      Promise.all([worker(), worker(), worker()]);
+      Promise.all([worker(), worker()]);
+    }
+
+    function applyBatchInfo(map) {
+      Object.keys(map).forEach(function (appid) {
+        var info = map[appid];
+        if (!info) return;
+        var st = ensureCover(appid);
+        if (info.cover) {
+          st.fallback = info.cover;
+          st.idx = 0;
+          st.failed = false;
+          $$('img.fi-ach-cover[data-appid="' + appid + '"]', root).forEach(function (img) {
+            /* CDN 已成功加载就保留，只有失败/未加载时才换成后端本地封面 */
+            if (img.complete && img.naturalWidth > 0) return;
+            img.src = info.cover;
+            img.style.display = '';
+          });
+        }
+        if (info.name && !isPlaceholderName(info.name)) {
+          var g = R.games.filter(function (x) { return x.appid === appid; })[0];
+          if (g) g.name = info.name;
+          if (R.editor && R.editor.game && R.editor.game.appid === appid) {
+            R.editor.game.name = info.name;
+            renderEditor();
+          }
+          patchGameName(appid, info.name);
+        }
+      });
+    }
+
+    function patchGameName(appid, name) {
+      var card = $('[data-act="ach-pick"][data-id="' + appid + '"]', root);
+      if (!card) return;
+      var el = $('.strong.small', card);
+      if (el && el.textContent !== name) el.textContent = name;
     }
 
     /* ---------- 列表渲染 ---------- */
@@ -612,8 +675,13 @@
         var item = R.editor.items.filter(function (a) { return a.id === el.dataset.achId; })[0];
         if (!item) return;
         item.achieved = !!e.detail.on;
-        R.editor.notice = '';
-        renderEditor();
+        if (R.editor.notice) {
+          R.editor.notice = '';
+          var notice = $('#achEditorNotice', panel);
+          if (notice) notice.remove();
+        }
+        patchEditorRow(el.closest ? el.closest('.ach-row') : null, item);
+        patchEditorSummary();
       });
 
       renderEditor();
@@ -715,8 +783,8 @@
         '<div class="tiny muted" style="margin-top:4px">' + esc(t('appid')) + ': ' + esc(game.appid) + '</div>' +
         (!E.loading && total
           ? '<div class="row gap-12" style="margin-top:10px;align-items:center">' +
-            '<div class="progress" style="max-width:220px"><span style="width:' + pct + '%"></span></div>' +
-            '<span class="tiny muted">' + esc(t('achievement_unlocked_count', { done: unlocked, total: total })) + '</span>' +
+            '<div class="progress" id="achEditorProgress" style="max-width:220px"><span style="width:' + pct + '%"></span></div>' +
+            '<span class="tiny muted" id="achEditorCount">' + esc(t('achievement_unlocked_count', { done: unlocked, total: total })) + '</span>' +
             '</div>'
           : '') +
         '</div>' +
@@ -733,12 +801,12 @@
         '<span style="flex:1"></span>' +
         '<button type="button" class="btn" data-act="ach-editor-reload"' + disabled + '>' +
         (E.loading ? spinIcon(14) : ICON('refresh', 14)) + '<span>' + esc(t('achievement_reload')) + '</span></button>' +
-        '<button type="button" class="btn btn-accent" data-act="ach-save"' + (disabled || !dirty ? ' disabled' : '') + '>' +
+        '<button type="button" class="btn btn-accent" id="achEditorSave" data-act="ach-save"' + (disabled || !dirty ? ' disabled' : '') + '>' +
         btn('check', E.saving ? t('achievement_saving') : t('achievement_save')) + '</button></div>';
 
       var msg = '';
       if (E.error) msg += '<div style="padding:10px 22px 0">' + UI.statusHTML('error', E.error, '') + '</div>';
-      if (E.notice) msg += '<div style="padding:10px 22px 0">' + UI.statusHTML('success', E.notice, '') + '</div>';
+      if (E.notice) msg += '<div id="achEditorNotice" style="padding:10px 22px 0">' + UI.statusHTML('success', E.notice, '') + '</div>';
       if (!E.error && !E.notice && E.info) msg += '<div style="padding:10px 22px 0">' + UI.statusHTML('info', E.info, '') + '</div>';
 
       var list;
@@ -757,23 +825,23 @@
           var iconBox;
           if (a.icon) {
             iconBox = '<span style="width:40px;height:40px;flex:none;border-radius:8px;overflow:hidden;background:var(--input-bg)">' +
-              '<img src="' + esc(a.icon) + '" alt="" style="width:100%;height:100%;object-fit:cover' +
+              '<img src="' + esc(a.icon) + '" alt="" loading="lazy" draggable="false" onerror="this.style.display=\'none\'" style="width:100%;height:100%;object-fit:cover' +
               (a.achieved ? '' : ';filter:grayscale(1);opacity:.6') + '" /></span>';
           } else {
             iconBox = '<span class="a-icon" style="width:40px;height:40px;flex:none">' +
               ICON(a.achieved ? 'trophy' : 'lock', 18) + '</span>';
           }
-          return '<div class="ach-row' + (a.achieved ? ' unlocked' : '') + '" style="border:1px solid var(--border);' +
+          return '<div class="ach-row' + (a.achieved ? ' unlocked' : '') + '" data-ach-row="' + esc(a.id) + '" style="border:1px solid var(--border);' +
             'border-radius:10px;background:' + (a.achieved ? 'var(--accent-soft)' : 'var(--input-bg)') + '">' +
             iconBox +
             '<div class="grow" style="min-width:0">' +
             '<div class="row gap-8" style="align-items:center;min-width:0">' +
             '<span class="a-name ellipsis">' + esc(name) + '</span>' +
-            (revealHidden ? ICON('eye', 13) : '') +
-            (a.achieved ? '<span style="color:var(--success);display:inline-flex">' + ICON('circleCheck', 15) + '</span>' : '') +
+            '<span class="a-hidden-mark" style="display:' + (revealHidden ? 'inline-flex' : 'none') + '">' + ICON('eye', 13) + '</span>' +
+            '<span class="a-check" style="display:' + (a.achieved ? 'inline-flex' : 'none') + ';color:var(--success)">' + ICON('circleCheck', 15) + '</span>' +
             '</div>' +
-            (desc ? '<div class="a-desc" style="overflow:hidden">' + esc(desc) + '</div>' : '') +
-            '<div class="tiny muted" style="margin-top:4px;opacity:.75">' + esc(unlockedAt) + '</div>' +
+            '<div class="a-desc" style="overflow:hidden;display:' + (desc ? 'block' : 'none') + '">' + esc(desc || '') + '</div>' +
+            '<div class="tiny muted a-time" style="margin-top:4px;opacity:.75">' + esc(unlockedAt) + '</div>' +
             '</div>' +
             '<button type="button" class="toggle' + (a.achieved ? ' on' : '') + '" data-toggle data-ach-id="' + esc(a.id) + '"' +
             (E.saving ? ' style="opacity:.5"' : '') + ' aria-label="' + esc(name) + '">' +
@@ -793,10 +861,52 @@
       var scroll = $('#achEditorScroll');
       var top = scroll ? scroll.scrollTop : 0;
       panel.innerHTML = editorBodyHTML(R.editor);
-    FI.ui.popIn(panel);
+      FI.ui.popIn(panel);
       UI.bind(panel);
       var next = $('#achEditorScroll');
       if (next) next.scrollTop = top;
+    }
+
+    /* 只更新被切换的那一行与顶部统计：成就很多时避免整列表 DOM 重建 */
+    function patchEditorRow(row, a) {
+      if (!row) return;
+      var unlocked = !!a.achieved;
+      if (unlocked) row.classList.add('unlocked'); else row.classList.remove('unlocked');
+      row.style.background = unlocked ? 'var(--accent-soft)' : 'var(--input-bg)';
+      var toggle = $('[data-toggle]', row);
+      if (toggle) { if (unlocked) toggle.classList.add('on'); else toggle.classList.remove('on'); }
+      var revealHidden = a.hidden && !unlocked;
+      var nameEl = $('.a-name', row);
+      if (nameEl) nameEl.textContent = revealHidden ? t('achievement_hidden') : a.name;
+      var hiddenMark = $('.a-hidden-mark', row);
+      if (hiddenMark) hiddenMark.style.display = revealHidden ? 'inline-flex' : 'none';
+      var check = $('.a-check', row);
+      if (check) check.style.display = unlocked ? 'inline-flex' : 'none';
+      var desc = revealHidden ? t('achievement_hidden_desc') : a.description;
+      var descEl = $('.a-desc', row);
+      if (descEl) { descEl.textContent = desc || ''; descEl.style.display = desc ? 'block' : 'none'; }
+      var timeEl = $('.a-time', row);
+      if (timeEl) {
+        timeEl.textContent = unlocked && a.unlock_time > 0
+          ? t('achievement_unlocked_at', { time: fmtTime(a.unlock_time) })
+          : t('achievement_locked');
+      }
+      var img = $('img', row);
+      if (img) { img.style.filter = unlocked ? '' : 'grayscale(1)'; img.style.opacity = unlocked ? '' : '.6'; }
+    }
+
+    function patchEditorSummary() {
+      var panel = $('#achEditorPanel');
+      if (!panel || !R.editor) return;
+      var E = R.editor;
+      var total = E.items.length;
+      var unlocked = E.items.filter(function (a) { return a.achieved; }).length;
+      var bar = $('#achEditorProgress span', panel);
+      if (bar) bar.style.width = (total ? Math.round(unlocked / total * 100) : 0) + '%';
+      var count = $('#achEditorCount', panel);
+      if (count) count.textContent = t('achievement_unlocked_count', { done: unlocked, total: total });
+      var saveBtn = $('#achEditorSave', panel);
+      if (saveBtn) saveBtn.disabled = E.loading || E.saving || !editorIsDirty();
     }
 
     /* ---------- 手动打开 AppID（对齐 React openManual） ---------- */
