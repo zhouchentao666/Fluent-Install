@@ -2,6 +2,10 @@
 (function (FI) {
   'use strict';
   const zh_CN = {
+    comm_title: "交流",
+    comm_qq_channel: "腾讯频道",
+    comm_telegram: "Telegram",
+    click_to_view_image: "点击二维码直接查看大图",
     settings_expand_all: "全部展开",
     settings_collapse_all: "全部折叠",
     // Common
@@ -778,6 +782,10 @@
     drm_tip_parse_first: "请先在上方选择并解析 tickets.txt",
   };
   const en_US = {
+    comm_title: "Community",
+    comm_qq_channel: "QQ Channel",
+    comm_telegram: "Telegram",
+    click_to_view_image: "Click the QR code to view the full image",
     settings_expand_all: "Expand all",
     settings_collapse_all: "Collapse all",
     // Common
@@ -1554,6 +1562,10 @@
     drm_tip_parse_first: "Select and parse a tickets.txt above first",
   };
   const zh_TW = {
+    comm_title: "交流",
+    comm_qq_channel: "騰訊頻道",
+    comm_telegram: "Telegram",
+    click_to_view_image: "點擊二維碼直接查看大圖",
     settings_expand_all: "全部展開",
     settings_collapse_all: "全部摺疊",
     // Common

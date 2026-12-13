@@ -73,11 +73,17 @@
     for (var i = 1; i < arguments.length; i++) s = s.split('{' + (i - 1) + '}').join(String(arguments[i]));
     return s;
   }
-  function setRow(title, desc, actions) {
-    return '<div class="set-row"><div class="set-row-text">' +
-      '<div class="set-row-title">' + esc(title) + '</div>' +
-      (desc ? '<div class="set-row-desc">' + esc(desc) + '</div>' : '') +
-      '</div><div class="set-row-actions">' + actions + '</div></div>';
+  /** 单选项设置分组：整个分组只有一行 —— 图标 + 标题 + 控件同处 exp-head。
+      不再生成 exp-head（标题/副标题两行）+ exp-body（set-row 又一行）两块，
+      说明文字收进 title 悬停提示，信息不丢失。 */
+  function expSingle(id, title, subtitle, icon, actions) {
+    return '<div class="expander single-row" data-expander="' + esc(id) + '"' +
+      (subtitle ? ' title="' + esc(subtitle) + '"' : '') + '>' +
+      '<div class="exp-head">' +
+      '<span class="exp-icon">' + (icon ? ICON(icon, 18) : '') + '</span>' +
+      '<span class="exp-text"><span class="exp-title">' + esc(title) + '</span></span>' +
+      '<div class="exp-actions">' + actions + '</div>' +
+      '</div></div>';
   }
   /** 设置分组：所有选项直接展开显示，不再支持折叠 */
   function exp(id, title, subtitle, icon, body) {
@@ -180,12 +186,16 @@
     if (FI.router.current() !== 'settings' || !root) return;
     var host = root.querySelector('[data-expander="' + id + '"]');
     if (!host || !host.parentNode) return;
+    var content = document.getElementById('content');
+    var saved = content ? content.scrollTop : 0;
     var wrap = document.createElement('div');
     wrap.innerHTML = exp(id, title, subtitle, icon, body);
     var fresh = wrap.firstElementChild;
     if (!fresh) return;
     fresh.style.animation = 'none'; /* 就地替换不重播 stagger 入场动画 */
     host.parentNode.replaceChild(fresh, host);
+    /* 局部节点替换同样可能改变内容高度，守护滚动位置，杜绝回到顶部 */
+    if (content && content.scrollTop !== saved) content.scrollTop = saved;
   }
 
   /** Steam 路径分组内容（含 OST Lua 路径） */
@@ -365,12 +375,10 @@
 
     /* ================= 常规 ================= */
     var general =
-      exp('general-lang', t('language'), t('language_hint'), 'language',
-        setRow(t('language'), t('language_hint'),
-          UI.segmentedHTML('setLanguage', langOpts, cfg.language, 'language')), true) +
-      exp('general-startup', t('startup_page'), t('startup_page_hint'), 'home',
-        setRow(t('startup_page'), t('startup_page_hint'),
-          UI.segmentedHTML('setStartup', startupOpts, cfg.startup, 'startup')));
+      expSingle('general-lang', t('language'), t('language_hint'), 'language',
+        UI.segmentedHTML('setLanguage', langOpts, cfg.language, 'language')) +
+      expSingle('general-startup', t('startup_page'), t('startup_page_hint'), 'home',
+        UI.segmentedHTML('setStartup', startupOpts, cfg.startup, 'startup'));
 
     /* ================= 系统 ================= */
     var steamPathBody = steamPathBodyHTML();
@@ -450,18 +458,15 @@
     }).join('');
 
     var personalization =
-      exp('pers-theme', t('theme_mode'), t('theme_mode_hint'), 'palette',
-        setRow(t('theme_mode'), t('theme_mode_hint'),
-          UI.segmentedHTML('setTheme', themeOpts, cfg.theme, 'theme')), true) +
-      exp('pers-color', t('theme_color'), t('theme_color_hint'), 'palette',
-        setRow(t('theme_color'), t('theme_color_hint'), '<div class="accent-swatches">' + swatches + '</div>')) +
-      exp('pers-effect', t('window_effect'), t('window_effect_hint'), 'image',
-        setRow(t('window_effect'), t('window_effect_hint'),
-          UI.segmentedHTML('setEffect', effectOpts, cfg.effect, 'effect'))) +
+      expSingle('pers-theme', t('theme_mode'), t('theme_mode_hint'), 'palette',
+        UI.segmentedHTML('setTheme', themeOpts, cfg.theme, 'theme')) +
+      expSingle('pers-color', t('theme_color'), t('theme_color_hint'), 'palette',
+        '<div class="accent-swatches">' + swatches + '</div>') +
+      expSingle('pers-effect', t('window_effect'), t('window_effect_hint'), 'image',
+        UI.segmentedHTML('setEffect', effectOpts, cfg.effect, 'effect')) +
       customBgBody + dynamicBgBody +
-      exp('pers-font', t('font_size'), t('font_size_hint'), 'text',
-        setRow(t('font_size'), t('font_size_hint'),
-          UI.segmentedHTML('setFont', fontOpts, cfg.font, 'font'))) +
+      expSingle('pers-font', t('font_size'), t('font_size_hint'), 'text',
+        UI.segmentedHTML('setFont', fontOpts, cfg.font, 'font')) +
       exp('pers-sidebar', t('sidebar_settings'), t('sidebar_settings_hint') + ' · ' + t('sidebar_drag'), 'layout', sidebarRows);
 
     /* ================= 内核 ================= */
@@ -493,9 +498,8 @@
       '</div></div>';
 
     var kernel =
-      exp('kernel-mode', t('unlocker_mode'), t('force_unlocker_hint'), 'cpu',
-        setRow(t('unlocker_mode'), t('force_unlocker_hint'),
-          UI.segmentedHTML('setUnlocker', unlockerOpts, cfg.forceUnlocker, 'forceUnlocker')), true) +
+      expSingle('kernel-mode', t('unlocker_mode'), t('force_unlocker_hint'), 'cpu',
+        UI.segmentedHTML('setUnlocker', unlockerOpts, cfg.forceUnlocker, 'forceUnlocker')) +
       exp('kernel-ost', t('ost_kernel_title'), t('ost_kernel_subtitle'), 'cpu', ostBody) +
       (kernelSupportsVersion
         ? exp('kernel-st-fixed', t('st_fixed'), t('st_fixed_hint'), 'refresh',
@@ -508,15 +512,14 @@
         UI.toggleHTML({ label: t('manifest_listener'), desc: t('manifest_listener_hint'), on: !!cfg.manifestListener, id: 'toggleListener' }) +
         '</div>' +
         (state.listenerMessage ? '<div class="tiny err-text mt-8">' + esc(state.listenerMessage) + '</div>' : '')) +
-      exp('kernel-update-mode', t('manifest_source_update_mode'), t('manifest_source_update_mode_hint'), 'clock',
-        setRow(t('manifest_source_update_mode'), t('manifest_source_update_mode_hint'),
-          UI.comboHTML({
+      expSingle('kernel-update-mode', t('manifest_source_update_mode'), t('manifest_source_update_mode_hint'), 'clock',
+        UI.comboHTML({
             id: 'setUpdateMode', config: 'updateMode', value: cfg.updateMode, width: 200,
             options: [
               { value: 'auto', label: t('manifest_source_update_auto') },
               { value: 'never', label: t('manifest_source_update_never') }
             ]
-          })));
+          }));
 
     /* ================= 关于 ================= */
     var about =
@@ -710,7 +713,7 @@
 
   function refreshPurgeDialog() {
     var body = $('#dialogBox .dialog-body');
-    if (body) body.innerHTML = purgeBodyHTML();
+    if (body) { body.innerHTML = purgeBodyHTML(); FI.ui.popIn(body); }
     /* 确认按钮：加载中 / 无可删除项时禁用 */
     var foot = $('#dialogBox .dialog-foot');
     if (foot) {

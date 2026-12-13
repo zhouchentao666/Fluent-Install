@@ -24,9 +24,8 @@
     <div class="nav-indicator-track" id="navIndicatorTrack" aria-hidden="true">
       <span class="nav-indicator" id="navIndicator"></span>
     </div>
-    <div class="sidebar-foot">
-      <button class="nav-item" id="navRestart" data-act="restart-steam"></button>
-    </div>
+    <!-- 顺序由 router.renderSidebar 写入：重启 Steam → 赞助 → 设置 -->
+    <div class="sidebar-foot" id="navFoot"></div>
   </aside>
 
   <!-- 窄屏菜单遮罩 -->

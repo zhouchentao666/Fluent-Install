@@ -336,6 +336,7 @@
       var box = $('#drmBody', root);
       if (!box) return;
       box.innerHTML = tabBody();
+      FI.ui.popIn(box);
       UI.bind(box);
     }
 
@@ -864,6 +865,7 @@
       var box = $('#ssBody', root);
       if (!box) return;
       box.innerHTML = tabBody();
+      FI.ui.popIn(box);
       UI.bind(box);
     }
 

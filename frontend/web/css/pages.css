@@ -127,7 +127,7 @@
   display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(9, 1fr); gap: 2px;
   transition: transform 0.2s var(--fast-out-slow-in);
 }
-.pay-card:hover .qr { transform: scale(1.06); }
+.pay-card .qr:active { transform: scale(0.98); }
 .qr i { background: #101010; border-radius: 1px; }
 .qr i.blank { background: transparent; }
 .qr .finder { background: #101010; border: 3px solid #fff; outline: 2px solid #101010; outline-offset: -6px; border-radius: 2px; }

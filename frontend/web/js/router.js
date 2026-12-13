@@ -21,9 +21,10 @@
     { id: 'steamless', icon: 'wrench', key: 'steamless' },
     { id: 'uplay', icon: 'gamepad', key: 'uplay' }
   ];
+  /* 重启 Steam 之下依次是赞助、设置（由 renderSidebar 写入 #navFoot） */
   var BOTTOM_ITEMS = [
-    { id: 'settings', icon: 'settings', key: 'settings' },
-    { id: 'donate', icon: 'heart', key: 'donate' }
+    { id: 'donate', icon: 'heart', key: 'donate' },
+    { id: 'settings', icon: 'settings', key: 'settings' }
   ];
   var TAB_ITEMS = ['home', 'search', 'resources', 'achievements', 'settings'];
 
@@ -64,9 +65,15 @@
       '<div class="nav-sep"></div>' +
       '<div class="nav-group-label">功能</div>' +
       features.map(function (it) { return navItemHTML(it, currentPage === it.id); }).join('') +
-      '<div class="nav-sep"></div>' +
-      BOTTOM_ITEMS.map(function (it) { return navItemHTML(it, currentPage === it.id); }).join('');
+      '<div class="nav-sep"></div>';
     $('#navMain').innerHTML = html;
+
+    /* 重启 Steam 在最上，赞助与设置依次排在其下方 */
+    var foot = $('#navFoot');
+    if (foot) {
+      foot.innerHTML = '<button class="nav-item" id="navRestart" data-act="restart-steam"></button>' +
+        BOTTOM_ITEMS.map(function (it) { return navItemHTML(it, currentPage === it.id); }).join('');
+    }
 
     var restart = $('#navRestart');
     restart.innerHTML = ICON('restart', 18) + '<span>' + esc(FI.t('restart_steam')) + '</span>';
@@ -168,12 +175,18 @@
     if (!pages[page]) page = 'home';
     query = query || {};
     var isRefresh = page === lastRendered;
+    var content = $('#content');
+    /* 同页重绘前先记下滚动位置：innerHTML 替换 / 节点高度变化都会让浏览器夹紧 scrollTop */
+    var savedScroll = isRefresh && content ? content.scrollTop : 0;
     lastRendered = page;
     currentPage = page; currentQuery = query;
     $$('.nav-item[data-nav], .tab[data-nav]').forEach(function (el) { cls(el, 'active', el.dataset.page === page); });
     positionIndicator(page);
 
     $$('.view').forEach(function (v) {
+      /* 同页重绘时保持目标视图的 active：一旦短暂 display:none，
+         内容高度塌陷会把 #content 的 scrollTop 夹到 0（点壁纸回顶的根因） */
+      if (isRefresh && v.id === 'view-' + page) return;
       v.classList.remove('active');
       /* 非活动视图清空 DOM：状态都保存在 FI.store / 各页 state，
          返回时按状态重渲染，避免隐藏节点干扰 document 级查询 */
@@ -181,10 +194,17 @@
     });
     var view = $('#view-' + page);
     if (!view) return;
-    view.classList.toggle('no-anim', isRefresh); // 同页刷新不加动画（CSS 抑制重播）
-    view.classList.remove('active');
-    void view.offsetWidth; // 仅页面切换时重播 entrance 动画
-    view.classList.add('active');
+    if (isRefresh) {
+      /* 同页重绘：绝不 remove/add active —— 一旦 .view 短暂 display:none，
+         内容高度塌陷会把 #content 的 scrollTop 夹到 0（点壁纸回顶的根因）。
+         no-anim 只打在新插入的 stagger 容器上，避免入场动画重播且不影响弹出动画。 */
+      view.classList.remove('no-anim');
+    } else {
+      view.classList.remove('no-anim');
+      view.classList.remove('active');
+      void view.offsetWidth; // 页面切换时重播 entrance 动画
+      view.classList.add('active');
+    }
 
     try { view.innerHTML = pages[page].render(view, query) || ''; }
     catch (err) {
@@ -194,8 +214,20 @@
         '<button class="btn" style="margin-top:12px" data-act="reset-page-data">' +
         ICON('restart', 14) + '重置本地数据并重试</button></div>';
     }
+    if (isRefresh) {
+      $$('.stagger, .card-grid, .stat-grid', view).forEach(function (c) { c.classList.add('no-anim'); });
+    }
     FI.ui.bind(view);
-    if (!isRefresh) $('#content').scrollTop = 0; // 同页刷新不打断滚动位置
+
+    if (isRefresh && content) {
+      /* 立即恢复 + 布局稳定后二次校准：杜绝图片/字体/异步区块导致的高度变化再次顶回 */
+      content.scrollTop = savedScroll;
+      requestAnimationFrame(function () {
+        if (content.scrollTop !== savedScroll) content.scrollTop = savedScroll;
+      });
+    } else if (content) {
+      content.scrollTop = 0;
+    }
 
     var sub = $('.titlebar .tb-sub');
     if (sub) sub.textContent = titleOf(page) + ' · FluentInstall · v' + (FI.data.version || '');

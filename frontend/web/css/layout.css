@@ -167,11 +167,11 @@ html[data-effect="dynamic"] .sidebar { background-color: color-mix(in srgb, var(
 .view.active .stagger > *:nth-child(4), .view.active .card-grid > *:nth-child(4), .view.active .stat-grid > *:nth-child(4) { animation-delay: 0.12s; }
 .view.active .stagger > *:nth-child(5), .view.active .card-grid > *:nth-child(5), .view.active .stat-grid > *:nth-child(5) { animation-delay: 0.16s; }
 
-/* 同页 refresh 重绘时抑制入场动画重播（.no-anim 由 router 在同一页面刷新时临时添加） */
-.view.active.no-anim,
-.view.no-anim .stagger > *,
-.view.no-anim .card-grid > *,
-.view.no-anim .stat-grid > * { animation: none !important; }
+/* 同页 refresh 时只抑制新插入容器的 stagger 入场重播；
+   容器级 class 不会误伤下拉 / 菜单 / 对话框 / 分组展开等弹出动画 */
+.stagger.no-anim > *,
+.card-grid.no-anim > *,
+.stat-grid.no-anim > * { animation: none !important; }
 
 .view-head {
   display: flex; align-items: baseline; gap: 10px; margin-bottom: 18px; flex-wrap: wrap;

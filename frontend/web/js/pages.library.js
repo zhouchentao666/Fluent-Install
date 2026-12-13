@@ -150,7 +150,7 @@
     /* 运行状态变化时定向更新 DOM（对齐 React 的受控重渲染结果） */
     function updateRunUI() {
       var sub = $('#launcherStatusSub', root);
-      if (sub) sub.innerHTML = statusSubHTML();
+      if (sub) { sub.innerHTML = statusSubHTML(); FI.ui.popIn(sub); }
       var btn = $('#launcherStartBtn', root);
       if (btn) {
         btn.innerHTML = ICON(R.running ? 'stop' : 'play', 16) + esc(R.running ? t('stop_service') : t('start_online'));
@@ -1262,10 +1262,11 @@
       return '<div class="card pay-card">' +
         '<div class="pay-title">' + ICON('qr', 18) + ' ' + esc(title) + '</div>' +
         '<div class="qr" id="' + (kind === 'wechat' ? 'donateWechatBox' : 'donateAlipayBox') + '"' +
+        ' data-act="donate-open-qr" data-value="' + esc(kind) + '" role="button" tabindex="0"' +
         ' style="width:180px;height:180px;margin:14px auto 0;display:flex;align-items:center;justify-content:center;background:#fff">' +
         qrInner(kind) + '</div>' +
         '<div class="muted small mt-12">' + esc(scan) + '</div>' +
-        '<div class="tiny muted mt-8">' + esc(t('hover_to_zoom')) + '</div></div>';
+        '<div class="tiny muted mt-8">' + esc(t('click_to_view_image')) + '</div></div>';
     }
 
     function render() {
@@ -1278,6 +1279,14 @@
         '<button type="button" class="btn btn-accent" data-act="open-sponsor">' + ICON('heart', 15) + esc(t('donate_btn')) + '</button>' +
         '<button type="button" class="btn" data-act="donate-copy-link">' + ICON('copy', 15) + esc(t('copy')) + '</button>' +
         '</div>' +
+        '<div class="card card-pad max-720 mb-16">' +
+        '<div class="strong small">' + esc(t('comm_title')) + '</div>' +
+        '<div class="row gap-8 mt-8">' +
+        '<button type="button" class="btn" data-act="open-external-link" data-value="https://pd.qq.com/s/fg1vd0v17">' +
+        ICON('link', 14) + esc(t('comm_qq_channel')) + '</button>' +
+        '<button type="button" class="btn" data-act="open-external-link" data-value="https://t.me/+vTrqXKpRJE9kNmVl">' +
+        ICON('link', 14) + esc(t('comm_telegram')) + '</button>' +
+        '</div></div>' +
         '<div class="card card-pad max-720" style="background:var(--accent-soft);border-color:var(--accent)">' +
         '<div class="small" style="text-align:center;line-height:1.7">' + esc(t('support_power')) + '</div></div>';
     }
@@ -1287,6 +1296,15 @@
          GetDonateImageBase64），此处只处理复制链接 */
       if (e.detail.act === 'donate-copy-link') {
         copyViaBackend(GITHUB_URL);
+      } else if (e.detail.act === 'donate-open-qr') {
+        var kind = e.detail.value === 'alipay' ? 'alipay' : 'wechat';
+        var src = kind === 'alipay' ? R.alipayImg : R.wechatImg;
+        if (!src) { UI.toast(t('loading'), 'warn'); return; }
+        UI.dialog({
+          title: kind === 'alipay' ? t('donate_alipay') : t('donate_wechat'), width: 420,
+          body: '<img src="' + esc(src) + '" alt="qr" style="display:block;width:100%;max-height:70vh;object-fit:contain;background:#fff" draggable="false" />',
+          buttons: [{ text: t('cancel'), onClick: function () { UI.closeDialog(); } }]
+        });
       }
     });
 

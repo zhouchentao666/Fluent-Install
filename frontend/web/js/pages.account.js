@@ -175,6 +175,7 @@
       var box = $('#cloudBody', root);
       if (!box) return;
       box.innerHTML = bodyHTML();
+      FI.ui.popIn(box);
       UI.bind(box);
     }
 
@@ -492,6 +493,7 @@
       var box = $('#achGrid', root);
       if (!box) return;
       box.innerHTML = gridHTML();
+      FI.ui.popIn(box);
       UI.bind(box);
     }
 
@@ -791,6 +793,7 @@
       var scroll = $('#achEditorScroll');
       var top = scroll ? scroll.scrollTop : 0;
       panel.innerHTML = editorBodyHTML(R.editor);
+    FI.ui.popIn(panel);
       UI.bind(panel);
       var next = $('#achEditorScroll');
       if (next) next.scrollTop = top;

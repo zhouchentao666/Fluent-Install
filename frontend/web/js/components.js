@@ -423,6 +423,19 @@
     if (val) val.textContent = (wrap.dataset.label ? wrap.dataset.label + '：' : '') + v + (wrap.dataset.suffix || '%');
   }
 
+  /* 局部重绘的弹出动画 + 滚动守护：
+     统一给「只替换 innerHTML」的内容容器补上弹出动画，并在重绘前后锁住
+     #content 的滚动位置，避免内容高度变化把用户顶回页面顶部。 */
+  function popIn(el) {
+    if (!el) return;
+    var content = document.getElementById('content');
+    var saved = content ? content.scrollTop : 0;
+    el.classList.remove('fi-pop-in');
+    void el.offsetWidth;           /* 重排以重播动画（不隐藏元素，内容高度不塌陷） */
+    el.classList.add('fi-pop-in');
+    if (content && content.scrollTop !== saved) content.scrollTop = saved;
+  }
+
   /* ---------------- ComboBox 浮层定位 ----------------
      浮层用 position:fixed 挂在触发按钮旁，彻底绕开 .expander / .content
      等 overflow 容器的裁剪；同时处理视口边界与向上翻转。 */
@@ -667,6 +680,6 @@
     statusHTML: statusHTML, infoBarHTML: infoBarHTML, segmentedHTML: segmentedHTML,
     expandarHTML: expandarHTML, metaRowHTML: metaRowHTML, groupRowHTML: groupRowHTML,
     cardHTML: cardHTML, stepCardHTML: stepCardHTML, qrSVG: qrSVG, progressBlockHTML: progressBlockHTML,
-    bind: bind, setComboValue: setComboValue, setSliderValue: setSliderValue
+    bind: bind, setComboValue: setComboValue, setSliderValue: setSliderValue, popIn: popIn
   };
 })(window.FI = window.FI || {});

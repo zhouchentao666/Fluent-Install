@@ -46,9 +46,19 @@
 .expander.static .exp-head:hover { background: transparent; }
 .exp-body { display: none; }
 .expander.open > .exp-body { display: block; animation: exp-in 0.2s cubic-bezier(0.1,0.9,0.2,1) both; }
-/* 不加 transform：否则祖先会形成包含块，令下拉浮层的 fixed 定位失效 */
-@keyframes exp-in { from { opacity: 0; } to { opacity: 1; } }
+/* 带位移的弹出动画；下拉浮层已挂到 body，祖先 transform 不再影响其 fixed 定位 */
+@keyframes exp-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 .exp-body-inner { padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+
+/* ---------- 单选项分组：整个设置项只有一行 ---------- */
+.expander.single-row > .exp-head {
+  min-height: 46px; padding: 8px 16px; cursor: default;
+  border-radius: var(--radius-card);
+}
+.expander.single-row > .exp-head:hover { background: transparent; }
+.expander.single-row .exp-text { flex-direction: row; align-items: center; }
+.expander.single-row .exp-actions { flex: none; display: flex; align-items: center; }
+.expander.single-row .exp-title { white-space: nowrap; }
 
 /* ---------- 键值行 / 表单图标行 ---------- */
 .detail-rows { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px 20px; }
@@ -191,9 +201,9 @@
 }
 .kernel-opt:hover { border-color: var(--accent); background: var(--accent-soft); }
 
-/* ---------- 二维码悬停放大（hover_to_zoom） ---------- */
-.qr { transition: transform 0.22s cubic-bezier(0.1,0.9,0.2,1); transform-origin: center; }
-.qr:hover { transform: scale(1.35); position: relative; z-index: 5; }
+/* ---------- 二维码：点击直接打开图片，不再悬浮放大 ---------- */
+.qr { cursor: pointer; }
+.qr:active { opacity: 0.88; }
 
 /* ---------- 标题栏动作按钮 ---------- */
 .tb-action {

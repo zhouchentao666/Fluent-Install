@@ -134,9 +134,11 @@
   border-radius: var(--radius-card); box-shadow: var(--shadow);
   padding: 4px; z-index: 500; display: none;
 }
-.combo-pop.open { display: block; animation: combo-fade 0.14s cubic-bezier(0,0,0,1) both; }
-/* 只用透明度动画：transform 会让 fixed 定位产生测量偏差 */
-@keyframes combo-fade { from { opacity: 0; } to { opacity: 1; } }
+.combo-pop.open {
+  display: block;
+  animation: flyout-enter 0.167s cubic-bezier(0,0,0,1) both;
+  transform-origin: top center;
+}
 .combo-opt {
   padding: 8px 12px; border-radius: var(--radius-item); font-size: 0.8125rem;
   cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -318,7 +320,7 @@
 .tab-btn:hover { color: var(--text); background: var(--hover); }
 .tab-btn.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
 .tab-panel { display: none; }
-.tab-panel.on { display: block; animation: fadeIn 0.2s ease; }
+.tab-panel.on { display: block; animation: fi-pop 0.2s cubic-bezier(0.1,0.9,0.2,1) both; }
 
 /* ---------- Table ---------- */
 .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
@@ -372,6 +374,11 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem;
 .set-row-title { font-size: 0.875rem; font-weight: 600; color: var(--text); line-height: 1.4; }
 .set-row-desc { font-size: 0.75rem; color: var(--text-secondary); line-height: 1.55; }
 .set-row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; flex-shrink: 0; }
+/* 单选项设置行：标题与控件同一行，不再重复「标题 + 说明」两行文本
+   （分组头已有标题与副标题，说明通过 title 属性保留） */
+.set-row.single { min-height: 44px; padding: 8px 16px; margin-top: 0; }
+.set-row.single .set-row-title { flex: 1; min-width: 0; font-size: 0.8125rem; font-weight: 500; }
+.set-row.single .set-row-actions { flex: none; }
 .set-chev { color: var(--text-secondary); font-size: 1.125rem; line-height: 1; margin-left: auto; }
 
 /* ---------- 徽章 / 状态 ---------- */

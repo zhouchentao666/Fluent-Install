@@ -246,7 +246,7 @@
   /** 局部重绘：只替换结果区，避免输入框/下拉焦点丢失（对齐 pages.home 的 applyFilter 模式） */
   function refreshResults() {
     var box = $('#searchResults', root);
-    if (box) box.innerHTML = resultsAreaHTML();
+    if (box) { box.innerHTML = resultsAreaHTML(); FI.ui.popIn(box); }
   }
   /** 搜索按钮 loading 态（转圈 + 禁用，对齐 React disabled={loading}） */
   function updateSearchBtn() {
@@ -277,7 +277,7 @@
     }).then(function () {
       var box = $('#searchStatus', root);
       if (!box) return;   // 页面已切走：下次 render 时按 state 重绘
-      if (state.status) { box.innerHTML = statusInnerHTML(); box.style.display = ''; }
+      if (state.status) { box.innerHTML = statusInnerHTML(); box.style.display = ''; FI.ui.popIn(box); }
       else box.style.display = 'none';
     });
   }

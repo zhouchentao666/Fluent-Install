@@ -150,7 +150,7 @@
 
   function refreshAccountDialog() {
     var body = $('#dialogBodyAccount');
-    if (body) body.innerHTML = accountBodyHTML();
+    if (body) { body.innerHTML = accountBodyHTML(); FI.ui.popIn(body); }
   }
 
   function steamAccountDialog() {
@@ -213,7 +213,7 @@
     if (sponsorImgs.loading && !sponsorImgs.loaded) {
       box.innerHTML = '<div class="muted small" style="width:160px;height:160px;display:flex;align-items:center;justify-content:center">' + esc(t('loading')) + '</div>';
     } else if (img) {
-      box.innerHTML = '<img src="' + esc(img) + '" alt="qr" style="width:160px;height:160px;object-fit:contain" draggable="false" title="鼠标悬浮可放大查看" />';
+      box.innerHTML = '<img src="' + esc(img) + '" alt="qr" style="width:160px;height:160px;object-fit:contain" draggable="false" />';
     } else {
       box.innerHTML = '<div class="muted small" style="width:160px;height:160px;display:flex;align-items:center;justify-content:center">' + ICON('image', 40) + '</div>';
     }
@@ -233,9 +233,15 @@
           return '<button type="button" class="tab-btn' + (v.value === cur ? ' on' : '') + '" data-tab="' + v.value + '">' + esc(v.label) + '</button>';
         }).join('') + '</div>' +
         '<div class="muted small" style="text-align:center">' + esc(x.desc) + '</div>' +
-        '<div class="sponsor-qr-wrap"><div class="qr" id="sponsorImgBox" data-tab="' + esc(cur) + '" style="display:block;padding:8px;background:#fff"></div></div>' +
+        '<div class="sponsor-qr-wrap"><div class="qr" id="sponsorImgBox" data-act="sponsor-open-qr" data-tab="' + esc(cur) + '" style="display:block;padding:8px;background:#fff"></div></div>' +
         '<div class="muted tiny" style="text-align:center">扫描二维码即可支持开发者 · 您的支持是我继续开发的动力 ♥</div>' +
+        '<div class="muted tiny" style="text-align:center">' + esc(t('click_to_view_image')) + '</div>' +
         '<div class="row gap-8"><button class="btn grow" data-act="sponsor-copy">' + ICON('copy', 14) + '复制链接</button></div>' +
+        '<div class="comm-block"><div class="tiny muted">' + esc(t('comm_title')) + '</div>' +
+        '<div class="row gap-8">' +
+        '<button class="btn grow" data-act="open-external-link" data-value="https://pd.qq.com/s/fg1vd0v17">' + ICON('link', 14) + esc(t('comm_qq_channel')) + '</button>' +
+        '<button class="btn grow" data-act="open-external-link" data-value="https://t.me/+vTrqXKpRJE9kNmVl">' + ICON('link', 14) + esc(t('comm_telegram')) + '</button>' +
+        '</div></div>' +
         '</div>';
     }
     var close = UI.dialog({ title: '支持开发者', width: 440, body: bodyHTML(), buttons: [{ text: t('cancel'), onClick: function () { UI.closeDialog(); } }] });
@@ -245,7 +251,7 @@
       if (e.detail.group !== 'sponsorTab') return;
       cur = e.detail.value;
       var body = $('.dialog-body', box);
-      if (body) body.innerHTML = bodyHTML();
+      if (body) { body.innerHTML = bodyHTML(); FI.ui.popIn(body); }
       loadSponsorImages();
       refreshSponsorImage();
     };
@@ -426,6 +432,21 @@
         case 'open-update': update(FI.data.updateResult); break;
         case 'open-account': steamAccountDialog(); break;
         case 'open-sponsor': sponsorDialog(); break;
+    case 'open-external-link':
+      if (d.value) B.Browser.OpenURL(d.value);
+      break;
+    case 'sponsor-open-qr': {
+      var qrBox = document.getElementById('sponsorImgBox');
+      var kind = qrBox && qrBox.dataset.tab === 'alipay' ? 'alipay' : 'wechat';
+      var src = sponsorImgs[kind];
+      if (!src) { UI.toast(t('loading'), 'warn'); break; }
+      UI.dialog({
+        title: kind === 'alipay' ? '支付宝收款码' : '微信收款码', width: 420,
+        body: '<img src="' + esc(src) + '" alt="qr" style="display:block;width:100%;max-height:70vh;object-fit:contain;background:#fff" draggable="false" />',
+        buttons: [{ text: t('cancel'), onClick: function () { UI.closeDialog(); } }]
+      });
+      break;
+    }
         case 'open-github': B.Browser.OpenURL(GITHUB_URL); break;
         case 'view-unlock-log': showStandalone('unlocklog', d.id); break;
         case 'view-manifest-log': showStandalone('manifestlog', d.id); break;

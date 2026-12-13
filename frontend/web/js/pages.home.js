@@ -227,7 +227,7 @@
 
   function refreshListOnly() {
     var list = $('#homeList', root);
-    if (list) list.innerHTML = listHTML(filteredGames());
+    if (list) { list.innerHTML = listHTML(filteredGames()); FI.ui.popIn(list); }
   }
 
   /* ---------------- 过滤（不重绘，避免输入焦点丢失） ---------------- */
@@ -283,7 +283,7 @@
     };
     var refresh = function () {
       var body = $('#dialogBox .dialog-body');
-      if (body && state.detail === g) body.innerHTML = bodyHTML();
+      if (body && state.detail === g) { body.innerHTML = bodyHTML(); FI.ui.popIn(body); }
     };
     UI.dialog({ title: t('view_details'), width: 560, body: bodyHTML() });
     B.call('GetGameDetails', g.appid).then(function (data) {
