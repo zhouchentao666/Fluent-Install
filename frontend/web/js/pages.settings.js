@@ -57,6 +57,17 @@
     { value: 'github:SteamAutoCracks/ManifestHub', label: 'GitHub: SteamAutoCracks/ManifestHub' }
   ];
 
+  /* OST 内核自定义仓库预设（'' = 默认，空字符串对应后端回退 pvzcxw/OpenSteamTool-plus）。
+     label 为函数：渲染时求值，保证随界面语言切换即时刷新。 */
+  var OST_REPO_PRESETS = [
+    { value: '', label: function () { return 'pvzcxw/OpenSteamTool-plus (' + t('ost_kernel_repo_default_tag') + ')'; } },
+    { value: 'madoiscool/BetterSteamTools', label: function () { return 'madoiscool/BetterSteamTools'; } },
+    { value: 'aitronz/OpenSteamTool-exp', label: function () { return 'aitronz/OpenSteamTool-exp'; } },
+    { value: 'isxlan0/OpenSteamTool', label: function () { return 'isxlan0/OpenSteamTool'; } },
+    { value: 'AllRange1337/OpenSteamTool', label: function () { return 'AllRange1337/OpenSteamTool'; } },
+    { value: 'OpenSteam001/OpenSteamTool', label: function () { return 'OpenSteam001/OpenSteamTool'; } }
+  ];
+
   /* 快捷链接（对齐 React quick_links 区块） */
   var QUICK_LINKS = [
     { name: 'bilibili', url: 'https://space.bilibili.com/3537117584034752', bg: '#FB7299', icon: 'play' },
@@ -264,8 +275,17 @@
       '</span></span></div>' +
       '<div class="tiny muted">' + esc(updateHint) + '</div>';
 
+    var curRepo = (state.ostKernelRepo || '').trim() === '' ? '' : state.ostKernelRepo;
+    var presetBtns = OST_REPO_PRESETS.map(function (p) {
+      var sel = curRepo === p.value || (p.value === '' && curRepo === 'pvzcxw/OpenSteamTool-plus');
+      return '<button class="badge' + (sel ? ' accent' : '') + '" style="cursor:pointer;border:0;line-height:inherit"' +
+        ' data-act="ost-repo-preset" data-value="' + esc(p.value) + '"' + (state.ostUpdateLoading ? ' disabled' : '') + '>' +
+        esc(p.label()) + '</button>';
+    }).join('');
     var repoRow =
       '<div class="meta-row"><span class="mr-k">' + esc(t('ost_kernel_repo')) + '</span>' +
+      '<span class="mr-v"><span class="row gap-8 wrap">' + presetBtns + '</span></span></div>' +
+      '<div class="meta-row"><span class="mr-k">' + esc(t('ost_kernel_repo_custom')) + '</span>' +
       '<span class="mr-v"><span class="row gap-8 wrap">' +
       '<input class="text-input" id="ostKernelRepoInput" style="flex:1;min-width:160px" value="' + esc(state.ostKernelRepo) +
       '" placeholder="' + esc(t('ost_kernel_repo_default')) + '" />' +
@@ -648,6 +668,11 @@
     }).catch(function (err) {
       UI.toast(t('call_failed') + ': ' + errMsg(err), 'error');
     });
+  }
+
+  function selectOstRepoPreset(v) {
+    state.ostKernelRepo = v || '';
+    saveOstKernelRepo();
   }
 
   function switchOstMode(m) {
@@ -1049,6 +1074,7 @@
       case 'ost-update': runOstOp('update'); break;
       case 'ost-check-update': checkOstUpdate(); break;
       case 'ost-repo-save': saveOstKernelRepo(); break;
+      case 'ost-repo-preset': selectOstRepoPreset(d.value); break;
       case 'ost-mode': switchOstMode(d.value); break;
       case 'ost-scan': scanForeign(); break;
       case 'ost-purify': purifyForeign(); break;
