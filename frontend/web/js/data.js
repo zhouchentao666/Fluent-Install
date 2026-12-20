@@ -7,7 +7,7 @@
   'use strict';
 
   FI.data = {
-    version: '3.1.8', // 后端就绪后由 GetVersion 刷新
+    version: '3.1.9', // 后端就绪后由 GetVersion 刷新
     APP_NAME: 'FluentInstall'
   };
 })(window.FI = window.FI || {});
