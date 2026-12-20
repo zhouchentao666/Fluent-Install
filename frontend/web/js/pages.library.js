@@ -1280,12 +1280,27 @@
         '<button type="button" class="btn" data-act="donate-copy-link">' + ICON('copy', 15) + esc(t('copy')) + '</button>' +
         '</div>' +
         '<div class="card card-pad max-720 mb-16">' +
+        '<div class="strong small">' + esc(t('sponsor_free_tip')) + '</div>' +
+        '<div class="muted small mt-8" style="line-height:1.6">' + esc(t('sponsor_free_desc')) + '</div>' +
+        '<div class="row gap-8 mt-8">' +
+        '<button type="button" class="btn" data-act="open-external-link" data-value="https://pan.xunlei.com/s/VP9HO_7ifFVhzah3X0sHq2lCA1?pwd=32bj#">' +
+        ICON('link', 14) + esc(t('sponsor_xunlei_software')) + '</button>' +
+        '<button type="button" class="btn" data-act="open-external-link" data-value="https://pan.xunlei.com/s/VP9HObi8Wlf-_ZTJooAoiDUEA1?pwd=3suk#">' +
+        ICON('link', 14) + esc(t('sponsor_xunlei_patch')) + '</button>' +
+        '</div></div>' +
+        '<div class="card card-pad max-720 mb-16">' +
         '<div class="strong small">' + esc(t('comm_title')) + '</div>' +
         '<div class="row gap-8 mt-8">' +
         '<button type="button" class="btn" data-act="open-external-link" data-value="https://pd.qq.com/s/fg1vd0v17">' +
         ICON('link', 14) + esc(t('comm_qq_channel')) + '</button>' +
         '<button type="button" class="btn" data-act="open-external-link" data-value="https://t.me/+vTrqXKpRJE9kNmVl">' +
         ICON('link', 14) + esc(t('comm_telegram')) + '</button>' +
+        '</div>' +
+        '<div class="row gap-8 mt-8">' +
+        '<button type="button" class="btn" data-act="open-external-link" data-value="https://space.bilibili.com/3537117584034752">' +
+        ICON('play', 14) + esc(t('bilibili')) + '</button>' +
+        '<button type="button" class="btn" data-act="open-external-link" data-value="' + esc(GITHUB_URL) + '">' +
+        ICON('link', 14) + esc(t('github')) + '</button>' +
         '</div></div>' +
         '<div class="card card-pad max-720" style="background:var(--accent-soft);border-color:var(--accent)">' +
         '<div class="small" style="text-align:center;line-height:1.7">' + esc(t('support_power')) + '</div></div>';

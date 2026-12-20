@@ -272,6 +272,10 @@
     copy_link: "复制链接",
     copied: "已复制",
     support_power: "您的支持是我继续开发的动力 ♥ 鼠标悬停在二维码可以放大",
+    sponsor_free_tip: "如果没钱想要支持作者：",
+    sponsor_free_desc: "可以扫码/点击链接(手机版!!!)注册一个迅雷并转存：",
+    sponsor_xunlei_software: "软件下载链接",
+    sponsor_xunlei_patch: "游戏补丁下载",
 
     // Resource page
     resource_title: "资源",
@@ -1060,6 +1064,10 @@
     copy_link: "Copy Link",
     copied: "Copied",
     support_power: "Your support powers continued development ♥",
+    sponsor_free_tip: "No money? You can still support the author:",
+    sponsor_free_desc: "Scan / click the links (MOBILE ONLY!!!) to register a Xunlei account and save them:",
+    sponsor_xunlei_software: "Software Download Link",
+    sponsor_xunlei_patch: "Game Patch Download",
 
     // Resource page
     resource_title: "Resources",
@@ -1848,6 +1856,10 @@
     copy_link: "複製鏈接",
     copied: "已複製",
     support_power: "您的支持是我繼續開發的動力 ♥",
+    sponsor_free_tip: "如果沒錢想要支持作者：",
+    sponsor_free_desc: "可以掃碼/點擊鏈接（手機版!!!）註冊一個迅雷並轉存：",
+    sponsor_xunlei_software: "軟件下載鏈接",
+    sponsor_xunlei_patch: "遊戲補丁下載",
 
     // Resource page
     resource_title: "資源",

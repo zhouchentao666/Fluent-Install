@@ -237,10 +237,20 @@
         '<div class="muted tiny" style="text-align:center">扫描二维码即可支持开发者 · 您的支持是我继续开发的动力 ♥</div>' +
         '<div class="muted tiny" style="text-align:center">' + esc(t('click_to_view_image')) + '</div>' +
         '<div class="row gap-8"><button class="btn grow" data-act="sponsor-copy">' + ICON('copy', 14) + '复制链接</button></div>' +
+        '<div class="comm-block"><div class="tiny muted">' + esc(t('sponsor_free_tip')) + '</div>' +
+        '<div class="tiny muted mt-8" style="line-height:1.6">' + esc(t('sponsor_free_desc')) + '</div>' +
+        '<div class="row gap-8 mt-8">' +
+        '<button class="btn grow" data-act="open-external-link" data-value="https://pan.xunlei.com/s/VP9HO_7ifFVhzah3X0sHq2lCA1?pwd=32bj#">' + ICON('link', 14) + esc(t('sponsor_xunlei_software')) + '</button>' +
+        '<button class="btn grow" data-act="open-external-link" data-value="https://pan.xunlei.com/s/VP9HObi8Wlf-_ZTJooAoiDUEA1?pwd=3suk#">' + ICON('link', 14) + esc(t('sponsor_xunlei_patch')) + '</button>' +
+        '</div></div>' +
         '<div class="comm-block"><div class="tiny muted">' + esc(t('comm_title')) + '</div>' +
         '<div class="row gap-8">' +
         '<button class="btn grow" data-act="open-external-link" data-value="https://pd.qq.com/s/fg1vd0v17">' + ICON('link', 14) + esc(t('comm_qq_channel')) + '</button>' +
         '<button class="btn grow" data-act="open-external-link" data-value="https://t.me/+vTrqXKpRJE9kNmVl">' + ICON('link', 14) + esc(t('comm_telegram')) + '</button>' +
+        '</div>' +
+        '<div class="row gap-8 mt-8">' +
+        '<button class="btn grow" data-act="open-external-link" data-value="https://space.bilibili.com/3537117584034752">' + ICON('play', 14) + esc(t('bilibili')) + '</button>' +
+        '<button class="btn grow" data-act="open-external-link" data-value="https://github.com/zhouchentao666/Fluent-Install">' + ICON('link', 14) + esc(t('github')) + '</button>' +
         '</div></div>' +
         '</div>';
     }
