@@ -538,6 +538,16 @@ export class AppConfig {
              */
             this["manifest_listener"] = false;
         }
+        if (!("manifest_monitor" in $$source)) {
+            /**
+             * Manifest monitor: tail Steam's content_log.txt and auto-download the
+             * manifests the kernel requests into depotcache.
+             * 清单监听 (content_log.txt) enabled
+             * @member
+             * @type {boolean}
+             */
+            this["manifest_monitor"] = false;
+        }
         if (!("manifest_source_update_mode" in $$source)) {
             /**
              * Manifest source update mode: "auto" (24 hours), "never"
@@ -586,7 +596,7 @@ export class AppConfig {
         const $$createField14_0 = $$createType4;
         const $$createField15_0 = $$createType5;
         const $$createField25_0 = $$createType6;
-        const $$createField28_0 = $$createType8;
+        const $$createField29_0 = $$createType8;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("account_notes" in $$parsedSource) {
             $$parsedSource["account_notes"] = $$createField14_0($$parsedSource["account_notes"]);
@@ -598,7 +608,7 @@ export class AppConfig {
             $$parsedSource["manifest_sources"] = $$createField25_0($$parsedSource["manifest_sources"]);
         }
         if ("sidebar_items" in $$parsedSource) {
-            $$parsedSource["sidebar_items"] = $$createField28_0($$parsedSource["sidebar_items"]);
+            $$parsedSource["sidebar_items"] = $$createField29_0($$parsedSource["sidebar_items"]);
         }
         return new AppConfig(/** @type {Partial<AppConfig>} */($$parsedSource));
     }
@@ -1993,6 +2003,204 @@ export class LauncherResult {
     }
 }
 
+/**
+ * LuaExtractOptions 提取选项。
+ */
+export class LuaExtractOptions {
+    /**
+     * Creates a new LuaExtractOptions instance.
+     * @param {Partial<LuaExtractOptions>} [$$source = {}] - The source object to create the LuaExtractOptions.
+     */
+    constructor($$source = {}) {
+        if (!("appid" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["appid"] = "";
+        }
+        if (!("pin_manifest" in $$source)) {
+            /**
+             * 固定游戏版本（写入 setManifestid）
+             * @member
+             * @type {boolean}
+             */
+            this["pin_manifest"] = false;
+        }
+        if (!("extract_achievements" in $$source)) {
+            /**
+             * 提取成就 .bin 文件
+             * @member
+             * @type {boolean}
+             */
+            this["extract_achievements"] = false;
+        }
+        if (!("download_manifests" in $$source)) {
+            /**
+             * 提取 Manifest 清单文件
+             * @member
+             * @type {boolean}
+             */
+            this["download_manifests"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LuaExtractOptions instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {LuaExtractOptions}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new LuaExtractOptions(/** @type {Partial<LuaExtractOptions>} */($$parsedSource));
+    }
+}
+
+/**
+ * LuaExtractStatus 提取任务状态（含日志，供页面恢复）。
+ */
+export class LuaExtractStatus {
+    /**
+     * Creates a new LuaExtractStatus instance.
+     * @param {Partial<LuaExtractStatus>} [$$source = {}] - The source object to create the LuaExtractStatus.
+     */
+    constructor($$source = {}) {
+        if (!("running" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["running"] = false;
+        }
+        if (!("appid" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["appid"] = "";
+        }
+        if (!("status" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["status"] = "";
+        }
+        if (!("matched" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["matched"] = 0;
+        }
+        if (!("done_dir" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["done_dir"] = "";
+        }
+        if (!("logs" in $$source)) {
+            /**
+             * @member
+             * @type {string[]}
+             */
+            this["logs"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LuaExtractStatus instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {LuaExtractStatus}
+     */
+    static createFrom($$source = {}) {
+        const $$createField5_0 = $$createType6;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("logs" in $$parsedSource) {
+            $$parsedSource["logs"] = $$createField5_0($$parsedSource["logs"]);
+        }
+        return new LuaExtractStatus(/** @type {Partial<LuaExtractStatus>} */($$parsedSource));
+    }
+}
+
+/**
+ * ManifestMonitorStatus is the serialisable monitor state.
+ */
+export class ManifestMonitorStatus {
+    /**
+     * Creates a new ManifestMonitorStatus instance.
+     * @param {Partial<ManifestMonitorStatus>} [$$source = {}] - The source object to create the ManifestMonitorStatus.
+     */
+    constructor($$source = {}) {
+        if (!("running" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["running"] = false;
+        }
+        if (!("steam_path" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["steam_path"] = "";
+        }
+        if (!("log_path" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["log_path"] = "";
+        }
+        if (!("log_exists" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["log_exists"] = false;
+        }
+        if (!("found" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["found"] = 0;
+        }
+        if (!("ok" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["ok"] = 0;
+        }
+        if (!("failed" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["failed"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ManifestMonitorStatus instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {ManifestMonitorStatus}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ManifestMonitorStatus(/** @type {Partial<ManifestMonitorStatus>} */($$parsedSource));
+    }
+}
+
 export class MigrateResult {
     /**
      * Creates a new MigrateResult instance.
@@ -2149,6 +2357,14 @@ export class OSTKernelStatus {
              * @type {string}
              */
             this["injection_mode"] = "";
+        }
+        if (!("entry_kind" in $$source)) {
+            /**
+             * "classic"（根目录 dwmapi/version）/"modern"（bin dwmapi / winmm）/""（无入口）
+             * @member
+             * @type {string}
+             */
+            this["entry_kind"] = "";
         }
         if (!("version" in $$source)) {
             /**
@@ -3137,6 +3353,65 @@ export class SteamAccount {
     static createFrom($$source = {}) {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new SteamAccount(/** @type {Partial<SteamAccount>} */($$parsedSource));
+    }
+}
+
+/**
+ * SteamAccountInfo 提取页状态行的本机账号信息。
+ */
+export class SteamAccountInfo {
+    /**
+     * Creates a new SteamAccountInfo instance.
+     * @param {Partial<SteamAccountInfo>} [$$source = {}] - The source object to create the SteamAccountInfo.
+     */
+    constructor($$source = {}) {
+        if (!("steam_running" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["steam_running"] = false;
+        }
+        if (!("account_name" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["account_name"] = "";
+        }
+        if (!("persona_name" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["persona_name"] = "";
+        }
+        if (!("depot_key_count" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["depot_key_count"] = 0;
+        }
+        if (!("public_keys_ready" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["public_keys_ready"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SteamAccountInfo instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {SteamAccountInfo}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SteamAccountInfo(/** @type {Partial<SteamAccountInfo>} */($$parsedSource));
     }
 }
 

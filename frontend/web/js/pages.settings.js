@@ -58,15 +58,22 @@
   ];
 
   /* OST 内核自定义仓库预设（'' = 默认，空字符串对应后端回退 pvzcxw/OpenSteamTool-plus）。
+     ZSteamTool（hazjy/ZSteamTool）为修复 OST 内核失效的两 DLL 方案（无注入入口）。
+     huanyuejue/OpenSteamTool 为 Fluent-Steam-Lua（SteamLuaManager）个人维护的内核分支。
      label 为函数：渲染时求值，保证随界面语言切换即时刷新。 */
   var OST_REPO_PRESETS = [
     { value: '', label: function () { return 'pvzcxw/OpenSteamTool-plus (' + t('ost_kernel_repo_default_tag') + ')'; } },
+    { value: 'hazjy/ZSteamTool', label: function () { return 'hazjy/ZSteamTool (' + t('ost_kernel_ztool_tag') + ')'; } },
+    { value: 'huanyuejue/OpenSteamTool', label: function () { return 'huanyuejue/OpenSteamTool (' + t('ost_kernel_fsl_tag') + ')'; } },
     { value: 'madoiscool/BetterSteamTools', label: function () { return 'madoiscool/BetterSteamTools'; } },
     { value: 'aitronz/OpenSteamTool-exp', label: function () { return 'aitronz/OpenSteamTool-exp'; } },
     { value: 'isxlan0/OpenSteamTool', label: function () { return 'isxlan0/OpenSteamTool'; } },
     { value: 'AllRange1337/OpenSteamTool', label: function () { return 'AllRange1337/OpenSteamTool'; } },
     { value: 'OpenSteam001/OpenSteamTool', label: function () { return 'OpenSteam001/OpenSteamTool'; } }
   ];
+
+  /* ZSteamTool 内核仓库（两 DLL 方案，无 dwmapi/version 注入入口） */
+  var ZTOOL_REPO = 'hazjy/ZSteamTool';
 
   /* 快捷链接（对齐 React quick_links 区块） */
   var QUICK_LINKS = [
@@ -95,6 +102,29 @@
       '<span class="exp-icon">' + (icon ? ICON(icon, 18) : '') + '</span>' +
       '<span class="exp-text"><span class="exp-title">' + esc(title) + '</span></span>' +
       '<div class="exp-actions">' + actions + '</div>' +
+      '</div></div>';
+  }
+  /** 行内开关（不含 label/desc 文本，供单行分组的 exp-actions 使用） */
+  function toggleBtnHTML(on, opts) {
+    opts = opts || {};
+    return '<button type="button" class="toggle' + (on ? ' on' : '') + '" data-toggle' +
+      (opts.config ? ' data-config="' + esc(opts.config) + '"' : '') +
+      (opts.id ? ' id="' + esc(opts.id) + '"' : '') +
+      (opts.label ? ' aria-label="' + esc(opts.label) + '"' : '') + '>' +
+      '<span class="t-track"></span><span class="t-knob"><span class="t-thumb"></span></span></button>';
+  }
+  /** 单行开关分组：标题一行 + 开关同处行尾，替代
+      「exp-head 标题/副标题两行 + exp-body toggle-row 重复同一对文本」的旧两块结构 */
+  function expToggleRow(id, title, subtitle, icon, on, opts) {
+    opts = opts || {};
+    var btn = toggleBtnHTML(on, { config: opts.config, id: opts.toggleId, label: title });
+    var dim = opts.dimmed ? ' style="opacity:.45;pointer-events:none"' : '';
+    return '<div class="expander single-row" data-expander="' + esc(id) + '"' +
+      (subtitle ? ' title="' + esc(subtitle) + '"' : '') + '>' +
+      '<div class="exp-head">' +
+      '<span class="exp-icon">' + (icon ? ICON(icon, 18) : '') + '</span>' +
+      '<span class="exp-text"><span class="exp-title">' + esc(title) + '</span></span>' +
+      '<div class="exp-actions"' + dim + '>' + btn + '</div>' +
       '</div></div>';
   }
   /** 设置分组：所有选项直接展开显示，不再支持折叠 */
@@ -253,14 +283,24 @@
         : '') +
       '</span></div>';
 
+    /* ZSteamTool 内核无注入入口 DLL（仅由 xinput1_4.dll 加载），隐藏切换按钮并给出说明 */
+    var isZtool = (state.ostKernelRepo || '') === ZTOOL_REPO ||
+      (st && st.injection_mode === 'none');
+    /* 入口形态：modern（1.5.1+）为 bin\dwmapi / 根 winmm；classic 为根 dwmapi / version */
+    var isModern = st && st.entry_kind === 'modern';
     function modeBtn(m, label) {
       var sel = state.ostMode === m;
       return '<button class="btn small' + (sel ? ' btn-accent' : '') + '" data-act="ost-mode" data-value="' + m + '"' +
         (state.ostLoading || !(st && st.installed) || sel ? ' disabled' : '') + '>' + esc(label) + '</button>';
     }
-    var modeRow =
-      '<div class="meta-row"><span class="mr-k">' + esc(t('ost_kernel_mode')) + '</span>' +
-      '<span class="mr-v"><span class="row gap-8 wrap">' + modeBtn('dwmapi', 'dwmapi.dll') + modeBtn('version', 'version.dll') + '</span></span></div>';
+    var modeBtns = isModern
+      ? modeBtn('dwmapi', 'dwmapi.dll (bin)') + modeBtn('winmm', 'winmm.dll')
+      : modeBtn('dwmapi', 'dwmapi.dll') + modeBtn('version', 'version.dll');
+    var modeRow = isZtool
+      ? '<div class="meta-row"><span class="mr-k">' + esc(t('ost_kernel_mode')) + '</span>' +
+        '<span class="mr-v muted">' + esc(t('ost_kernel_ztool_hint')) + '</span></div>'
+      : '<div class="meta-row"><span class="mr-k">' + esc(t('ost_kernel_mode')) + '</span>' +
+        '<span class="mr-v"><span class="row gap-8 wrap">' + modeBtns + '</span></span></div>';
 
     var updateHint = remote
       ? (remote.error ? remote.error : (remote.has_update ? t('ost_kernel_update_available') : t('ost_kernel_up_to_date')))
@@ -416,23 +456,20 @@
     var steamPathBody = steamPathBodyHTML();
 
     var system =
-      exp('sys-autostart', t('auto_start'), t('auto_start_hint'), 'sparkles',
-        UI.toggleHTML({ label: t('auto_start'), desc: t('auto_start_hint'), on: state.autoStart, id: 'toggleAutoStart' }), true) +
-      exp('sys-tray', t('tray_enabled'), t('tray_enabled_hint'), 'monitor',
-        UI.toggleHTML({ label: t('tray_enabled'), desc: t('tray_enabled_hint'), on: !!cfg.tray, id: 'toggleTray' })) +
-      exp('sys-close-tray', t('close_to_tray'), t('close_to_tray_hint'), 'monitor',
-        '<div' + (cfg.tray ? '' : ' style="opacity:.45;pointer-events:none"') + '>' +
-        UI.toggleHTML({ label: t('close_to_tray'), desc: t('close_to_tray_hint'), on: !!cfg.closeToTray, id: 'toggleCloseTray' }) +
-        '</div>') +
+      expToggleRow('sys-autostart', t('auto_start'), t('auto_start_hint'), 'sparkles',
+        state.autoStart, { toggleId: 'toggleAutoStart' }) +
+      expToggleRow('sys-tray', t('tray_enabled'), t('tray_enabled_hint'), 'monitor',
+        !!cfg.tray, { toggleId: 'toggleTray' }) +
+      expToggleRow('sys-close-tray', t('close_to_tray'), t('close_to_tray_hint'), 'monitor',
+        !!cfg.closeToTray, { toggleId: 'toggleCloseTray', dimmed: !cfg.tray }) +
       exp('sys-steam-path', t('steam_path_settings'), t('steam_path_settings_hint'), 'folder', steamPathBody) +
-      exp('sys-purge', t('steam_purge'), t('steam_purge_hint'), 'sparkles',
-        '<div class="row gap-8"><button class="btn" data-act="steam-purge">' + ICON('sparkles', 15) + esc(t('steam_purge_btn')) + '</button></div>') +
-      exp('sys-proxy', t('onlinefix_proxy'), t('onlinefix_proxy_hint'), 'link',
-        UI.groupRowHTML('link', t('onlinefix_proxy'), t('onlinefix_proxy_hint'),
-          '<div class="input-with-btn">' +
-          '<input class="text-input" id="onlineProxyInput" value="' + esc(state.proxy != null ? state.proxy : (cfg.onlineProxy || '')) + '" placeholder="' + esc(t('onlinefix_proxy_placeholder')) + '" />' +
-          '<button class="btn" data-act="proxy-save">' + ICON('save', 14) + esc(t('onlinefix_save_proxy')) + '</button>' +
-          '</div>'));
+      expSingle('sys-purge', t('steam_purge'), t('steam_purge_hint'), 'sparkles',
+        '<button class="btn" data-act="steam-purge">' + ICON('sparkles', 14) + esc(t('steam_purge_btn')) + '</button>') +
+      expSingle('sys-proxy', t('onlinefix_proxy'), t('onlinefix_proxy_hint'), 'link',
+        '<div class="input-with-btn" style="width:min(300px,46vw)">' +
+        '<input class="text-input" id="onlineProxyInput" value="' + esc(state.proxy != null ? state.proxy : (cfg.onlineProxy || '')) + '" placeholder="' + esc(t('onlinefix_proxy_placeholder')) + '" />' +
+        '<button class="btn" data-act="proxy-save">' + ICON('save', 14) + esc(t('onlinefix_save_proxy')) + '</button>' +
+        '</div>');
 
     /* ================= 个性化 ================= */
     var swatches = Object.keys(FI.store.accents).map(function (k) {
@@ -440,7 +477,7 @@
     }).join('');
 
     var customBgBody =
-      exp('pers-custom-bg', t('custom_bg_settings'), t('custom_bg_settings'), 'image',
+      exp('pers-custom-bg', t('custom_bg_settings'), '', 'image',
         '<div class="stack-tight">' +
         '<div class="row gap-8"><button class="btn" data-act="choose-image">' + ICON('image', 15) +
         esc(cfg.customBgPath ? t('change_image') : t('choose_image')) + '</button>' +
@@ -534,16 +571,12 @@
         UI.segmentedHTML('setUnlocker', unlockerOpts, cfg.forceUnlocker, 'forceUnlocker')) +
       exp('kernel-ost', t('ost_kernel_title'), t('ost_kernel_subtitle'), 'cpu', ostBody) +
       (kernelSupportsVersion
-        ? exp('kernel-st-fixed', t('st_fixed'), t('st_fixed_hint'), 'refresh',
-            UI.toggleHTML({ config: 'stFixed', label: t('st_fixed'), desc: t('st_fixed_hint') }) +
-            UI.toggleHTML({ config: 'fixedManifest', label: t('st_fixed_manifest'), desc: t('st_fixed_manifest_hint') }))
+        ? expToggleRow('kernel-st-fixed', t('st_fixed'), t('st_fixed_hint'), 'refresh', !!cfg.stFixed, { config: 'stFixed' }) +
+          expToggleRow('kernel-st-manifest', t('st_fixed_manifest'), t('st_fixed_manifest_hint'), 'refresh', !!cfg.fixedManifest, { config: 'fixedManifest' })
         : '') +
       exp('kernel-sources', t('manifest_source_mgmt'), t('manifest_source_mgmt_hint'), 'database', sourcesBody) +
-      exp('kernel-listener', t('manifest_listener'), t('manifest_listener_hint'), 'link',
-        '<div' + (kernelSupportsVersion ? '' : ' style="opacity:.45;pointer-events:none"') + '>' +
-        UI.toggleHTML({ label: t('manifest_listener'), desc: t('manifest_listener_hint'), on: !!cfg.manifestListener, id: 'toggleListener' }) +
-        '</div>' +
-        (state.listenerMessage ? '<div class="tiny err-text mt-8">' + esc(state.listenerMessage) + '</div>' : '')) +
+      expToggleRow('kernel-listener', t('manifest_listener'), t('manifest_listener_hint'), 'link',
+        !!cfg.manifestListener, { toggleId: 'toggleListener', dimmed: !kernelSupportsVersion }) +
       expSingle('kernel-update-mode', t('manifest_source_update_mode'), t('manifest_source_update_mode_hint'), 'clock',
         UI.comboHTML({
             id: 'setUpdateMode', config: 'updateMode', value: cfg.updateMode, width: 200,
@@ -561,19 +594,18 @@
         '<button class="btn" data-act="open-about">' + ICON('info', 14) + esc(t('about_title')) + '</button>' +
         '<button class="btn" data-act="open-sponsor">' + ICON('heart', 14) + esc(t('donate')) + '</button>' +
         '</div>', true) +
-      exp('about-update', t('check_update'), t('check_update_subtitle'), 'refresh',
-        '<div class="row gap-8"><button class="btn btn-accent" data-act="check-update">' + ICON('refresh', 15) + esc(t('check_update')) + '</button></div>') +
-      exp('about-auto-update', t('auto_check_update'), t('auto_check_update_hint'), 'refresh',
-        UI.toggleHTML({ config: 'autoUpdate', label: t('auto_check_update'), desc: t('auto_check_update_hint') })) +
+      expSingle('about-update', t('check_update'), t('check_update_subtitle'), 'refresh',
+        '<button class="btn btn-accent" data-act="check-update">' + ICON('refresh', 14) + esc(t('check_update')) + '</button>') +
+      expToggleRow('about-auto-update', t('auto_check_update'), t('auto_check_update_hint'), 'refresh',
+        !!cfg.autoUpdate, { config: 'autoUpdate' }) +
       exp('about-links', t('quick_links'), t('quick_links_hint'), 'link',
         '<div class="link-row">' + QUICK_LINKS.map(function (l) {
           return '<button class="btn' + (l.bg ? '' : ' btn-accent') + '"' +
             (l.bg ? ' style="background:' + l.bg + ';border-color:' + l.bg + ';color:#fff"' : '') +
             ' data-act="open-link" data-value="' + esc(l.url) + '">' + ICON(l.icon, 14) + esc(t(l.name)) + '</button>';
         }).join('') + '</div>') +
-      exp('about-reset', '重置全部配置', '将所有设置恢复为默认值，并清除本地数据', 'trash',
-        '<div class="row gap-8"><button class="btn btn-danger" data-act="reset-config">' + ICON('trash', 14) + '重置全部配置</button></div>' +
-        '<div class="tiny muted mt-8">恢复默认主题 / 侧栏 / 内核等全部配置项，并清空游戏库状态、备注等本地数据后重新加载。</div>');
+      expSingle('about-reset', '重置全部配置', '将所有设置恢复为默认值，并清除主题偏好、侧栏、游戏库状态、备注等本地数据', 'trash',
+        '<button class="btn btn-danger" data-act="reset-config">' + ICON('trash', 14) + '重置</button>');
 
     var html =
       '<div class="view-head"><h1>' + esc(t('settings')) + '</h1>' +
@@ -883,7 +915,13 @@
 
   /* ================= 侧栏排序 / 显隐 ================= */
   function moveSidebar(id, dir) {
-    var items = (FI.store.get().sidebar || []).map(function (x) { return Object.assign({}, x); });
+    /* 只在可排序的功能项之间交换（donate/settings 是底部固定项，不参与排序，
+       否则最后一项“下移”会与 donate 隐性交换位置） */
+    var featureIds = {};
+    FI.router.featureItems().forEach(function (x) { featureIds[x.id] = true; });
+    var items = (FI.store.get().sidebar || [])
+      .filter(function (x) { return featureIds[x.id]; })
+      .map(function (x) { return Object.assign({}, x); });
     items.sort(function (a, b) { return a.order - b.order; });
     var idx = -1;
     items.forEach(function (x, i) { if (x.id === id) idx = i; });
@@ -892,7 +930,7 @@
     var tmp = items[idx].order;
     items[idx].order = items[j].order;
     items[j].order = tmp;
-    FI.store.setSidebar(items); // fi:config → 签名变化 → 重绘
+    FI.store.setSidebar(items); // fi:config（document 级）→ 签名变化 → 重绘
   }
 
   function toggleSidebar(id, on) {
@@ -1154,8 +1192,11 @@
     }
   });
 
-  /* ================= 事件：配置被改（含后端推送）→ 结构相关键变化时重绘 ================= */
-  root.addEventListener('fi:config', function () {
+  /* ================= 事件：配置被改（含后端推送）→ 结构相关键变化时重绘 =================
+     注意：fi:config 由 store.apply() 派发在 document 上（不冒泡到子元素），
+     必须监听 document——此前挂在 root 上永远收不到，导致侧栏上移/下移后
+     设置列表不刷新（看起来像“无法更换侧栏选项的上下位置”）。 */
+  document.addEventListener('fi:config', function () {
     if (FI.router.current() !== 'settings') return;
     var sig = configSig(FI.store.get());
     if (sig !== renderedSig) FI.router.refresh();

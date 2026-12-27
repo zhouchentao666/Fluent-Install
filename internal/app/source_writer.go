@@ -89,5 +89,8 @@ func (ctx *unlockContext) writeSteamToolsResultWithManifestMap(depotKeys map[str
 		_ = ctx.addFreeDLCsToLua(appid, luaPath)
 	}
 
+	// 入库双写：把生成的 lua 同步到其余游戏 lua 目录（config\stplug-in 与 config\lua 互备）
+	ctx.a.mirrorLuaFile(luaPath)
+
 	return UnlockResult{Success: true, Message: fmt.Sprintf("%s 已生成 %s.lua（%d 个 depot）", sourceName, appid, len(depotKeys))}
 }

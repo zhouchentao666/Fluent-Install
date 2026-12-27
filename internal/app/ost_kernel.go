@@ -26,7 +26,17 @@ type OSTKernelStatus struct {
 	LockedFiles   []string `json:"locked_files"`
 	ExistingFiles []string `json:"existing_files"`
 	InjectionMode string   `json:"injection_mode"`
+	EntryKind     string   `json:"entry_kind"` // "classic"（根目录 dwmapi/version）/"modern"（bin dwmapi / winmm）/""（无入口）
 	Version       string   `json:"version"`
+}
+
+// ostKernelScanFiles 返回状态/占用检查需要扫描的内核文件（相对 Steam 根目录）。
+func ostKernelScanFiles() []string {
+	return []string{
+		"OpenSteamTool.dll", "xinput1_4.dll",
+		ostEntryDwmapi, ostEntryVersion, ostEntryWinmm,
+		filepath.Join(ostSteamBinDir, ostEntryDwmapi),
+	}
 }
 
 // OSTKernelResult reports the result of an install/uninstall operation.
@@ -48,7 +58,7 @@ func (a *App) getOSTKernelStatus() OSTKernelStatus {
 		return OSTKernelStatus{}
 	}
 	status := OSTKernelStatus{SteamPath: steamPath}
-	for _, dll := range ostKernelDLLs {
+	for _, dll := range ostKernelScanFiles() {
 		dest := filepath.Join(steamPath, dll)
 		if fileExists(dest) {
 			status.ExistingFiles = append(status.ExistingFiles, dll)
@@ -61,8 +71,19 @@ func (a *App) getOSTKernelStatus() OSTKernelStatus {
 		}
 	}
 	status.SteamRunning = isSteamRunning()
-	status.InjectionMode = a.ostEntryState(steamPath)
-	status.Version = a.ostLocalVersion()
+	// ZSteamTool 内核没有注入入口 DLL，注入方式标记为 none；版本号读其 DLL 版本资源。
+	if a.ostKernelVariant() == "ztool" {
+		status.InjectionMode = "none"
+		if v := a.ztoolLocalVersion(); v != "" {
+			status.Version = v
+		} else {
+			status.Version = a.ostLocalVersion()
+		}
+	} else {
+		status.InjectionMode = a.ostEntryState(steamPath)
+		status.EntryKind = ostEntryLayout(steamPath)
+		status.Version = a.ostLocalVersion()
+	}
 	return status
 }
 
@@ -80,7 +101,7 @@ func (a *App) installOSTKernel(force bool) OSTKernelResult {
 	}
 
 	var locked []string
-	for _, dll := range ostKernelDLLs {
+	for _, dll := range ostKernelScanFiles() {
 		dest := filepath.Join(steamPath, dll)
 		if fileExists(dest) && isFileLocked(dest) {
 			locked = append(locked, dll)
@@ -96,13 +117,9 @@ func (a *App) installOSTKernel(force bool) OSTKernelResult {
 		time.Sleep(1000 * time.Millisecond)
 	}
 
-	// 安装默认删除 Steam 根目录下的 opensteamtool.toml，回到默认 config/lua 路径。
-	tomlPath := filepath.Join(steamPath, "opensteamtool.toml")
-	if fileExists(tomlPath) {
-		_ = os.Remove(tomlPath)
-	}
-
 	// 云端优先：自动下载并安装最新版。
+	// 注：classic 形态包会在安装时删除 opensteamtool.toml（回到默认 config/lua
+	// 路径），modern 形态包（1.5.1+）则保留/补写该文件，见 installFromOSTZip。
 	info := a.CheckOSTUpdate()
 	if info.Error == "" && info.DownloadURL != "" && info.RemoteVersion != "" {
 		zipData, err := a.downloadOSTReleaseZip(info)
@@ -111,6 +128,25 @@ func (a *App) installOSTKernel(force bool) OSTKernelResult {
 			result.Message = "已自动下载并安装最新版 OST 内核（版本 " + info.RemoteVersion + "）"
 			return result
 		}
+	}
+
+	// ZSteamTool 内核只能从其上游云端获取；内置资源是 OST-plus 内核，
+	// 回退安装会与所选仓库不符（还会带回入口 DLL），直接失败提示。
+	if a.ostKernelVariant() == "ztool" {
+		msg := "云端不可用，无法安装 ZSteamTool 内核（其发行包不含在内置资源中）"
+		if info.Error != "" {
+			msg += "：" + info.Error
+		}
+		return OSTKernelResult{Success: false, Message: msg}
+	}
+	// 已装 modern 形态（1.5.1+，dwmapi 在 Steam\bin\ 或 winmm 在根目录）时，
+	// 内置 classic 资源会把入口装回根目录打乱形态，直接失败提示。
+	if ostEntryLayout(steamPath) == "modern" {
+		msg := "云端不可用，无法更新新版内核（内置资源为旧版形态，不适用于当前安装）"
+		if info.Error != "" {
+			msg += "：" + info.Error
+		}
+		return OSTKernelResult{Success: false, Message: msg}
 	}
 
 	// 云端无响应：回退到内置资源。
@@ -173,7 +209,7 @@ func (a *App) uninstallOSTKernel(force bool) OSTKernelResult {
 	}
 
 	var locked []string
-	for _, dll := range ostKernelDLLs {
+	for _, dll := range ostKernelScanFiles() {
 		dest := filepath.Join(steamPath, dll)
 		if fileExists(dest) && isFileLocked(dest) {
 			locked = append(locked, dll)
@@ -191,24 +227,16 @@ func (a *App) uninstallOSTKernel(force bool) OSTKernelResult {
 
 	var deleted []string
 	var failed []string
-	for _, dll := range ostKernelDLLs {
-		dest := filepath.Join(steamPath, dll)
+	// 全量清理：根目录内核/入口/停用副本 + Steam\bin\dwmapi.dll + opensteamtool.toml
+	for _, rel := range ostKernelFileSet() {
+		dest := filepath.Join(steamPath, rel)
 		if !fileExists(dest) {
 			continue
 		}
 		if err := os.Remove(dest); err != nil {
-			failed = append(failed, dll+" ("+err.Error()+")")
+			failed = append(failed, rel+" ("+err.Error()+")")
 		} else {
-			deleted = append(deleted, dll)
-		}
-	}
-
-	tomlDest := filepath.Join(steamPath, "opensteamtool.toml")
-	if fileExists(tomlDest) {
-		if err := os.Remove(tomlDest); err != nil {
-			failed = append(failed, "opensteamtool.toml ("+err.Error()+")")
-		} else {
-			deleted = append(deleted, "opensteamtool.toml")
+			deleted = append(deleted, rel)
 		}
 	}
 

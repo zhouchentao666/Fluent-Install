@@ -27,6 +27,8 @@ func (a *App) unlockAppIDOnly(req UnlockRequest, steamPath, unlockerType string)
 	if err := os.WriteFile(luaPath, []byte(content), 0644); err != nil {
 		return UnlockResult{Success: false, Message: err.Error()}
 	}
+	// 入库双写：把生成的 lua 同步到其余游戏 lua 目录（config\stplug-in 与 config\lua 互备）
+	a.mirrorLuaFile(luaPath)
 	return UnlockResult{Success: true, Message: "已生成 " + req.AppID + ".lua"}
 }
 

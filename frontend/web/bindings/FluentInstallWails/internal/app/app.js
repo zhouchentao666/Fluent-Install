@@ -126,6 +126,14 @@ export function CancelKernelSelect(appid) {
 }
 
 /**
+ * CancelLuaExtract cancels the running extraction task.
+ * @returns {$CancellablePromise<boolean>}
+ */
+export function CancelLuaExtract() {
+    return $Call.ByID(2618755896);
+}
+
+/**
  * CancelOnlineFixDownload cancels the running download, if any.
  * @returns {$CancellablePromise<boolean>}
  */
@@ -604,6 +612,16 @@ export function GetLanguage() {
 }
 
 /**
+ * GetLuaExtractStatus returns the current extraction task state.
+ * @returns {$CancellablePromise<$models.LuaExtractStatus>}
+ */
+export function GetLuaExtractStatus() {
+    return $Call.ByID(1509926438).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType23($result);
+    }));
+}
+
+/**
  * GetManifestAsync starts a "获取清单" task that downloads the game's manifest
  * files from the chosen source (without generating the lua/txt unlock config)
  * and opens a dedicated log window. It returns the AppID, which doubles as the
@@ -618,13 +636,33 @@ export function GetManifestAsync(appid, source, name) {
 }
 
 /**
+ * GetManifestMonitorLogs returns the buffered monitor log lines.
+ * @returns {$CancellablePromise<string[]>}
+ */
+export function GetManifestMonitorLogs() {
+    return $Call.ByID(2053235767).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType7($result);
+    }));
+}
+
+/**
+ * GetManifestMonitorStatus returns the current monitor state.
+ * @returns {$CancellablePromise<$models.ManifestMonitorStatus>}
+ */
+export function GetManifestMonitorStatus() {
+    return $Call.ByID(3996595398).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType24($result);
+    }));
+}
+
+/**
  * GetManifestTask returns a specific manifest task by ID (which equals the AppID).
  * @param {string} taskID
  * @returns {$CancellablePromise<$models.UnlockTask | null>}
  */
 export function GetManifestTask(taskID) {
     return $Call.ByID(805002487, taskID).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType24($result);
+        return $$createType26($result);
     }));
 }
 
@@ -653,7 +691,7 @@ export function GetOSTInjectionMode() {
  */
 export function GetOSTKernelStatus() {
     return $Call.ByID(3967375264).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType25($result);
+        return $$createType27($result);
     }));
 }
 
@@ -664,7 +702,7 @@ export function GetOSTKernelStatus() {
  */
 export function GetOnlineFixDetail(articleURL) {
     return $Call.ByID(2585489922, articleURL).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType26($result);
+        return $$createType28($result);
     }));
 }
 
@@ -674,7 +712,7 @@ export function GetOnlineFixDetail(articleURL) {
  */
 export function GetOnlineFixDownloads() {
     return $Call.ByID(723166588).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType28($result);
+        return $$createType30($result);
     }));
 }
 
@@ -684,7 +722,7 @@ export function GetOnlineFixDownloads() {
  */
 export function GetOnlineGameStatus() {
     return $Call.ByID(767725700).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType29($result);
+        return $$createType31($result);
     }));
 }
 
@@ -695,7 +733,7 @@ export function GetOnlineGameStatus() {
  */
 export function GetOnlineLauncherLogs() {
     return $Call.ByID(1994221483).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType31($result);
+        return $$createType33($result);
     }));
 }
 
@@ -712,7 +750,7 @@ export function GetOnlineProxy() {
  */
 export function GetRedirectedApps() {
     return $Call.ByID(3139195378).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType33($result);
+        return $$createType35($result);
     }));
 }
 
@@ -722,7 +760,7 @@ export function GetRedirectedApps() {
  */
 export function GetRunningManifestTasks() {
     return $Call.ByID(546742535).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType34($result);
+        return $$createType36($result);
     }));
 }
 
@@ -732,7 +770,17 @@ export function GetRunningManifestTasks() {
  */
 export function GetRunningUnlockTasks() {
     return $Call.ByID(2218929980).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType34($result);
+        return $$createType36($result);
+    }));
+}
+
+/**
+ * GetSteamAccountInfo returns the local Steam account + key source status.
+ * @returns {$CancellablePromise<$models.SteamAccountInfo>}
+ */
+export function GetSteamAccountInfo() {
+    return $Call.ByID(3311397008).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType37($result);
     }));
 }
 
@@ -742,7 +790,7 @@ export function GetRunningUnlockTasks() {
  */
 export function GetSteamAccounts() {
     return $Call.ByID(2476392045).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType35($result);
+        return $$createType38($result);
     }));
 }
 
@@ -762,7 +810,7 @@ export function GetSteamAvatarBase64(steamid) {
  */
 export function GetSteamPathInfo() {
     return $Call.ByID(792727830).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType36($result);
+        return $$createType39($result);
     }));
 }
 
@@ -772,7 +820,7 @@ export function GetSteamPathInfo() {
  */
 export function GetSteamPurgePreview() {
     return $Call.ByID(4208792368).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType37($result);
+        return $$createType40($result);
     }));
 }
 
@@ -783,7 +831,7 @@ export function GetSteamPurgePreview() {
  */
 export function GetUnlockTask(taskID) {
     return $Call.ByID(2115202638, taskID).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType24($result);
+        return $$createType26($result);
     }));
 }
 
@@ -794,7 +842,7 @@ export function GetUnlockTask(taskID) {
  */
 export function GetUnlockTaskByAppID(appid) {
     return $Call.ByID(872803407, appid).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType24($result);
+        return $$createType26($result);
     }));
 }
 
@@ -815,7 +863,7 @@ export function GetUnlockTaskLogs(taskID) {
  */
 export function GetUnlockTasks() {
     return $Call.ByID(3046541831).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType34($result);
+        return $$createType36($result);
     }));
 }
 
@@ -825,7 +873,7 @@ export function GetUnlockTasks() {
  */
 export function GetUnlockerStatus() {
     return $Call.ByID(1913980806).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType38($result);
+        return $$createType41($result);
     }));
 }
 
@@ -882,7 +930,7 @@ export function HideToTray() {
  */
 export function ImportDenuvoTicket(path, removeLegacy) {
     return $Call.ByID(3594979129, path, removeLegacy).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType39($result);
+        return $$createType42($result);
     }));
 }
 
@@ -895,7 +943,7 @@ export function ImportDenuvoTicket(path, removeLegacy) {
  */
 export function InstallOSTKernel(force) {
     return $Call.ByID(3985251243, force).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType40($result);
+        return $$createType43($result);
     }));
 }
 
@@ -909,7 +957,7 @@ export function InstallOSTKernel(force) {
  */
 export function LaunchOnlineGameArgs(exePath, appID, args) {
     return $Call.ByID(1608142850, exePath, appID, args).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType29($result);
+        return $$createType31($result);
     }));
 }
 
@@ -921,7 +969,7 @@ export function LaunchOnlineGameArgs(exePath, appID, args) {
  */
 export function LaunchOnlineGameBAT(exePath, appID) {
     return $Call.ByID(3294493130, exePath, appID).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType29($result);
+        return $$createType31($result);
     }));
 }
 
@@ -933,7 +981,7 @@ export function LaunchOnlineGameBAT(exePath, appID) {
  */
 export function LaunchOnlineGameChanger(exePath, appID) {
     return $Call.ByID(1576741123, exePath, appID).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType29($result);
+        return $$createType31($result);
     }));
 }
 
@@ -945,7 +993,7 @@ export function LaunchOnlineGameChanger(exePath, appID) {
  */
 export function LaunchOnlineGameDLL(exePath, appID) {
     return $Call.ByID(3565757433, exePath, appID).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType29($result);
+        return $$createType31($result);
     }));
 }
 
@@ -959,7 +1007,7 @@ export function LaunchOnlineGameDLL(exePath, appID) {
  */
 export function LaunchOnlineGameGoldberg(exePath, appID, useExperimental) {
     return $Call.ByID(2252536387, exePath, appID, useExperimental).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType29($result);
+        return $$createType31($result);
     }));
 }
 
@@ -980,7 +1028,7 @@ export function LaunchTrainer(path) {
  */
 export function ListAchievementGames() {
     return $Call.ByID(804621023).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType42($result);
+        return $$createType45($result);
     }));
 }
 
@@ -990,7 +1038,7 @@ export function ListAchievementGames() {
  */
 export function ListInstalledTrainers() {
     return $Call.ByID(19799291).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType44($result);
+        return $$createType47($result);
     }));
 }
 
@@ -1001,7 +1049,7 @@ export function ListInstalledTrainers() {
  */
 export function ListOnlineFixFiles(dirURL) {
     return $Call.ByID(3565611988, dirURL).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType26($result);
+        return $$createType28($result);
     }));
 }
 
@@ -1013,7 +1061,7 @@ export function ListOnlineFixFiles(dirURL) {
  */
 export function LoadGameAchievements(appid) {
     return $Call.ByID(2275060207, appid).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType45($result);
+        return $$createType48($result);
     }));
 }
 
@@ -1024,7 +1072,7 @@ export function LoadGameAchievements(appid) {
  */
 export function LoadResourceJSON(force) {
     return $Call.ByID(3131897551, force).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType46($result);
+        return $$createType49($result);
     }));
 }
 
@@ -1035,7 +1083,7 @@ export function LoadResourceJSON(force) {
  */
 export function MigrateCloudSaves(oldPath, newPath) {
     return $Call.ByID(2272292343, oldPath, newPath).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType47($result);
+        return $$createType50($result);
     }));
 }
 
@@ -1056,6 +1104,15 @@ export function OpenCloudSaveFolder(appID) {
  */
 export function OpenDenuvoPath(path) {
     return $Call.ByID(2275110251, path);
+}
+
+/**
+ * OpenExtractFolder opens the dump directory in Windows Explorer.
+ * @param {string} dir
+ * @returns {$CancellablePromise<void>}
+ */
+export function OpenExtractFolder(dir) {
+    return $Call.ByID(1137365170, dir);
 }
 
 /**
@@ -1136,7 +1193,7 @@ export function OpenUnlockLogWindow(appid) {
  */
 export function ParseTicketsTxt(path) {
     return $Call.ByID(1886727387, path).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType49($result);
+        return $$createType52($result);
     }));
 }
 
@@ -1154,7 +1211,7 @@ export function PickDenuvoTicketsFile() {
  */
 export function PreviewDeleteAppSaves(appID) {
     return $Call.ByID(3647394811, appID).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType51($result);
+        return $$createType54($result);
     }));
 }
 
@@ -1164,7 +1221,7 @@ export function PreviewDeleteAppSaves(appID) {
  */
 export function PurgeSteam() {
     return $Call.ByID(1083365620).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType52($result);
+        return $$createType55($result);
     }));
 }
 
@@ -1175,7 +1232,7 @@ export function PurgeSteam() {
  */
 export function PurifyForeignKernels(paths) {
     return $Call.ByID(4040592484, paths).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType53($result);
+        return $$createType56($result);
     }));
 }
 
@@ -1239,7 +1296,7 @@ export function RemoveGame(appid, sourceType) {
  */
 export function RemoveSteamAccount(accountName) {
     return $Call.ByID(2879820630, accountName).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType35($result);
+        return $$createType38($result);
     }));
 }
 
@@ -1258,7 +1315,7 @@ export function ResetCloudSyncPath() {
  */
 export function RestartSteam() {
     return $Call.ByID(4056809244).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType35($result);
+        return $$createType38($result);
     }));
 }
 
@@ -1273,7 +1330,7 @@ export function RestartSteam() {
  */
 export function RestartSteamOptionally(accountName, unlockMode) {
     return $Call.ByID(2503537159, accountName, unlockMode).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType35($result);
+        return $$createType38($result);
     }));
 }
 
@@ -1285,7 +1342,7 @@ export function RestartSteamOptionally(accountName, unlockMode) {
  */
 export function RestoreGoldbergOnline(exePath) {
     return $Call.ByID(1779944230, exePath).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType29($result);
+        return $$createType31($result);
     }));
 }
 
@@ -1305,7 +1362,7 @@ export function RestoreMainWindow() {
  */
 export function SaveGameAchievements(req) {
     return $Call.ByID(3740458190, req).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType54($result);
+        return $$createType57($result);
     }));
 }
 
@@ -1315,7 +1372,7 @@ export function SaveGameAchievements(req) {
  */
 export function ScanForeignKernels() {
     return $Call.ByID(3735200426).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType53($result);
+        return $$createType56($result);
     }));
 }
 
@@ -1340,7 +1397,7 @@ export function SearchGames(query) {
  */
 export function SearchOnlineFix(query) {
     return $Call.ByID(2607877857, query).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType55($result);
+        return $$createType58($result);
     }));
 }
 
@@ -1351,7 +1408,7 @@ export function SearchOnlineFix(query) {
  */
 export function SearchTrainers(keyword) {
     return $Call.ByID(166229095, keyword).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType57($result);
+        return $$createType60($result);
     }));
 }
 
@@ -1521,6 +1578,26 @@ export function SetTrayEnabled(enabled) {
 }
 
 /**
+ * StartLuaExtract starts an extraction task. Returns the AppID (task id),
+ * or "" when the request is invalid or a task is already running.
+ * @param {$models.LuaExtractOptions} opts
+ * @returns {$CancellablePromise<string>}
+ */
+export function StartLuaExtract(opts) {
+    return $Call.ByID(4097197412, opts);
+}
+
+/**
+ * StartManifestMonitor starts tailing Steam's content log. It is idempotent.
+ * @returns {$CancellablePromise<$models.ManifestMonitorStatus>}
+ */
+export function StartManifestMonitor() {
+    return $Call.ByID(1831911412).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType24($result);
+    }));
+}
+
+/**
  * StartOnlineFixDownload starts an asynchronous patch download. Progress is
  * reported through "onlinefix:download:progress" and completion through
  * "onlinefix:download:done".
@@ -1529,7 +1606,7 @@ export function SetTrayEnabled(enabled) {
  */
 export function StartOnlineFixDownload(req) {
     return $Call.ByID(920880879, req).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType58($result);
+        return $$createType61($result);
     }));
 }
 
@@ -1548,7 +1625,7 @@ export function SteamLoaderAvailable() {
  */
 export function SteamlessLaunch(path) {
     return $Call.ByID(4193331001, path).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType59($result);
+        return $$createType62($result);
     }));
 }
 
@@ -1559,7 +1636,17 @@ export function SteamlessLaunch(path) {
  */
 export function SteamlessUnpack(req) {
     return $Call.ByID(1261341528, req).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType59($result);
+        return $$createType62($result);
+    }));
+}
+
+/**
+ * StopManifestMonitor stops the watcher and persists the preference.
+ * @returns {$CancellablePromise<$models.ManifestMonitorStatus>}
+ */
+export function StopManifestMonitor() {
+    return $Call.ByID(4110264130).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType24($result);
     }));
 }
 
@@ -1569,7 +1656,7 @@ export function SteamlessUnpack(req) {
  */
 export function StopOnlineGame() {
     return $Call.ByID(3788869600).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType29($result);
+        return $$createType31($result);
     }));
 }
 
@@ -1580,7 +1667,7 @@ export function StopOnlineGame() {
  */
 export function SwitchOSTInjectionMode(mode) {
     return $Call.ByID(1085633209, mode).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType40($result);
+        return $$createType43($result);
     }));
 }
 
@@ -1591,7 +1678,7 @@ export function SwitchOSTInjectionMode(mode) {
  */
 export function SwitchSteamAccount(accountName) {
     return $Call.ByID(2117767090, accountName).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType35($result);
+        return $$createType38($result);
     }));
 }
 
@@ -1607,7 +1694,7 @@ export function SwitchSteamAccount(accountName) {
  */
 export function ToggleSTVersion(appid, sourceType) {
     return $Call.ByID(3632295990, appid, sourceType).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType60($result);
+        return $$createType63($result);
     }));
 }
 
@@ -1618,7 +1705,7 @@ export function ToggleSTVersion(appid, sourceType) {
  */
 export function UninstallOSTKernel(force) {
     return $Call.ByID(3684998784, force).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType40($result);
+        return $$createType43($result);
     }));
 }
 
@@ -1629,7 +1716,7 @@ export function UninstallOSTKernel(force) {
  */
 export function UnlockGame(req) {
     return $Call.ByID(3823068783, req).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType61($result);
+        return $$createType64($result);
     }));
 }
 
@@ -1650,7 +1737,7 @@ export function UnlockGameAsync(req) {
  */
 export function UpdateOSTKernel(force) {
     return $Call.ByID(1793455111, force).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType40($result);
+        return $$createType43($result);
     }));
 }
 
@@ -1696,42 +1783,45 @@ const $$createType19 = $models.SearchResult.createFrom;
 const $$createType20 = $Create.Array($$createType19);
 const $$createType21 = $models.GameDetails.createFrom;
 const $$createType22 = $models.InstalledGamesResult.createFrom;
-const $$createType23 = $models.UnlockTask.createFrom;
-const $$createType24 = $Create.Nullable($$createType23);
-const $$createType25 = $models.OSTKernelStatus.createFrom;
-const $$createType26 = $models.OnlineFixDetailResult.createFrom;
-const $$createType27 = $models.OnlineFixDownloadEntry.createFrom;
-const $$createType28 = $Create.Array($$createType27);
-const $$createType29 = $models.LauncherResult.createFrom;
-const $$createType30 = $models.LauncherLogEntry.createFrom;
-const $$createType31 = $Create.Array($$createType30);
-const $$createType32 = $models.RedirectedApp.createFrom;
+const $$createType23 = $models.LuaExtractStatus.createFrom;
+const $$createType24 = $models.ManifestMonitorStatus.createFrom;
+const $$createType25 = $models.UnlockTask.createFrom;
+const $$createType26 = $Create.Nullable($$createType25);
+const $$createType27 = $models.OSTKernelStatus.createFrom;
+const $$createType28 = $models.OnlineFixDetailResult.createFrom;
+const $$createType29 = $models.OnlineFixDownloadEntry.createFrom;
+const $$createType30 = $Create.Array($$createType29);
+const $$createType31 = $models.LauncherResult.createFrom;
+const $$createType32 = $models.LauncherLogEntry.createFrom;
 const $$createType33 = $Create.Array($$createType32);
-const $$createType34 = $Create.Array($$createType24);
-const $$createType35 = $models.SteamAccountResult.createFrom;
-const $$createType36 = $models.SteamPathInfo.createFrom;
-const $$createType37 = $Create.Map($Create.Any, $Create.Any);
-const $$createType38 = $models.UnlockerStatus.createFrom;
-const $$createType39 = $models.DenuvoImportResult.createFrom;
-const $$createType40 = $models.OSTKernelResult.createFrom;
-const $$createType41 = $models.AchievementGame.createFrom;
-const $$createType42 = $Create.Array($$createType41);
-const $$createType43 = $models.InstalledTrainer.createFrom;
-const $$createType44 = $Create.Array($$createType43);
-const $$createType45 = $models.AchievementListResult.createFrom;
-const $$createType46 = $models.ResourceData.createFrom;
-const $$createType47 = $models.MigrateResult.createFrom;
-const $$createType48 = $models.DrmAuthInfo.createFrom;
-const $$createType49 = $Create.Nullable($$createType48);
-const $$createType50 = $models.DeletePreview.createFrom;
-const $$createType51 = $Create.Nullable($$createType50);
-const $$createType52 = $models.SteamPurgeResult.createFrom;
-const $$createType53 = $models.ForeignKernelResult.createFrom;
-const $$createType54 = $models.AchievementSaveResult.createFrom;
-const $$createType55 = $models.OnlineFixSearchResult.createFrom;
-const $$createType56 = $models.Trainer.createFrom;
-const $$createType57 = $Create.Array($$createType56);
-const $$createType58 = $models.OnlineFixDownloadResult.createFrom;
-const $$createType59 = $models.SteamlessResult.createFrom;
-const $$createType60 = $models.ToggleResult.createFrom;
-const $$createType61 = $models.UnlockResult.createFrom;
+const $$createType34 = $models.RedirectedApp.createFrom;
+const $$createType35 = $Create.Array($$createType34);
+const $$createType36 = $Create.Array($$createType26);
+const $$createType37 = $models.SteamAccountInfo.createFrom;
+const $$createType38 = $models.SteamAccountResult.createFrom;
+const $$createType39 = $models.SteamPathInfo.createFrom;
+const $$createType40 = $Create.Map($Create.Any, $Create.Any);
+const $$createType41 = $models.UnlockerStatus.createFrom;
+const $$createType42 = $models.DenuvoImportResult.createFrom;
+const $$createType43 = $models.OSTKernelResult.createFrom;
+const $$createType44 = $models.AchievementGame.createFrom;
+const $$createType45 = $Create.Array($$createType44);
+const $$createType46 = $models.InstalledTrainer.createFrom;
+const $$createType47 = $Create.Array($$createType46);
+const $$createType48 = $models.AchievementListResult.createFrom;
+const $$createType49 = $models.ResourceData.createFrom;
+const $$createType50 = $models.MigrateResult.createFrom;
+const $$createType51 = $models.DrmAuthInfo.createFrom;
+const $$createType52 = $Create.Nullable($$createType51);
+const $$createType53 = $models.DeletePreview.createFrom;
+const $$createType54 = $Create.Nullable($$createType53);
+const $$createType55 = $models.SteamPurgeResult.createFrom;
+const $$createType56 = $models.ForeignKernelResult.createFrom;
+const $$createType57 = $models.AchievementSaveResult.createFrom;
+const $$createType58 = $models.OnlineFixSearchResult.createFrom;
+const $$createType59 = $models.Trainer.createFrom;
+const $$createType60 = $Create.Array($$createType59);
+const $$createType61 = $models.OnlineFixDownloadResult.createFrom;
+const $$createType62 = $models.SteamlessResult.createFrom;
+const $$createType63 = $models.ToggleResult.createFrom;
+const $$createType64 = $models.UnlockResult.createFrom;

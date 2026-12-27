@@ -19,7 +19,9 @@
     { id: 'drm', icon: 'shield', key: 'drm' },
     { id: 'achievements', icon: 'trophy', key: 'achievements' },
     { id: 'steamless', icon: 'wrench', key: 'steamless' },
-    { id: 'uplay', icon: 'gamepad', key: 'uplay' }
+    { id: 'uplay', icon: 'gamepad', key: 'uplay' },
+    { id: 'extract', icon: 'file', key: 'extract_lua' },
+    { id: 'manifestmon', icon: 'eye', key: 'manifest_monitor' }
   ];
   /* 重启 Steam 之下依次是赞助、设置（由 renderSidebar 写入 #navFoot） */
   var BOTTOM_ITEMS = [

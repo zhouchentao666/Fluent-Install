@@ -49,6 +49,10 @@ type AppConfig struct {
 	// Manifest source listener (writes/removes the special 9.lua file).
 	ManifestListener bool `json:"manifest_listener"` // 清单源监听 (manifest.lua) enabled
 
+	// Manifest monitor: tail Steam's content_log.txt and auto-download the
+	// manifests the kernel requests into depotcache.
+	ManifestMonitor bool `json:"manifest_monitor"` // 清单监听 (content_log.txt) enabled
+
 	// Manifest source update mode: "auto" (24 hours), "never"
 	ManifestSourceUpdateMode string `json:"manifest_source_update_mode"`
 
@@ -103,11 +107,14 @@ func DefaultConfig() AppConfig {
 		SidebarItems: []SidebarItemConfig{
 			{ID: "launcher", Visible: true, Order: 0},
 			{ID: "resources", Visible: true, Order: 1},
-			{ID: "drm", Visible: true, Order: 2},
-			{ID: "achievements", Visible: true, Order: 3},
-			{ID: "steamless", Visible: true, Order: 4},
-			{ID: "uplay", Visible: true, Order: 5},
-			{ID: "donate", Visible: true, Order: 6},
+			{ID: "cloudsave", Visible: true, Order: 2},
+			{ID: "drm", Visible: true, Order: 3},
+			{ID: "achievements", Visible: true, Order: 4},
+			{ID: "steamless", Visible: true, Order: 5},
+			{ID: "uplay", Visible: true, Order: 6},
+			{ID: "extract", Visible: true, Order: 7},
+			{ID: "manifestmon", Visible: true, Order: 8},
+			{ID: "donate", Visible: true, Order: 9},
 		},
 
 		StartupPage: "home",
@@ -220,6 +227,7 @@ func (cm *configManager) save() error {
 	all["manifest_source"] = cm.config.ManifestSource
 	all["manifest_sources"] = cm.config.ManifestSources
 	all["manifest_listener"] = cm.config.ManifestListener
+	all["manifest_monitor"] = cm.config.ManifestMonitor
 	all["manifest_source_update_mode"] = cm.config.ManifestSourceUpdateMode
 	all["sidebar_items"] = cm.config.SidebarItems
 	all["startup_page"] = cm.config.StartupPage

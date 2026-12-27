@@ -91,6 +91,17 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 	// Re-apply the manifest source listener (manifest.lua) based on saved config.
 	a.ensureManifestListener()
 
+	// 启动时互相补齐 config\stplug-in 与 config\lua 的游戏 lua 清单
+	//（后台执行文件复制，不阻塞启动流程）。
+	go func() {
+		if n := syncLuaDirs(a.games.getSteamPath()); n > 0 {
+			a.games.logf("lua 目录互备完成，已复制 %d 个文件", n)
+		}
+	}()
+
+	// 清单监听跟随配置自动恢复（tail content_log.txt 自动补全 manifest）。
+	a.ensureManifestMonitor()
+
 	// Subscribe to async name/cover updates and emit them to the frontend.
 	a.games.gameNameSub = func(appid string, name string) {
 		if a.app != nil {

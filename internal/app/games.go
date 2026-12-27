@@ -53,7 +53,7 @@ func (gb *gameBackend) getInstalledGames(sortMode string) InstalledGamesResult {
 	}
 
 	unlockerType := gb.detectUnlockerType(steamPath)
-	games := gb.scanGames(steamPath)
+	games := gb.scanGames(steamPath, unlockerType)
 	sortGames(games, sortMode)
 
 	return InstalledGamesResult{
@@ -237,14 +237,28 @@ func (gb *gameBackend) getForceUnlockerType() string {
 }
 
 // scanGames reads game entries from SteamTools, OpenSteamTools and GreenLuma directories.
-func (gb *gameBackend) scanGames(steamPath string) []Game {
+// lua 目录互备（config\stplug-in 与 config\lua 双写）后同一个游戏可能同时存在
+// 两份 lua：优先扫描当前内核对应的目录（先到先得），来源标签与实际使用的内核一致。
+func (gb *gameBackend) scanGames(steamPath string, unlockerType string) []Game {
 	gameMap := make(map[string]Game)
 
-	// SteamTools: config/stplug-in/*.lua
-	gb.scanLuaDir(filepath.Join(steamPath, "config", "stplug-in"), SourceSteamTools, gameMap)
+	stDir := filepath.Join(steamPath, "config", "stplug-in")
 	// OpenSteamTools: custom lua paths from opensteamtool.toml, falling back to config/lua/*.lua
-	for _, dir := range ostLuaDirs(steamPath) {
-		gb.scanLuaDir(dir, SourceOpenSteamTools, gameMap)
+	ostDirs := ostLuaDirs(steamPath)
+
+	scanST := func() { gb.scanLuaDir(stDir, SourceSteamTools, gameMap) }
+	scanOST := func() {
+		for _, dir := range ostDirs {
+			gb.scanLuaDir(dir, SourceOpenSteamTools, gameMap)
+		}
+	}
+	// 当前内核是 OpenSteamTools 时先扫 OST 目录，否则先扫 SteamTools 目录
+	if unlockerType == "opensteamtools" {
+		scanOST()
+		scanST()
+	} else {
+		scanST()
+		scanOST()
 	}
 	// GreenLuma: AppList/*.txt
 	gb.scanGreenLumaDir(filepath.Join(steamPath, "AppList"), gameMap)
@@ -328,6 +342,11 @@ func (gb *gameBackend) scanLuaDir(dir string, source GameSource, gameMap map[str
 			mode = ModeFixed
 		}
 
+		// lua 目录互备后同一 AppID 可能出现在多个目录：先扫到的
+		//（当前内核目录优先）保留，不再被后续目录覆盖来源标签。
+		if _, exists := gameMap[appid]; exists {
+			continue
+		}
 		gameMap[appid] = Game{
 			AppID:      appid,
 			GameName:   gb.getGameName(appid),

@@ -55,7 +55,9 @@
       { id: 'achievements', visible: true, order: 4 },
       { id: 'steamless', visible: true, order: 5 },
       { id: 'uplay', visible: true, order: 6 },
-      { id: 'donate', visible: true, order: 7 }
+      { id: 'extract', visible: true, order: 7 },
+      { id: 'manifestmon', visible: true, order: 8 },
+      { id: 'donate', visible: true, order: 9 }
     ]
   };
 

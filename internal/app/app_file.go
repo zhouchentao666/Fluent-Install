@@ -93,19 +93,9 @@ func (a *App) RemoveGame(appid string, sourceType string) error {
 
 	switch sourceType {
 	case "st", "ost":
-		luaDir := filepath.Join(steamPath, "config", "stplug-in")
-		if sourceType == "ost" {
-			luaDir = stLuaDir(steamPath, "opensteamtools")
-		}
-
-		luaPath := filepath.Join(luaDir, appid+".lua")
-		if err := os.Remove(luaPath); err != nil && !os.IsNotExist(err) {
-			return err
-		}
-
-		// Also remove the addappid line from the bundled steamtools.lua if present.
-		bundlePath := filepath.Join(luaDir, "steamtools.lua")
-		if err := removeAddAppIDFromLua(bundlePath, appid); err != nil {
+		// 从所有游戏 lua 目录删除（config\stplug-in 与 config\lua 互备双写，
+		// 删除时同样两处一起删，避免库里残留另一份副本）
+		if err := removeGameLuaEverywhere(steamPath, appid); err != nil {
 			return err
 		}
 

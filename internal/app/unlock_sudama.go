@@ -183,6 +183,9 @@ func (ctx *unlockContext) unlockSudama() UnlockResult {
 		_ = ctx.addFreeDLCsToLua(req.AppID, luaPath)
 	}
 
+	// 入库双写：把生成的 lua 同步到其余游戏 lua 目录（config\stplug-in 与 config\lua 互备）
+	ctx.a.mirrorLuaFile(luaPath)
+
 	return UnlockResult{Success: true, Message: fmt.Sprintf("已生成 %s.lua（%d 个 depot）", req.AppID, len(validDepots))}
 }
 

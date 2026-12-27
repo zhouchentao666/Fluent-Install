@@ -87,6 +87,9 @@ func (a *App) ToggleSTVersion(appid, sourceType string) ToggleResult {
 		return ToggleResult{Success: false, Message: err.Error()}
 	}
 
+	// lua 目录互备：同步切换结果到其余游戏 lua 目录，保持两侧版本状态一致
+	a.mirrorLuaFile(luaPath)
+
 	if isFixed {
 		deleted := a.deletePhysicalManifests(steamPath, toDelete)
 		return ToggleResult{
